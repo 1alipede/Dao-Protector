@@ -57,6 +57,7 @@ A **Dao Protector** (护道者) is the one who stands guard while someone else c
 | | |
 |---|---|
 | **Work together** | Alchemy pauses the watch, and Anti AFK does not click into a brew or a running macro |
+| **Small window** | Shrinks the app to a small bar with the buttons and the status |
 | **Performance Mode** | Turns off all animations to save power |
 | **Living emblem** | Shows in the window and on the taskbar what happens |
 | **Stay on top** | Pins the window above all others |
@@ -99,6 +100,12 @@ On the **Macro** tab the ring is violet. It shows how far the macro is, or the t
 While Cultivation watches, energy in the color of the ring turns inside it: blue for Qi, orange for Physique.
 
 Cultivation has the pages **Watch** and **Discord**. Alchemy has **Play**, **Pills**, **Log** and **Discord**. Macro has **Play** and **Macros**. A big button shows its key next to its name. Rest the mouse on a button, a switch or a slider to read what it does.
+
+### Small Window
+
+The button next to minimize shrinks the window to a small bar. It shows what the open part does and has its **Start** and **Stop**, for a macro also **Record**. A click on the small ring goes to the next part. The same button makes the window large again. Everything that runs goes on.
+
+If the bar stays on top of the game, keep it away from the places where a macro clicks. The macro waits while something covers them.
 
 ### Settings
 
