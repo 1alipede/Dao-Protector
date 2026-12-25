@@ -1,0 +1,5 @@
+*.exe
+settings.txt
+test/pictures/
+*.log
+timing.txt

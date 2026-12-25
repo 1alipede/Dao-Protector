@@ -1,0 +1,52 @@
+﻿using System;
+
+/// <summary>What the bottom line of the game asks for.</summary>
+public enum Step { None, Ring, Fire, Skip, Continue }
+
+/// <summary>One finished pill, read from the result panel. Never changes after it was made.</summary>
+public class Pill
+{
+    /// <summary>For example "Refined Lightning Pill" and "Flawless". "" when it could not be read.</summary>
+    public string Name = "", Grade = "";
+    /// <summary>In percent, -1 when it could not be read.</summary>
+    public int Purity = -1;
+    /// <summary>In hundredths, so x9.10 is 910 and equal pills count together. 0 when it could not be read.</summary>
+    public int Times;
+    /// <summary>How long it works, as the game writes it: "6:30". "" when it could not be read.</summary>
+    public string Lasts = "";
+}
+
+/// <summary>One moment of the player, for the window to show. Never changes after it was made.</summary>
+public class Status
+{
+    public bool On, LookOnly, GameInFront, ReaderMissing;
+    public Step Step;
+    /// <summary>One short plain sentence, for example "Watching. Start a brew."</summary>
+    public string Text = "";
+    /// <summary>"Perfect", "Good", "Miss" or "".</summary>
+    public string LastGrade = "";
+    /// <summary>Why it stopped by itself, or "". Set while On is false again.</summary>
+    public string StoppedWhy = "";
+    public int Perfect, Good, Miss, Rings, Brews, FireIn, FireOut;
+    /// <summary>Every pill made since ClearCounts, oldest first. A new array for each new pill, never null.</summary>
+    public Pill[] Pills = new Pill[0];
+    /// <summary>The closing ring: 1 far out, 0 on the circle, -1 when there is none.</summary>
+    public double Closing = -1;
+    /// <summary>The fire: 0 top of the bar, 1 bottom, -1 when there is none.</summary>
+    public double Ball = -1, ZoneTop = -1, ZoneBottom = -1;
+}
+
+/// <summary>The part that watches the game and plays. The window only talks to this.</summary>
+public interface IPlayer : IDisposable
+{
+    /// <summary>Plays while true. Setting it to true clears StoppedWhy. The player sets it to false when it stops by itself.</summary>
+    bool On { get; set; }
+    /// <summary>Shows what it sees, but never presses or moves anything. On wins over this.</summary>
+    bool LookOnly { get; set; }
+    /// <summary>True: also clicks "Refine again" and "Refine" until the herbs run out. False: the player starts each brew.</summary>
+    bool Repeat { get; set; }
+    /// <summary>The newest moment. Any thread, never null, returns at once.</summary>
+    Status Now { get; }
+    /// <summary>Sets all the counts to zero.</summary>
+    void ClearCounts();
+}
