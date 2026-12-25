@@ -12,6 +12,7 @@ namespace Cultivation
         Runner runner;
         volatile State now;
         volatile Func<bool> alchemy, brewing;
+        volatile bool drops = true;
         string link = "", ping = "";
         bool awake, gone;
         int minutes = AntiAfk.Usual;
@@ -32,7 +33,7 @@ namespace Cultivation
                     now = null;
                     if (!value) { runner.Stop(); runner = null; return; }
                     Runner mine = null;
-                    mine = new Runner(process, Seconds, s => { lock (gate) if (runner == mine) now = s; }, post, click) { Alchemy = () => Ask(alchemy), Brewing = () => Ask(brewing) };
+                    mine = new Runner(process, Seconds, s => { lock (gate) if (runner == mine) now = s; }, post, click) { Alchemy = () => Ask(alchemy), Brewing = () => Ask(brewing), Drops = () => drops };
                     mine.Reach(link, ping);
                     mine.Afk.Set(DateTime.Now, awake, minutes);
                     runner = mine;
@@ -46,6 +47,7 @@ namespace Cultivation
         public int Seconds { get; set; }
         public string Link { get { lock (gate) return link; } set { lock (gate) { link = value ?? ""; if (runner != null) runner.Reach(link, ping); } } }
         public string Ping { get { lock (gate) return ping; } set { lock (gate) { ping = value ?? ""; if (runner != null) runner.Reach(link, ping); } } }
+        public bool Drops { get { return drops; } set { drops = value; } }
         public Func<bool> Alchemy { get { return alchemy; } set { alchemy = value; } }
         public Func<bool> Brewing { get { return brewing; } set { brewing = value; } }
 

@@ -29,7 +29,7 @@ A **Dao Protector** (护道者) is the one who stands guard while someone else c
 |---|---|
 | **Qi and Physique** | Reads the gains that float above your character |
 | **In the background** | Works while other windows cover the game, as long as it is not minimized |
-| **Discord alerts** | A ping with a picture of your game when your gains stop, or when Roblox is minimized, closed or disconnected |
+| **Discord alerts** | A ping with a picture of your game when your gains stop or get smaller, or when Roblox is minimized, closed or disconnected |
 | **Anti AFK** | An optional right-click before the 20-minute idle kick, also while Roblox is minimized |
 
 ### For Alchemy
@@ -130,7 +130,10 @@ Zoom in until you can easily read the gains yourself, and close the game's menus
 | **Roblox Disconnected** | The game shows a disconnect message | Yes |
 | **I Cannot See the Game** | Roblox is minimized | Yes |
 | **Roblox Is Closed** | The game is not open | Yes |
+| **Qi Gain Dropped**, **Physique Gain Dropped** | The gain got smaller and stays smaller, for example from +41.2T to +13.7T | Yes |
 | **Cultivating Again** | The gains are back | No |
+
+When a gain drops by 10% or more, a boost or pill has probably run out. The app first makes sure that it did not misread the number, so this alert comes after about half a minute of training, or after a minute or more when the two numbers look alike or are hard to read. You get it once for each drop, and also when the boost ran out during a pause of less than 10 minutes.
 
 While you stay stopped, it reminds you every 5 minutes, up to 3 times. Without a webhook link, or with **Alerts** switched off, the alert shows only in the window.
 

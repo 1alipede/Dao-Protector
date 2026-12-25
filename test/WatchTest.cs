@@ -18,21 +18,23 @@ class FakeGame : Form
     [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int hh, uint flags);
     protected override bool ShowWithoutActivation { get { return true; } }
     protected override CreateParams CreateParams { get { CreateParams p = base.CreateParams; p.ExStyle |= 0x08000000; return p; } }
-    public FakeGame(int gainFor, int quietFor, string lost, bool far)
+    public FakeGame(int gainFor, int quietFor, string lost, bool far, string first, string then)
     {
         Text = "Pretend Game"; StartPosition = FormStartPosition.Manual; Bounds = new Rectangle(far ? -9000 : 100, 80, 1200, 700); BackColor = Color.DarkSlateGray; DoubleBuffered = true;
         Stopwatch t = Stopwatch.StartNew();
         int n = 0;
         var timer = new System.Windows.Forms.Timer { Interval = 300 };
-        timer.Tick += (s, e) => { n++; if (t.Elapsed.TotalSeconds > gainFor * 2 + quietFor) Close(); else Invalidate(); };
+        timer.Tick += (s, e) => { n++; if (t.Elapsed.TotalSeconds > gainFor * 2 + quietFor + (then == null ? 0 : 60)) Close(); else Invalidate(); };
         Paint += (s, e) =>
         {
             double at = t.Elapsed.TotalSeconds;
-            bool on = at < gainFor || at > gainFor + quietFor;
+            bool on = at < gainFor || at > gainFor + quietFor; string gain = first;
+            // With a second gain: that one follows for as long as the first, and then nothing more.
+            if (then != null) { on = at < gainFor * 2; if (at > gainFor) gain = then; }
             using (Font f = new Font("Times New Roman", 20, FontStyle.Bold))
             {
                 e.Graphics.DrawString("Demon Emperor " + n % 10, f, Brushes.Red, 500, 330);
-                if (on) for (int k = 0; k < 3; k++) e.Graphics.DrawString("+34.2Sx Qi", f, Brushes.PaleTurquoise, 520, 90 + 45 * k);
+                if (on) for (int k = 0; k < 3; k++) e.Graphics.DrawString(gain, f, Brushes.PaleTurquoise, 520, 90 + 45 * k);
                 else if (lost != "") e.Graphics.DrawString(lost, f, Brushes.White, 480, 400);
             }
         };
@@ -123,9 +125,77 @@ class WatchTest
         }
     }
 
+    // What the reader made of the real game, look by look. The first two are over water, the third is on easy ground, the last goes from Physique to Qi.
+    const string Water1 = "+13.7T Qi|+12.1T Qi|+13.7T Qi|+13.7T Qi|+13.7T Qi|+13.7T Qi|+13ZLQi|6) +18.7TQi|+13.7T Qi|+13.7T Qi|+13.7T Qi|+13.5T Qi|+11.3T Qi|+42T Qi|+13.7T Qi|+13.7T Qi|+13.7T Qi|+13.7T Qi|+1B.6TQi|+12.7T Qi|+9.3T Qi|" +
+        "+13.7T Qi|+13.7T Qi|+13.7T Qi|+13.7T Qi|+13.7T Qi|+13.7T Qi|+13.7T Qi|-|+9.8T Qi|+13.7T Qi|+13.7T Qi|+13.7T Qi|+13.7T Qi|+11.9T Qi";
+    const string Water2 = "+8.7T Qi|+13.7T Qi|+13.7T Qi|+13.7T Qi|+13.7T Qi|+12.5T Qi|+8.8T Qi|+13.7T Qi|+13.7T Qi|+13.7T Qi|+13.7T Qi|+13.4T Qi|+13.7T Qi|+13.7T Qi|+13.7T Qi|+13.7T Qi|+13.7T Qi|+13.7T Qi|+13.7T Qi|+13.7T Qi|+13.7T Qi|" +
+        "+10.7T Qi|+13.7T Qi|+13.7T Qi|+13.7T Qi|+13.7T Qi|+13.7T Qi|+13.7T Qi|+12.6T Qi|+13.7T Qi|+13.7T Qi|+13.7T Qi|+13.7T Qi|+13.7T Qi";
+    const string Easy = "+41.2T|+41.2T Qi|+41.2T Qi|+41.2T Qi|+41.2T Qi|+41.2T Qi|+41.2T Qi|+41.2T Qi|+41.2T|+41.2T Qi", Change = "+92T Physique|+92T Physique|+92 T Physiqtr|+92T Physique|+92T|-|+33.3T|+41.2T Qi|+41.2T Qi|+41.2T Qi|+41.2T Qi";
+    const string Video = "+18 1.Sx|-|+ 184Sx|+1801Sx|+181Sx|+ 184iSX Phys.pe|-|-|-|+3T Qi|+5.5T Qi|+5.5T|+5.5T Qi|-|+5.5T Qi|+5.5T Qi|+5.5T Qi|+5.5T Qi|+5.5T Qi|+4.7T Qi|+5.5T Qi|+5.5T Qi|+5.5T|+5.5T Qi|+5.5T Qi|+5.5T|-|+5.5T Qi|+5.5T Qi|+5.5T Qi|+5.5T Qi|+2.3T|+5.5T Qi|+5.5T Qi|+5.5T|+5.5T|+5.5T Qi|+5.5T|-|-|-|-|-|-|-|-";
+
+    /// <summary>When the newest drop was told, in seconds.</summary>
+    static double told;
+    /// <summary>So many looks with such lines, one every `every` seconds. Several lines take turns, and "-" is a look without a gain.</summary>
+    static string Paced(double every, params object[] steps)
+    {
+        DateTime t = new DateTime(2026, 1, 1); DropCheck d = new DropCheck(); Steady steady = new Steady(); List<string> all = new List<string>(); int at = 0;
+        for (int i = 0; i < steps.Length; i += 2)
+        {
+            string[] lines = ((string)steps[i + 1]).Split('|');
+            for (int n = 0; n < (int)steps[i]; n++, at++)
+            {
+                string line = lines[n % lines.Length]; if (line == "-") continue;
+                steady.Add(line); Drop now = d.Look(t.AddSeconds(at * every), line, steady.Kind);
+                if (now != null) { told = at * every; all.Add(now.Kind + " " + now.From + " " + now.To); }
+            }
+        }
+        return string.Join(", ", all);
+    }
+    static string Fell(params object[] steps) { return Paced(1.2, steps); }
+
+    static void DropRules()
+    {
+        const string Old = "+41.2T Qi", New = "+13.7T Qi", One = "Qi +41.2T +13.7T";
+        Is(Popups.Left("+41.2T Qi", "+20.6T Qi"), .5, "half"); Is(Popups.Left("+1T Qi", "+500B Qi"), .5, "another ending"); Is(Popups.Left("+1Sx Qi", "+500Qa Qi"), .0005, "far apart");
+        Is(Popups.Left("+1Sx Qi", "+500Qd Qi"), null, "nobody knows if Qd is the one before Sx"); Is(Popups.Left("+2Qd Qi", "+1Qd Qi"), .5, "the same ending is always fine");
+        Is(Fell(100, Old, 100, New), One, "a boost ran out"); Is(told > 120 + 20 && told < 120 + 30, true, "told after 20 to 30 seconds: " + (told - 120));
+        Is(Fell(100, "+92T Physique", 100, "+30.7T Physique"), "Physique +92T +30.7T", "the same for Physique"); Is(Fell(100, "+1.1Qa Qi", 100, "+367T Qi"), "Qi +1.1Qa +367T", "also with another ending");
+        Is(Paced(4, 60, Old, 40, New), One, "slow looks"); Is(told > 240 + 40 && told < 240 + 70, true, "on a busy PC it takes longer: " + (told - 240));
+        for (int n = 4; n < 30; n++) Is(Paced(n / 5.0, 200, Old, 200, New), One, "a look every " + n / 5.0 + " seconds");
+        Is(Fell(100, Old, 100, New, 100, "+6.9T Qi"), One + ", Qi +13.7T +6.9T", "a further drop"); Is(Fell(100, Old, 3000, New), One, "told only once");
+        Is(Fell(100, New, 100, Old, 100, New), One, "up without a word, then down"); Is(Fell(100, New, 100, Old), "", "up: nothing");
+        Is(Fell(100, Old, 100, "+38T Qi"), "", "eight percent less is nothing"); Is(Fell(100, Old, 100, "+38T Qi", 100, "+35T Qi"), "Qi +41.2T +35T", "but small steps add up");
+        Is(Fell(100, Old, 15, New, 100, Old), "", "back within the check"); Is(Fell(100, Old, 15, New, 5, Old, 15, New, 100, Old), "", "twice"); Is(Fell(10, Old, 100, New), "", "seen too short to be the normal gain");
+        Is(Fell(100, Old, 100, "+41.2T Qi|+13.7T Qi"), "", "both take turns"); Is(Fell(100, Old, 200, "+13.7T Qi|+13.7T Qi|+13.7T Qi|+13.7T Qi|+13.7T Qi|+13.7T Qi|+41.2T Qi"), "", "the old one still comes now and then");
+        // Pauses.
+        Is(Fell(100, Old, 300, "-", 100, Old), "", "a pause of six minutes"); Is(Fell(100, Old, 300, "-", 100, New), One, "it ran out during the pause"); Is(told > 480 + 20 && told < 480 + 30, true, "told when the training goes on: " + (told - 480));
+        Is(Fell(100, Old, 5, New, 300, "-", 100, New), One, "or right before it"); Is(Fell(100, Old, 600, "-", 100, New), "", "after twelve minutes the old gain means nothing"); Is(Fell(100, Old, 5, New, 100, "-", 5, New), "", "a pause is no time in which the gain was seen");
+        Is(Fell(100, Old, 200, "+13.7T Qi|-|-"), One, "only every third look sees it");
+        // From Qi to Physique and back.
+        Is(Fell(100, "+92T Physique", 100, Old, 100, "+92T Physique", 100, Old), "", "to and fro"); Is(Fell(100, "+92T Physique", 100, Old, 100, "+92T Physique", 100, New), One, "a drop in between"); Is(Fell(100, "+92T Physique", 300, "+41.2T"), "", "without the word nobody knows what the number is");
+        Is(Fell(100, "+92T Physique", 100, "+92T Physique|+41.2T Qi"), "", "the word changes all the time");
+        // The reader makes mistakes.
+        Is(Fell(100, Old, 40, "+8.7T Qi|+12.1T Qi|+13.4T Qi|+1B Qi|+11.2T Qi", 100, Old), "", "many different wrong numbers"); Is(Fell(100, Old, 16, "+1.2T Qi", 100, Old), "", "the same wrong number for 19 seconds");
+        Is(Fell(100, Old, 40, "+1.2T Qi", 100, Old), "", "a lost letter for 48 seconds"); Is(Fell(100, Old, 40, "+11.2T Qi", 100, Old), "", "a wrong letter for 48 seconds"); Is(Fell(100, "+30T Qi", 100, "+20T Qi"), "Qi +30T +20T", "but it can be true"); Is(told > 120 + 50 && told < 120 + 75, true, "that takes a minute: " + (told - 120));
+        Is(Fell(100, Old, 200, "+01.2T Qi|+13.7T Qi"), "", "every second look is not clear"); Is(Fell(100, New, 12, "+42T Qi", 100, New), "", "wrong and larger for a while");
+        Is(Fell(100, New, 40, "+18.7T Qi", 100, New), "", "a wrong letter that makes it larger, for 48 seconds"); Is(Fell(100, "+20T Qi", 100, "+30T Qi", 100, "+10T Qi"), "Qi +30T +10T", "but that can be true as well");
+        // The readings of the real game.
+        foreach (string s in new[] { Water1, Water2, Easy, Change, Video }) Is(Fell(1000, s), "", "recorded: " + s.Substring(0, 20));
+        Is(Fell(100, Easy, 200, Water1), One, "recorded: a boost ran out over water"); Is(Fell(100, Easy, 200, Water2), One, "recorded: another"); Console.WriteLine("over water it takes " + (told - 120).ToString("0") + " seconds"); Is(Fell(200, Water1, 200, Easy, 200, Water2), One, "recorded: up and down"); Is(Fell(200, Water1, 200, Water2, 200, Water1), "", "recorded: one place after the other");
+        // The same mistakes in every order, for 40 hours. And at their worst: more than half of all looks are wrong.
+        Random dice = new Random(7); string[] seen = (Water1 + "|" + Water2).Split('|'), wrong = seen.Where(l => l != New).ToArray();
+        Is(Fell(120000, string.Join("|", Enumerable.Range(0, 120000).Select(_ => seen[dice.Next(seen.Length)]))), "", "40 hours over water");
+        Is(Fell(30000, string.Join("|", Enumerable.Range(0, 30000).Select(_ => dice.Next(100) < 45 ? New : wrong[dice.Next(wrong.Length)]))), "", "ten hours, most looks are wrong");
+        // Bad stretches of up to 20 looks with one wrong number, and good ones between them.
+        Is(Fell(30000, string.Join("|", Enumerable.Range(0, 1000).SelectMany(_ => { string bad = wrong[dice.Next(wrong.Length)]; return Enumerable.Repeat(New, 20).Concat(Enumerable.Repeat(bad, 1 + dice.Next(18))); }))), "", "a thousand bad stretches");
+        // The message.
+        Func<double, string> says = left => Sender.About(left); Is(says(.332), "about a third of before", "a third"); Is(says(.5), "about half of before", "half"); Is(says(.67) + says(.25) + says(.2) + says(.1), "about two thirds of beforeabout a quarter of beforeabout a fifth of beforeabout a tenth of before", "more words"); Is(says(.88), "about 88% of before", "in percent"); Is(says(.0003), "less than 1% of before", "nearly nothing");
+        string m = Sender.Fell(new Drop { Kind = "Qi", From = "+41.2T", To = "+13.7T", Left = .3325 }, "42"); Is(m.Contains("<@42>") && m.Contains("\"title\":\"📉 Qi Gain Dropped\"") && m.Contains("\"description\":\"From **+41.2T** to **+13.7T**, about a third of before. A boost or pill may have run out.\""), true, "the message: " + m);
+    }
+
     static void Rules()
     {
-        Eyes(); Afk();
+        Eyes(); Afk(); DropRules();
         Is(Play(30, 600, View.Gain), "", "no alert while cultivating");
         Is(Play(30, 60, View.Gain, 29, View.NoGain, 60, View.Gain), "", "a short break is fine");
         Is(Play(30, 60, View.Gain, 60, View.NoGain, 10, View.Gain), "89Stopped 121Back", "stop and back");
@@ -373,6 +443,24 @@ class WatchTest
         }
     }
 
+    /// <summary>The gain gets smaller, and soon after that nothing comes any more. Discord hangs on the small news, and the large one must still arrive at once.</summary>
+    static void Dropping()
+    {
+        DropCheck.Time = 6; List<string> quiet = new List<string>(); int tries = 0; bool picture = false; ManualResetEvent go = new ManualResetEvent(false);
+        Func<string, string, Shot, string> slow = (link, body, shot) => { if (body.Contains("Dropped") && ++tries == 1) { picture = shot != null; go.WaitOne(30000); return "Busy."; } return Take(link, body, shot); };
+        using (Process game = Process.Start(new ProcessStartInfo(Copy(), "game 12 0 \"\" near \"+41.2T Qi\" \"+13.7T Qi\"") { UseShellExecute = false, CreateNoWindow = true }))
+        using (Watcher w = new Watcher(Game, slow) { Link = "L", Ping = "42", Seconds = 5 }) using (Watcher off = new Watcher(Game, (l, body, s) => { lock (quiet) quiet.Add(Short(body)); return null; }) { Link = "L", Seconds = 5, Drops = false })
+        {
+            Is(w.Drops, true, "on at first"); Until(10, () => GameWindow.Find(Game) != IntPtr.Zero); w.On = off.On = true;
+            Is(Until(28, () => Now(w).Dropped != null), true, "sees the drop: " + Look(w)); State s = Now(w); Is(s.Dropped, "Qi gain dropped from +41.2T to +13.7T.", "what the window can show"); Is(s.Text, "Cultivating: +13.7T Qi. It was +41.2T before.", "the text"); Is(s.Good && !s.Alarm && s.Alerts == 1, true, "no alarm");
+            Is(Now(off).Dropped, null, "switched off: nothing to show"); w.Drops = false; Is(Until(4, () => Now(w).Dropped == null), true, "switched off at once"); w.Drops = true;
+            Is(Until(20, () => Count == 1), true, "the other alert does not wait"); Is(All, "L 42 ⚠️ You Stopped Cultivating", "what came first"); Is(tries, 1, "the small one still hangs"); Is(picture, true, "it has a picture");
+            Until(3, () => Now(w).Text.EndsWith("Alert sent.")); Is(Look(w), "Not cultivating. Alert sent. NoGain alarm", "the window tells about the more important one");
+            go.Set(); Is(Until(18, () => Count == 2), true, "and it comes later"); Is(All, "L 42 ⚠️ You Stopped Cultivating | L 42 📉 Qi Gain Dropped", "both came"); lock (quiet) Is(string.Join(" | ", quiet), "quiet ⚠️ You Stopped Cultivating", "switched off: nothing about the drop");
+            w.On = off.On = false; game.Kill(); game.WaitForExit();
+        }
+    }
+
     /// <summary>Hard grounds, cut out of the real game: bright water, ice and a tree at night, and red ground, where only the gain itself has to be seen.</summary>
     static void Water()
     {
@@ -393,8 +481,9 @@ class WatchTest
     [STAThread]
     static int Main(string[] a)
     {
-        if (a.Length > 0 && a[0] == "game") { Application.Run(new FakeGame(int.Parse(a[1]), int.Parse(a[2]), a[3], a.Length > 4)); return 0; }
+        if (a.Length > 0 && a[0] == "game") { Application.Run(new FakeGame(int.Parse(a[1]), int.Parse(a[2]), a[3], a.Length > 4 && a[4] == "far", a.Length > 6 ? a[5] : "+34.2Sx Qi", a.Length > 6 ? a[6] : null)); return 0; }
         if (a.Length == 0) Rules();
+        else if (a[0] == "drops") Dropping();
         else if (a[0] == "click") RealClick();
         else if (a[0] == "alchemy") Alchemy();
         else if (a[0] == "minimized") Minimized();

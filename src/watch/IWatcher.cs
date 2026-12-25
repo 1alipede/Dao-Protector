@@ -14,6 +14,8 @@ namespace Cultivation
         /// <summary>The webhook link, "" to send nothing, and the Discord user ID to ping, "" for no ping. They work at once.</summary>
         string Link { get; set; }
         string Ping { get; set; }
+        /// <summary>An alert when the gain gets smaller, because then a boost or a pill has probably run out. True at first. Works at once.</summary>
+        bool Drops { get; set; }
         /// <summary>The right-click against the idle kick. Works at once, also in the middle of a session.</summary>
         void KeepAwake(bool on, int minutes);
         /// <summary>The next click, or null when that is off or nothing is watched.</summary>
