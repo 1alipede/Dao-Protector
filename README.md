@@ -2,13 +2,13 @@
 
 <img src="docs/banner.png" alt="Dao Protector" width="100%">
 
-**Stands guard while you play Tale of Cultivation: it watches your training, and it plays the alchemy minigame.**
+**Stands guard while you play Tale of Cultivation: it watches your training, plays the alchemy minigame, and repeats what you record.**
 
 ![Windows](https://img.shields.io/badge/Windows-11-3CE2A4?style=flat-square&labelColor=090D0E)
 ![C#](https://img.shields.io/badge/C%23-.NET%20Framework%204-FFD262?style=flat-square&labelColor=090D0E)
 ![Dependencies](https://img.shields.io/badge/dependencies-none-EAF2EE?style=flat-square&labelColor=090D0E)
 
-[**Download**](https://github.com/1alipede/Dao-Protector/releases/latest) · [Quick Start](#quick-start) · [Cultivation](#cultivation) · [Alchemy](#alchemy) · [Both Together](#both-together) · [Discord](#discord) · [Frame Rate and Ping](#frame-rate-and-ping) · [Privacy](#privacy-and-safety) · [Build](#build-from-source)
+[**Download**](https://github.com/1alipede/Dao-Protector/releases/latest) · [Quick Start](#quick-start) · [Cultivation](#cultivation) · [Alchemy](#alchemy) · [Macro](#macro) · [Working Together](#working-together) · [Discord](#discord) · [Frame Rate and Ping](#frame-rate-and-ping) · [Privacy](#privacy-and-safety) · [Build](#build-from-source)
 
 <img src="docs/preview.gif" alt="The window while it watches the training and plays a brew" width="352">
 
@@ -16,7 +16,7 @@
 
 </div>
 
-A **Dao Protector** (护道者) is the one who stands guard while someone else cultivates. This app combines [Cultivation Watcher](https://github.com/1alipede/Cultivation-Watcher) and [Cauldron Keeper](https://github.com/1alipede/Cauldron-Keeper) in one window.
+A **Dao Protector** (护道者) is the one who stands guard while someone else cultivates. This app combines [Cultivation Watcher](https://github.com/1alipede/Cultivation-Watcher) and [Cauldron Keeper](https://github.com/1alipede/Cauldron-Keeper) in one window, and adds a macro recorder.
 
 > [!WARNING]
 > Roblox or the game may not allow macros or automatic clicking. Check the rules first. You use this at your own risk.
@@ -43,11 +43,21 @@ A **Dao Protector** (护道者) is the one who stands guard while someone else c
 | **Pill cards** | Counts your pills by multiplier, in the window and on one Discord card for each run |
 | **Log** | Shows each ring with its grade and milliseconds, and why a run stopped |
 
-### For Both
+### For Macros
 
 | | |
 |---|---|
-| **Work together** | Alchemy pauses the watch, and Anti AFK does not click into a brew |
+| **Record and play** | Keys, clicks, the mouse wheel, mouse moves and turning the camera |
+| **Repeat and speed** | 1 to 100 times or until you stop it, at 0.5x to 3x |
+| **Only in Roblox** | Records and plays only while Roblox is in front, and waits when it is not |
+| **Your collection** | Saves as many macros as you want, each as a small text file |
+
+### For All
+
+| | |
+|---|---|
+| **Work together** | Alchemy pauses the watch, and Anti AFK does not click into a brew or a running macro |
+| **Performance Mode** | Turns off all animations to save power |
 | **Living emblem** | Shows in the window and on the taskbar what happens |
 | **Stay on top** | Pins the window above all others |
 
@@ -60,6 +70,7 @@ A **Dao Protector** (护道者) is the one who stands guard while someone else c
 2. For messages on your phone, [create a webhook](#create-a-webhook) in Discord and paste its link into **Webhook Link** on the **Discord** page. To be pinged, also enter [your Discord ID](#get-your-discord-id) into **ID to Ping**.
 3. **To watch your training:** start Roblox and begin to train. Choose **Cultivation** at the top of the app and press **Start**.
 4. **To brew:** go to the cauldron. Choose **Alchemy** at the top of the app, then **Minigame Only** or **Repeat**. Press **F6** or **Start**, then start the brew in the game. Press **F6** again to stop.
+5. **To record a macro:** choose **Macro** at the top of the app and press **F8**. Do in Roblox what you want to repeat, and press **F8** again. **F9** plays it.
 
 > [!TIP]
 > Make one cheap pill first. That shows you whether the app works on your PC. Better pills have faster rings and are harder to time. See [Frame Rate and Ping](#frame-rate-and-ping).
@@ -179,9 +190,33 @@ The switch on the page turns the log on and off. It is on at first. Turn the mou
 
 The app keeps the last 500 lines, only in its memory and only until it closes. It writes them to no file and sends them to nobody. Webhook links, folders and your Windows user name are replaced with **(hidden)**, so you can share the lines when you ask for help.
 
-## Both Together
+## Macro
 
-Start each part on its own. Both can be on at the same time.
+A macro repeats what you did in Roblox: the same keys and clicks, with the same timing.
+
+1. Press **F8** or **Record**, then play in Roblox. Press **F8** again to save. The recording gets a name such as **Macro 1**.
+2. Choose how often to repeat it and how fast.
+3. Press **F9** or **Start**. Press **F9** again to stop at any moment.
+
+**It does not see the game.** It repeats your input blindly, so start from the same place, with the same camera and zoom, and best with the same window size. Something that moves or loads slower than before can make it miss.
+
+> [!CAUTION]
+> While you record, everything you type in Roblox is recorded too, also in its chat and on its login screen. Do not type a password or a private message then. Nothing from other windows is recorded.
+
+- **Roblox has to be in front.** If you switch to another window, the macro lets go of all keys and waits. It goes on when you come back.
+- **Clicks stay inside the game.** They are placed relative to the Roblox window, so you can move or resize it. If something covers the place of the next click, the macro waits.
+- **It always lets go.** When a macro stops, no key and no button stays pressed.
+- **One recording** can have 30 minutes, or 120,000 stored moves and keys. A recording without a key or click is not saved.
+- **Never recorded:** the keys of this app, the Windows keys, and combinations that leave the game, such as Alt+Tab and Alt+F4.
+- **Rename and delete** macros on the page **Macros**. Deleted ones go to the Recycle Bin.
+- **Files:** each macro is a readable text file in the folder `macros` next to the app. Copy them there to keep or share them. Use only files from people you trust, because they press keys in your game.
+- **Touchpads:** Windows may report some laptop touchpads like a program, and then their clicks may be missing from a recording. Use a mouse for those.
+
+## Working Together
+
+Start each part on its own. Cultivation can be on next to alchemy or next to a macro. Alchemy and a macro cannot run at the same time, because both need your mouse and keys.
+
+**While you record or play a macro**, Anti AFK does not click. If the macro waits for more than a minute because Roblox is not in front, Anti AFK clicks again, so that Roblox does not kick you. The watch goes on, so a macro that does not train can cause an alert.
 
 | While alchemy is on | What happens |
 |---|---|
@@ -198,8 +233,10 @@ When alchemy stops, the time for the alert starts new. So if Repeat runs out of 
 |:---:|---|
 | **F6** | Start / Stop: starts and stops alchemy, also from another window |
 | **F7** | Check View: shows for 15 seconds what alchemy sees, and presses nothing |
+| **F8** | Record: starts and stops the recording of a macro |
+| **F9** | Play: starts and stops the chosen macro |
 
-To change one, press it on the **Play** page of Alchemy and then press the new key. While the app is open, other programs do not get these two keys. Keys that you need in the game, such as W, A, S, D and Space, cannot be chosen. Letters and numbers need Ctrl or Alt.
+To change one, open **Settings** with the gear at the top, press **Change** and then the new key. While the app is open, other programs do not get these four keys. Roblox opens its developer console with F9, so choose another key for **Play** if you need that. Keys that you need in the game, such as W, A, S, D and Space, cannot be chosen. Letters and numbers need Ctrl or Alt.
 
 ## Discord
 
@@ -248,6 +285,8 @@ flowchart LR
 
 **Alchemy:** the app measures the closing ring several times, calculates when it will meet the circle, and presses Space shortly before that. How long before depends on the speed of the ring, and the app corrects it from the words Perfect and Good that it reads. It sends normal key presses, mouse moves and clicks.
 
+**Macro:** the app listens to the keyboard and mouse with **Raw Input** from Windows. It does that only while you record and Roblox is in front, and switches it off for every other window. It plays the macro with normal key presses, mouse moves and clicks, and checks before each one that Roblox is in front.
+
 ## Frame Rate and Ping
 
 This is about alchemy. The timing decides between Perfect, Good and Miss. It was made on **one PC, at a cap of 60 FPS**, and your results can differ. They depend on:
@@ -277,6 +316,7 @@ For the best result:
 
 - **It does not touch the game's memory.** It does not read or change it, and it injects nothing.
 - **Pictures are not saved.** They stay in the memory of your PC. One leaves it only with an alert or a test, and only to your own webhook.
+- **Keys are recorded only when you ask for it.** The app listens to your keyboard and mouse only during a recording, and only while Roblox is in front. Macros stay on your PC.
 - **The log stays in memory.** It is gone when the app closes, unless you copy it.
 - **Your webhook link is encrypted** in `settings.txt`, next to the app, for your Windows account. Never share that file.
 - **No tracking.** The app contacts nothing but your own Discord webhook.
@@ -339,11 +379,14 @@ powershell -ExecutionPolicy Bypass -File build.ps1
 | `src/Emblem.cs`, `src/watch/Eye.cs` | The living emblem and the icon |
 | `src/emblem.png`, `src/icon.ico` | The layers of the emblem, and the icon made from them |
 | `src/Discord.cs` | The pill card |
-| `src/Shared.cs` | What the window and alchemy tell each other |
+| `src/Shared.cs` | What the window, alchemy and the macros tell each other |
 | `src/Player.cs` | Alchemy: decides when to press, hold and click |
 | `src/Vision.cs`, `src/Read.cs` | Alchemy: finds the rings and the fire bar, and reads the text |
 | `src/Timing.cs` | Alchemy: how long before the meeting to press |
 | `src/Input.cs` | Alchemy: takes the pictures, and sends the keys, mouse moves and clicks |
+| `src/macro/Macro.cs`, `src/macro/Shelf.cs`, `src/macro/Track.cs` | Macro: the part as a whole, the saved files, and what is in one |
+| `src/macro/RawListener.cs`, `src/macro/Recorder.cs` | Macro: listens during a recording, and decides what gets in |
+| `src/macro/Performer.cs`, `src/macro/Stage.cs` | Macro: plays, and sends the keys, mouse moves and clicks |
 | `src/watch/Core.cs` | Cultivation: what counts as a gain, when to alert, when to click |
 | `src/watch/Watcher.cs`, `src/watch/Runner.cs` | Cultivation: the watch itself and its alerts |
 | `src/watch/IWatcher.cs` | What the window and the watch tell each other |
@@ -361,9 +404,10 @@ powershell -ExecutionPolicy Bypass -File build.ps1
 Run these in the Command Prompt, from the folder of the project. The pipes do not work in Windows PowerShell 5.
 
 ```bat
-for %t in (Player Watch Window Emblem) do powershell -NoProfile -ExecutionPolicy Bypass -File build.ps1 -Main %tTest -Out test/%tTest.exe -Add test/%tTest.cs
+for %t in (Player Watch Macro Window Emblem) do powershell -NoProfile -ExecutionPolicy Bypass -File build.ps1 -Main %tTest -Out test/%tTest.exe -Add test/%tTest.cs
 test\PlayerTest.exe
 test\WatchTest.exe
+test\MacroTest.exe
 test\WindowTest.exe
 test\EmblemTest.exe
 ```
