@@ -970,9 +970,9 @@ public partial class App : Form
 
     /// <summary>Windows gives a hotkey only when exactly its Ctrl, Alt and Shift are down. A macro can hold one of them itself, and then nobody could stop it.
     /// So while one runs, its two keys work with all the others too. Alchemy presses only Space and does not need this.</summary>
-    void Spare(MacroMode now, bool anew = false)
+    void Spare(MacroMode now)
     {
-        if (now == spareFor && !anew) return;
+        if (now == spareFor) return;
         foreach (int id in spare.Keys) DropKey(id);
         spare.Clear(); spareFor = now;
         if (now == MacroMode.Idle) return;
