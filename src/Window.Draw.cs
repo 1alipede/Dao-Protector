@@ -48,6 +48,12 @@ public partial class App
         afk.Bounds = Area(22, 606, 194, 36); minutes.Bounds = Area(224, 606, 194, 36);
         foreach (TextBox b in new[] { link, ping }) { Font before = b.Font; b.Font = Ink.Font(15 * k); if (before != Font) before.Dispose(); }
         link.Bounds = Area(138, 540, 272, 20);
+        // Only as wide as its whole dots, so that none is cut in half at an edge.
+        using (TextBox two = new TextBox { UseSystemPasswordChar = true, BorderStyle = BorderStyle.None, Font = link.Font, Width = link.Width, Text = "xx" })
+        {
+            int dot = two.Handle == IntPtr.Zero ? 0 : two.GetPositionFromCharIndex(1).X - two.GetPositionFromCharIndex(0).X;
+            if (dot > 0) link.Width -= link.Width % dot;
+        }
         test.Bounds = Area(290, 572, 128, 34);
         alerts.Bounds = Area(22, 612, 194, 34); cards.Bounds = Area(224, 612, 194, 34);
         start.Bounds = Area(22, 685, 226, 42); check.Bounds = trial.Bounds = Area(256, 685, 162, 42);

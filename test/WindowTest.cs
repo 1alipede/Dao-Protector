@@ -191,9 +191,10 @@ static class WindowTest
         {
             if (args.Length > 1 && args[0] == "film") { Film(Path.GetFullPath(args[1]), args.Length > 2 ? int.Parse(args[2]) : 150); return errors; }
             // Only the pictures.
+            if (args.Length > 0 && args[0] == "dots") { WholeDots(); Console.WriteLine(good + " good, " + bad + " bad"); return bad; }
             if (args.Length > 0 && args[0] == "pictures") { foreach (int size in new[] { 100, 150, 200 }) Pictures(size); Console.WriteLine(good + " good, " + bad + " bad"); return bad + errors; }
             SettingsSurvive(); Buttons(); Modes(); Cultivate(); KeepAwake(); Together(); Left(); Alerts(); Allowed(); HotKeys(); Rebind(); CheckView(); Notes(); Counts(); Hidden.Ghost = true; Minimized(); Parts(); Cost(); Hidden.Ghost = false; Closing(); Covered(); OnlyOne(); Sizes(); Controls();
-            Links(); Cards(); Sending(); Internet(); PillsInWindow();
+            Links(); Cards(); Sending(); Internet(); WholeDots(); PillsInWindow();
             foreach (int size in new[] { 100, 150, 200 }) Pictures(size);
         }
         finally { if (File.Exists(file)) { File.SetAttributes(file, FileAttributes.Normal); File.Delete(file); } }
@@ -775,6 +776,29 @@ static class WindowTest
         Same(string.Join(" ", got.Select(a => a.Code)), "200 429 429 404 302 500 0", "the answers of a server"); Same(Webhook.Value(got[0].Text, "id"), "77", "finds the number of the card"); Same(got[1].Wait + " " + got[2].Wait, "1.25 7", "finds how long to wait");
         Is(asked[0].StartsWith("PATCH /hook") && asked[0].Contains("application/json") && asked[0].Contains("丹") && !asked[0].Contains(Environment.UserName), "sends the message, and nothing about this PC"); Same(asked.Count, answers.Length, "does not follow to another address");
         Same(Webhook.Send("POST", home + "hook", "x").Code, 0, "nobody there");
+    }
+
+    /// <summary>The hidden link shows only whole dots, at both edges of its field, wherever the caret is.</summary>
+    static void WholeDots()
+    {
+        foreach (float size in new[] { 1f, 1.25f, 1.5f, 1.75f, 2f }) using (Hidden a = Open(size))
+        {
+            a.Turn(App.Discord); a.link.Text = Link1 + new string('x', 100);
+            foreach (int caret in new[] { a.link.TextLength, 0 })
+            {
+                a.link.Select(caret, 0); a.link.ScrollToCaret(); List<int> wide = new List<int>();
+                using (Bitmap b = new Bitmap(a.link.Width, a.link.Height))
+                {
+                    a.link.DrawToBitmap(b, new Rectangle(Point.Empty, b.Size)); int run = 0;
+                    for (int x = 0; x <= b.Width; x++)
+                    {
+                        bool lit = false; if (x < b.Width) for (int y = 0; y < b.Height; y++) lit |= b.GetPixel(x, y).G > 100;
+                        if (lit) run++; else if (run > 0) { wide.Add(run); run = 0; }
+                    }
+                }
+                Is(wide.Count > 15 && wide.Max() - wide.Min() <= 1, "whole dots at " + size + ", caret at " + caret + ": " + string.Join(" ", wide));
+            }
+        }
     }
 
     static void PillsInWindow()
