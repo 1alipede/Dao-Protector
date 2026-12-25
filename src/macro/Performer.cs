@@ -59,6 +59,8 @@ namespace Macros
     {
         /// <summary>Seconds. It looks at the game at least every Slice, waits Settle after the game is back, and after a pause longer than Behind it does not catch up.</summary>
         const double Slice = .015, Settle = .25, Behind = .5;
+        /// <summary>After so long Anti AFK may click in the game. Its visit is shorter than Visit, and must not wake the macro.</summary>
+        const double Long = 59, Visit = 1.5;
         const string NotInFront = "Waiting until Roblox is in front.", Covered = "Waiting. Something covers the game where the next click belongs.";
 
         readonly IStage stage; readonly Track track; readonly List<Act> acts; readonly int rounds; readonly double speed;
@@ -171,7 +173,7 @@ namespace Macros
                 Tell(round, Math.Max(0, Math.Min(track.Length, (int)((from - start) * speed * 1000))), front && !ready ? Covered : NotInFront);
                 if (!ready) since = double.NaN; else if (double.IsNaN(since)) since = now;
                 // The hands of the user may still be on Alt+Tab or on the click that brought the game back.
-                if (now - since >= Settle && TakeUp()) { start += stage.Clock() - from; return true; }
+                if (now - since >= (since - from > Long ? Visit : Settle) && TakeUp()) { start += stage.Clock() - from; return true; }
             }
         }
         bool Free(Act a) { return OnScreen(ref a) && stage.Free(a.X, a.Y); }

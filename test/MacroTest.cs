@@ -515,6 +515,17 @@ static class MacroTest
             Check("the time that was left goes on from there", u.Length == 2 && Math.Abs(u[1].T - d[1].T - 1.5) < .03, u.Length > 1 ? F(u[1].T - d[1].T) : "");
             Check("clean", r.Clean, r.Info);
         });
+        With("visit", r =>
+        {
+            // After a minute Anti AFK brings the game to the front for up to a second. That is not the user coming back.
+            r.Write("x", 4000, "500 down 11", "3500 up 11"); int sent = -1; double back = 0;
+            r.Stage.At(1002, () => r.Stage.InFront = false); r.Stage.At(1003, () => sent = r.Stage.All.Count);
+            r.Stage.At(1070, () => r.Stage.InFront = true); r.Stage.At(1071, () => r.Stage.InFront = false);
+            r.Stage.At(1072, () => { if (r.Stage.All.Count != sent) r.Stage.Wrong.Add("it pressed during the visit"); });
+            r.Stage.At(1080, () => { back = r.Stage.T; r.Stage.InFront = true; });
+            r.Play("x"); FakeStage.Sent[] d = r.Stage.Of(Do.Down);
+            Check("presses nothing while Anti AFK visits the game", d.Length == 2 && d[1].T >= back + 1 && d[1].T < back + 2 && r.Clean, r.Info);
+        });
         With("start", r =>
         {
             r.Write("x", 200, "0 down 11", "100 up 11"); r.Stage.InFront = false; r.Stage.At(1030, () => r.Stage.InFront = true);
