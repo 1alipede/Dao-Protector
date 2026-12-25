@@ -42,6 +42,13 @@ static class Ink
         }
     }
 
+    /// <summary>Where `Spaced` has to begin so that capital letters have their middle at `mid`. The line of a font has more room above the letters than below them. Windows puts letters on whole pixels, mostly upwards, so half a pixel is added.</summary>
+    public static float Middle(Font f, float mid)
+    {
+        FontFamily own = f.FontFamily; float em = f.Size / own.GetEmHeight(f.Style);
+        return mid - own.GetCellAscent(f.Style) * em + f.Size * .35f + .5f;
+    }
+
     /// <summary>How wide `Spaced` draws it.</summary>
     public static float Wide(Graphics g, string text, Font f, float gap)
     {
@@ -51,7 +58,7 @@ static class Ink
     /// <summary>One line of text that ends in dots when it is too long.</summary>
     public static void Dots(Graphics g, string text, float size, bool bold, Color c, RectangleF r)
     {
-        using (Font f = Font(size, bold)) using (SolidBrush b = new SolidBrush(c)) using (StringFormat s = new StringFormat(StringFormat.GenericTypographic) { Trimming = StringTrimming.EllipsisCharacter, FormatFlags = StringFormatFlags.NoWrap, LineAlignment = StringAlignment.Center }) g.DrawString(text, f, b, r, s);
+        using (Font f = Font(size, bold)) using (SolidBrush b = new SolidBrush(c)) using (StringFormat s = new StringFormat(StringFormat.GenericTypographic) { Trimming = StringTrimming.EllipsisCharacter, FormatFlags = StringFormatFlags.NoWrap }) g.DrawString(text, f, b, new RectangleF(r.X, Middle(f, r.Y + r.Height / 2), r.Width, f.Height + 2), s);
     }
 
     public static void Smooth(Graphics g) { g.SmoothingMode = SmoothingMode.AntiAlias; g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit; g.PixelOffsetMode = PixelOffsetMode.HighQuality; }
@@ -107,7 +114,7 @@ class GlowButton : Button
         {
             float wide = Ink.Wide(g, name, f, 2 * k), more = hot == "" ? 0 : Ink.Wide(g, hot, s, .6f * k), gap = 9 * k; bool beside = wide + gap + more < Width - 20 * k;
             // A long key stands below the word.
-            float x = (Width - wide - (more > 0 && beside ? gap + more : 0)) / 2, y = (Height - f.Height) / 2f + k - (more > 0 && !beside ? 6 * k : 0);
+            float x = (Width - wide - (more > 0 && beside ? gap + more : 0)) / 2, y = Ink.Middle(f, Height / 2f - (more > 0 && !beside ? 8 * k : 0));
             Ink.Spaced(g, name, f, word, x, y, 2 * k, 0);
             if (more > 0 && beside) Ink.Spaced(g, hot, s, small, x + wide + gap, y + (f.Height - s.Height) * .72f, .6f * k, 0); else if (more > 0) Ink.Spaced(g, hot, s, small, Width / 2f, y + f.Height - k, .3f * k, .5f);
         }
@@ -123,7 +130,7 @@ class SmallButton : GlowButton
         float k = Height / 26f;
         using (GraphicsPath p = Ink.Cut(new RectangleF(1.5f * k, 1.5f * k, Width - 3 * k, Height - 3 * k), 6 * k)) using (SolidBrush f = new SolidBrush(Ink.Fade(Glow, over && Enabled ? .18 : 0)))
         using (Pen l = new Pen(!Enabled ? Ink.Line : Focused || over ? Glow : Ink.Fade(Glow, .4), (Focused ? 1.8f : 1.1f) * k)) { g.FillPath(f, p); g.DrawPath(l, p); }
-        using (Font f = Ink.Font(12 * k, true)) Ink.Spaced(g, Text.ToUpperInvariant(), f, !Enabled ? Ink.Fade(Ink.Dim, .6) : over || Focused ? Ink.Text : Ink.Dim, Width / 2f, (Height - f.Height) / 2f + .5f * k, k, .5f);
+        using (Font f = Ink.Font(12 * k, true)) Ink.Spaced(g, Text.ToUpperInvariant(), f, !Enabled ? Ink.Fade(Ink.Dim, .6) : over || Focused ? Ink.Text : Ink.Dim, Width / 2f, Ink.Middle(f, Height / 2f), k, .5f);
     }
 }
 
@@ -199,7 +206,7 @@ class Choice : RadioButton
         }
         PointF[] mark = { new PointF(x, y - d), new PointF(x + d, y), new PointF(x, y + d), new PointF(x - d, y) };
         if (Checked) using (SolidBrush b = new SolidBrush(Ink.Jade)) g.FillPolygon(b, mark); else using (Pen p = new Pen(Ink.Dim, 1.4f * k)) g.DrawPolygon(p, mark);
-        using (Font f = Ink.Font(14 * k, true)) Ink.Spaced(g, Text.ToUpperInvariant(), f, Checked || over ? Ink.Text : Ink.Dim, 38 * k, y - f.Height / 2f + k, k, 0);
+        using (Font f = Ink.Font(14 * k, true)) Ink.Spaced(g, Text.ToUpperInvariant(), f, Checked || over ? Ink.Text : Ink.Dim, 38 * k, Ink.Middle(f, y), k, 0);
     }
 }
 
@@ -242,12 +249,12 @@ class KeyChip : GlowButton
         // A long name needs the whole chip, and smaller letters.
         bool all = big.Length > 11;
         float size = !all ? 15 : big.Length < 18 ? 14 : big.Length < 25 ? 11.5f : 10.5f;
-        using (Font f = Ink.Font(size * k, true)) Ink.Spaced(g, big, f, Waiting ? Ink.Gold : Ink.Text, 13 * k, (Height - f.Height) / 2f + k, (all ? .2f : 1) * k, 0);
-        if (!all) using (Font f = Ink.Font(10.5f * k)) Ink.Spaced(g, hint, f, Taken && !Waiting ? Ink.Warn : over || Focused ? Ink.Text : Ink.Dim, Width - 13 * k, (Height - f.Height) / 2f + k, .8f * k, 1);
+        using (Font f = Ink.Font(size * k, true)) Ink.Spaced(g, big, f, Waiting ? Ink.Gold : Ink.Text, 13 * k, Ink.Middle(f, Height / 2f), (all ? .2f : 1) * k, 0);
+        if (!all) using (Font f = Ink.Font(10.5f * k)) Ink.Spaced(g, hint, f, Taken && !Waiting ? Ink.Warn : over || Focused ? Ink.Text : Ink.Dim, Width - 13 * k, Ink.Middle(f, Height / 2f), .8f * k, 1);
     }
 }
 
-/// <summary>A sign and a word in a box, which leads out of the app. Always 40 high, times the scale.</summary>
+/// <summary>A sign and a word in a box, which leads out of the app. Always 36 high, times the scale.</summary>
 class MarkButton : GlowButton
 {
     /// <summary>The sign, out of Glyph. `Lift`: the word while the mouse is on it. `Copies`: a click copies, so a small sign of that stands at the right end then.</summary>
@@ -259,19 +266,19 @@ class MarkButton : GlowButton
     /// <summary>A click with the mouse leaves the focus here, so the focus alone counts only for the keyboard.</summary>
     bool Lifted { get { return over || Focused && ShowFocusCues; } }
     public string Shown { get { return say != "" ? say : Lifted && Lift != "" ? Lift : Text; } }
-    const float Start = 42, Letters = 14;
+    const float Start = 38, Letters = 13.5f;
     /// <summary>How much stays free at the right of this word.</summary>
-    internal float Room(string text) { float k = Height / 40f; using (Graphics g = CreateGraphics()) using (Font f = Ink.Font(Letters * k, true)) return Width - (Copies ? 34 : 13) * k - Start * k - Ink.Wide(g, text, f, .2f * k); }
+    internal float Room(string text) { float k = Height / 36f; using (Graphics g = CreateGraphics()) using (Font f = Ink.Font(Letters * k, true)) return Width - (Copies ? 31 : 13) * k - Start * k - Ink.Wide(g, text, f, .2f * k); }
     protected override void OnPaint(PaintEventArgs e)
     {
-        Graphics g = e.Graphics; Ink.Smooth(g); g.Clear(Ink.Back); float k = Height / 40f; bool lit = Lifted, done = say == "Copied"; Color c = say == "" ? Glow : done ? Ink.Jade : Ink.Warn;
-        using (GraphicsPath p = Ink.Cut(new RectangleF(1.5f * k, 1.5f * k, Width - 3 * k, Height - 3 * k), 9 * k))
+        Graphics g = e.Graphics; Ink.Smooth(g); g.Clear(Ink.Back); float k = Height / 36f; bool lit = Lifted, done = say == "Copied"; Color c = say == "" ? Glow : done ? Ink.Jade : Ink.Warn;
+        using (GraphicsPath p = Ink.Cut(new RectangleF(1.5f * k, 1.5f * k, Width - 3 * k, Height - 3 * k), 8 * k))
         using (SolidBrush f = new SolidBrush(Ink.Panel)) using (SolidBrush on = new SolidBrush(Ink.Fade(c, lit || say != "" ? .16 : 0)))
         using (Pen l = new Pen(lit || say != "" ? c : Ink.Line, (Focused && lit ? 2 : 1.2f) * k)) { g.FillPath(f, p); g.FillPath(on, p); g.DrawPath(l, p); }
-        Glyph.Mark(g, Mark, new RectangleF(13 * k, 10 * k, 20 * k, 20 * k), say != "" ? c : lit ? Ink.Text : Glow);
-        using (Font f = Ink.Font(Letters * k, true)) Ink.Spaced(g, Shown, f, say != "" ? c : Ink.Text, Start * k, (Height - f.Height) / 2f + .5f * k, .2f * k, 0);
+        Glyph.Mark(g, Mark, new RectangleF(12 * k, 9 * k, 18 * k, 18 * k), say != "" ? c : lit ? Ink.Text : Glow);
+        using (Font f = Ink.Font(Letters * k, true)) Ink.Spaced(g, Shown, f, say != "" ? c : Ink.Text, Start * k, Ink.Middle(f, Height / 2f), .2f * k, 0);
         if (!Copies || !lit && say == "" || say != "" && !done) return;
-        float x = Width - 26 * k, y = Height / 2f;
+        float x = Width - 25 * k, y = Height / 2f;
         using (Pen l = new Pen(done ? c : Ink.Text, (done ? 2 : 1.4f) * k) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round })
             if (done) g.DrawLines(l, new[] { new PointF(x, y), new PointF(x + 4 * k, y + 4 * k), new PointF(x + 12 * k, y - 5 * k) });
             else { g.DrawLines(l, new[] { new PointF(x + 2.5f * k, y + 3 * k), new PointF(x, y + 3 * k), new PointF(x, y - 6 * k), new PointF(x + 8 * k, y - 6 * k), new PointF(x + 8 * k, y - 3.5f * k) }); g.DrawRectangle(l, x + 3 * k, y - 3 * k, 8 * k, 9 * k); }
@@ -298,7 +305,7 @@ class TabButton : GlowButton
         float k = Height / 30f; Color c = wrong ? Ink.Warn : lit ? Glow : Ink.Dim;
         if (over || Focused) using (SolidBrush b = new SolidBrush(Ink.Panel)) g.FillRectangle(b, ClientRectangle);
         using (Pen p = new Pen(lit || Focused ? c : Ink.Line, (lit ? 2.5f : 1.2f) * k)) g.DrawLine(p, 0, Height - 1.5f * k, Width, Height - 1.5f * k);
-        using (Font f = Ink.Font(13 * k, true)) Ink.Spaced(g, Text.ToUpperInvariant() + (number > 0 ? "  " + number : ""), f, wrong ? c : lit || over ? Ink.Text : Ink.Dim, Width / 2f, (Height - f.Height) / 2f, 1.6f * k, .5f);
+        using (Font f = Ink.Font(13 * k, true)) Ink.Spaced(g, Text.ToUpperInvariant() + (number > 0 ? "  " + number : ""), f, wrong ? c : lit || over ? Ink.Text : Ink.Dim, Width / 2f, Ink.Middle(f, Height / 2f), 1.6f * k, .5f);
     }
 }
 
@@ -364,7 +371,7 @@ class ModeTab : GlowButton
         using (Pen l = new Pen(lit ? Ink.Fade(Glow, Focused ? 1 : .7) : over || Focused ? Ink.Dim : Ink.Line, (Focused ? 2 : 1.2f) * k)) { g.FillPath(f, p); g.FillPath(on, p); g.DrawPath(l, p); }
         Bitmap b = Picture(); GraphicsState was = g.Save(); g.PixelOffsetMode = PixelOffsetMode.None; g.InterpolationMode = InterpolationMode.NearestNeighbor;
         g.DrawImage(b, new Rectangle((int)Math.Round(2 * k), 0, b.Width, b.Height), 0, 0, b.Width, b.Height, GraphicsUnit.Pixel); g.Restore(was);
-        using (Font f = Ink.Font(13 * k, true)) Ink.Spaced(g, Text.ToUpperInvariant(), f, lit || over ? Ink.Text : Ink.Dim, (Width + 33 * k) / 2f, (Height - f.Height) / 2f + k, 1.1f * k, .5f);
+        using (Font f = Ink.Font(13 * k, true)) Ink.Spaced(g, Text.ToUpperInvariant(), f, lit || over ? Ink.Text : Ink.Dim, (Width + 33 * k) / 2f, Ink.Middle(f, Height / 2f), 1.1f * k, .5f);
     }
 }
 
@@ -388,8 +395,8 @@ class Toggle : CheckBox
         using (GraphicsPath p = Ink.Cut(new RectangleF(1.5f * k, 1.5f * k, Width - 3 * k, Height - 3 * k), 8 * k)) using (SolidBrush f = new SolidBrush(Ink.Panel)) using (Pen l = new Pen(Focused ? glow : Ink.Line, (Focused ? 2 : 1.2f) * k)) { g.FillPath(f, p); g.DrawPath(l, p); }
         using (Pen back = new Pen(Checked && Enabled ? Ink.Fade(glow, .45) : Enabled ? Ink.Line : Ink.Fade(Ink.Line, .5), 12 * k) { StartCap = LineCap.Round, EndCap = LineCap.Round }) g.DrawLine(back, 18 * k, y, 38 * k, y);
         using (SolidBrush b = new SolidBrush(!Enabled ? Ink.Line : Checked ? glow : Ink.Dim)) g.FillPolygon(b, new[] { new PointF(x, y - 9 * k), new PointF(x + 9 * k, y), new PointF(x, y + 9 * k), new PointF(x - 9 * k, y) });
-        using (Font f = Ink.Font(13 * k, true)) Ink.Spaced(g, Text.ToUpperInvariant(), f, Checked && Enabled ? Ink.Text : Ink.Dim, 58 * k, y - f.Height / 2f + k, .8f * k, 0);
-        if (words != "") using (Font f = Ink.Font(12 * k)) Ink.Spaced(g, words, f, Ink.Dim, Width - 11 * k, y - f.Height / 2f + k, .4f * k, 1);
+        using (Font f = Ink.Font(13 * k, true)) Ink.Spaced(g, Text.ToUpperInvariant(), f, Checked && Enabled ? Ink.Text : Ink.Dim, 58 * k, Ink.Middle(f, y), .8f * k, 0);
+        if (words != "") using (Font f = Ink.Font(12 * k)) Ink.Spaced(g, words, f, Ink.Dim, Width - 11 * k, Ink.Middle(f, y), .4f * k, 1);
     }
 }
 
@@ -450,7 +457,7 @@ class Slider : Control
         using (Pen on = new Pen(c, 4 * k)) g.DrawLine(on, k, y, x, y);
         using (SolidBrush halo = new SolidBrush(Ink.Fade(c, Focused ? .45 : .2))) g.FillEllipse(halo, x - 9 * k, y - 9 * k, 18 * k, 18 * k);
         using (SolidBrush dot = new SolidBrush(Enabled ? Ink.Text : Ink.Dim)) g.FillPolygon(dot, new[] { new PointF(x, y - 7 * k), new PointF(x + 7 * k, y), new PointF(x, y + 7 * k), new PointF(x - 7 * k, y) });
-        if (Words == null) using (Font f = Ink.Font(14 * k, true)) Ink.Spaced(g, number + unit, f, Enabled ? Ink.Text : Ink.Dim, Width - 2 * k, y - f.Height / 2f + k, 0, 1);
+        if (Words == null) using (Font f = Ink.Font(14 * k, true)) Ink.Spaced(g, number + unit, f, Enabled ? Ink.Text : Ink.Dim, Width - 2 * k, Ink.Middle(f, y), 0, 1);
     }
 }
 
@@ -606,7 +613,7 @@ class Picker : GlowButton
             using (Pen p = new Pen(!Enabled ? Ink.Line : on && part == way ? Glow : Ink.Dim, 2 * k) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round })
             { float x = way < 0 ? 17 * k : Width - 17 * k; g.DrawLines(p, new[] { new PointF(x - way * 2.5f * k, y - 5 * k), new PointF(x + way * 2.5f * k, y), new PointF(x - way * 2.5f * k, y + 5 * k) }); }
         float left = (More ? 36 : 14) * k, right = Width - left;
-        Ink.Dots(g, Text, 15 * k, true, about == "" ? Ink.Dim : Ink.Text, new RectangleF(left, y - 10 * k, right - left, 22 * k));
+        Ink.Dots(g, Text, 15 * k, true, about == "" ? Ink.Dim : Ink.Text, new RectangleF(left, y - 11 * k, right - left, 22 * k));
     }
 }
 
@@ -691,8 +698,8 @@ class ShelfView : Control
             if (on || n == over && Enabled) using (GraphicsPath p = Ink.Cut(new RectangleF(k, y + k, wide - 2 * k, high - 2 * k), 6 * k)) using (SolidBrush b = new SolidBrush(on ? Ink.Fade(Glow, .15) : Ink.Panel)) using (Pen l = new Pen(Ink.Fade(Glow, on ? Focused ? 1 : .55 : 0), (Focused ? 1.8f : 1.1f) * k)) { g.FillPath(b, p); g.DrawPath(l, p); }
             if (on) using (SolidBrush b = new SolidBrush(Glow)) g.FillPolygon(b, new[] { new PointF(x, mid - d), new PointF(x + d, mid), new PointF(x, mid + d), new PointF(x - d, mid) });
             string about = About(items[n]);
-            using (Font f = Ink.Font(12 * k)) Ink.Spaced(g, about, f, Ink.Dim, wide - 11 * k, mid - f.Height / 2f + k, .2f * k, 1);
-            Ink.Dots(g, items[n].Name, 13.5f * k, on, on || n == over ? Ink.Text : Ink.Mix(Ink.Dim, Ink.Text, .5), new RectangleF(30 * k, mid - 9 * k, Width - 150 * k, 20 * k));
+            using (Font f = Ink.Font(12 * k)) Ink.Spaced(g, about, f, Ink.Dim, wide - 11 * k, Ink.Middle(f, mid), .2f * k, 1);
+            Ink.Dots(g, items[n].Name, 13.5f * k, on, on || n == over ? Ink.Text : Ink.Mix(Ink.Dim, Ink.Text, .5), new RectangleF(30 * k, mid - 10 * k, Width - 150 * k, 20 * k));
         }
         if (!bar) return;
         float large = Math.Max(12 * k, Height * Page / (float)items.Length);

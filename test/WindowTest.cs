@@ -282,7 +282,7 @@ static class WindowTest
             // Only the pictures.
             if (args.Length > 0 && args[0] == "dots") { WholeDots(); Console.WriteLine(good + " good, " + bad + " bad"); return bad; }
             if (args.Length > 0 && args[0] == "pictures") { foreach (int size in args.Length > 1 ? args.Skip(1).Select(int.Parse) : new[] { 100, 150, 200 }) Pictures(size); Console.WriteLine(good + " good, " + bad + " bad"); return bad + errors; }
-            SettingsSurvive(); Buttons(); Modes(); Badges(); Cultivate(); KeepAwake(); Together(); Left(); Alerts(); LinkRow(); Story(); Allowed(); HotKeys(); Rebind(); Macros(); Recorder(); Rounds(); OneAtATime(); LongWait(); StopKeys(); MacroKeys(); MacroSettings(); Settings0(); Performance(); About(); SmallShape(); SmallWords(); SmallKeys(); SmallPlace(); SmallFade(); Shelf(); CheckView(); Notes(); Counts(); Hidden.Ghost = true; Minimized(); Parts(); StoryCost(); Cost(); MacroCost(); SmallCost(); PerformanceCost(); Hidden.Ghost = false; Closing(); Covered(); OnlyOne(); Sizes(); Controls();
+            SettingsSurvive(); Buttons(); Modes(); Badges(); Cultivate(); KeepAwake(); Together(); Left(); Alerts(); LinkRow(); Story(); Allowed(); HotKeys(); Rebind(); Macros(); Recorder(); Rounds(); OneAtATime(); LongWait(); StopKeys(); MacroKeys(); MacroSettings(); Settings0(); Performance(); About(); Middles(); SmallShape(); SmallWords(); SmallKeys(); SmallPlace(); SmallFade(); Shelf(); CheckView(); Notes(); Counts(); Hidden.Ghost = true; Minimized(); Parts(); StoryCost(); Cost(); MacroCost(); SmallCost(); PerformanceCost(); Hidden.Ghost = false; Closing(); Covered(); OnlyOne(); Sizes(); Controls();
             Links(); Cards(); Sending(); Internet(); WholeDots(); PillsInWindow();
             foreach (int size in new[] { 100, 150, 200 }) Pictures(size);
         }
@@ -874,6 +874,28 @@ static class WindowTest
             Is(a.web.Top == a.maker.Top && a.web.Right < a.maker.Left, "next to each other"); foreach (string text in new[] { "loaf", "Add me on Discord", "Copied", "Try Again" }) Is(a.maker.Room(text) >= 0, "there is room for " + text + ": " + a.maker.Room(text)); a.Close();
         }
     }
+    /// <summary>Capital letters stand exactly in the middle of their box, next to a sign too.</summary>
+    static void Middles()
+    {
+        foreach (bool bold in new[] { true, false }) foreach (float size in new[] { 10.5f, 12, 13, 13.5f, 14, 15, 21, 28, 30 })
+            using (Bitmap b = new Bitmap(80, 80)) { using (Graphics g = Graphics.FromImage(b)) using (Font f = Ink.Font(size, bold)) { Ink.Smooth(g); g.Clear(Ink.Back); Ink.Spaced(g, "HE", f, Ink.Text, 10, Ink.Middle(f, 40), 0, 0); } float off = Inked(b, 0, 80) - 40; Is(Math.Abs(off) <= .8f, "letters of " + size + " in the middle: off by " + off); }
+        foreach (float k in new[] { 1f, 1.5f, 2f }) using (Hidden a = OpenWatch(k))
+        {
+            a.Gear(true);
+            foreach (Control c in new Control[] { a.web, a.chips[0], a.chips[3], a.record }) using (Bitmap b = new Bitmap(c.Width, c.Height))
+            {
+                c.DrawToBitmap(b, new Rectangle(0, 0, c.Width, c.Height)); float off = (Inked(b, (int)(c == a.record ? 56 * k : c == a.web ? 37 * k : 12 * k), (int)(100 * k)) - c.Height / 2f) / k; Is(Math.Abs(off) <= .8f, c.AccessibleName + " in the middle at " + k + ": off by " + off);
+            }
+            Same(a.web.Width + " " + a.web.Height + " " + a.web.Left, a.maker.Width + " " + a.maker.Height + " " + (int)Math.Round(22 * k), "both buttons are the same"); Same(a.maker.Left + " " + a.maker.Right + " " + a.maker.Height, a.chips[0].Left + " " + a.chips[0].Right + " " + a.chips[0].Height, "under the boxes above"); a.Close();
+        }
+    }
+    /// <summary>The middle of what is bright between these columns, without the edge of the box.</summary>
+    static float Inked(Bitmap b, int from, int to)
+    {
+        int edge = b.Height / 7, top = -1, end = 0; for (int y = edge; y < b.Height - edge; y++) for (int x = from; x < Math.Min(to, b.Width); x++) if (b.GetPixel(x, y).G > 110) { if (top < 0) top = y; end = y; }
+        return (top + end + 1) / 2f;
+    }
+
     /// <summary>As if the mouse came or left.</summary>
     static void Over(Control c, bool on) { typeof(Control).GetMethod(on ? "OnMouseEnter" : "OnMouseLeave", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).Invoke(c, new object[] { EventArgs.Empty }); }
 

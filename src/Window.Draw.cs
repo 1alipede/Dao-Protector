@@ -58,7 +58,7 @@ public partial class App
         seconds.Bounds = Area(22, 552, 396, 36); afk.Bounds = Area(22, 608, 396, 36);
         story.Bounds = Area(22, 534, 396, 102); copy.Bounds = Area(334, 643, 84, 26);
         back.Bounds = Area(22, 58, 84, 28);
-        Control[] row = { calm, minutes, chips[0], chips[1], record, chips[2], chips[3] }; for (int n = 0; n < row.Length; n++) row[n].Bounds = Area(228, Rows[n] - 18, 190, 36); web.Bounds = Area(22, Rows[7] - 18, 160, 40); maker.Bounds = Area(198, Rows[7] - 18, 220, 40);
+        Control[] row = { calm, minutes, chips[0], chips[1], record, chips[2], chips[3] }; for (int n = 0; n < row.Length; n++) row[n].Bounds = Area(228, Rows[n] - 18, 190, 36); web.Bounds = Area(22, Rows[7] - 18, 190, 36); maker.Bounds = Area(228, Rows[7] - 18, 190, 36);
         Letters(link, 15 * k); Letters(ping, 15 * k);
         link.Bounds = Area(138, 541, 272, 20); ping.Bounds = Area(138, 583, 272, 20); change.Bounds = Area(334, 538, 78, 26);
         // Only as wide as its whole dots, so that none is cut in half at an edge.
@@ -98,7 +98,7 @@ public partial class App
             if (Mini) { BarGround(g); return grounds[which] = b; }
             if (Setup) SetupGround(g); else ModeGround(g);
             using (Pen line = new Pen(Ink.Line, 1)) g.DrawLine(line, 0, 44, W, 44);
-            using (Font f = Ink.Font(14, true)) Ink.Spaced(g, "DAO PROTECTOR", f, Ink.Text, 46, 14, 2.6f, 0);
+            using (Font f = Ink.Font(14, true)) Ink.Spaced(g, "DAO PROTECTOR", f, Ink.Text, 46, Ink.Middle(f, 22), 2.6f, 0);
         }
         return grounds[which] = b;
     }
@@ -121,11 +121,11 @@ public partial class App
     static readonly string[] Heads = { "GENERAL", "CULTIVATION", "ALCHEMY", "MACRO", "ABOUT" };
     static void SetupGround(Graphics g)
     {
-        using (Font f = Ink.Font(15, true)) Ink.Spaced(g, "SETTINGS", f, Ink.Text, W / 2, 63, 2.6f, .5f);
+        using (Font f = Ink.Font(15, true)) Ink.Spaced(g, "SETTINGS", f, Ink.Text, W / 2, Ink.Middle(f, 72), 2.6f, .5f);
         int[] first = { 0, 1, 2, 5, 7 }; Color[] of = { Ink.Dim, Ink.Qi, Ink.Jade, Ink.Violet, Ink.Dim };
         for (int n = 0; n < first.Length; n++) using (Font f = Ink.Font(11, true)) Ink.Spaced(g, Heads[n], f, of[n], 22, Rows[first[n]] - 39, 1.4f, 0);
         using (Font f = Ink.Font(12)) Ink.Spaced(g, Release, f, Ink.Dim, W - 22, Rows[7] - 40, .3f, 1);
-        for (int n = 0; n < RowNames.Length; n++) using (Font f = Ink.Font(14)) Ink.Spaced(g, RowNames[n], f, Ink.Text, 22, Rows[n] - 9, .2f, 0);
+        for (int n = 0; n < RowNames.Length; n++) using (Font f = Ink.Font(14)) Ink.Spaced(g, RowNames[n], f, Ink.Text, 22, Ink.Middle(f, Rows[n]), .2f, 0);
         using (Pen line = new Pen(Ink.Line, 1)) foreach (int n in new[] { 1, 2, 5, 7 }) g.DrawLine(line, 22, Rows[n] - 49, 418, Rows[n] - 49);
     }
     /// <summary>The scale of the screen that the window is on.</summary>
