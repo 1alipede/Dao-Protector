@@ -56,16 +56,20 @@ public class Emblem
 
     readonly Eye eye = new Eye();
     SignMood pot;
+    /// <summary>It does not live now: no blink, no look aside, no beat and no swaying flame, only the picture of its mood.</summary>
+    bool frozen;
+    EyeMood mood;
     int frame;
     double time;
 
     /// <summary>It moves fast now, so it needs more pictures a second.</summary>
-    public bool Busy { get { return eye.Busy; } }
+    public bool Busy { get { return !frozen && eye.Busy; } }
 
-    /// <summary>Goes on by some seconds. True when it looks different now.</summary>
-    public bool Tick(double seconds, EyeMood look, SignMood flame)
+    /// <summary>Goes on by some seconds. True when it looks different now. `still`: one picture for each mood, and nothing moves.</summary>
+    public bool Tick(double seconds, EyeMood look, SignMood flame, bool still = false)
     {
         int before = Now.Key;
+        frozen = still; if (still) { mood = look; pot = flame; time = 0; frame = 0; return Now.Key != before; }
         eye.Tick(seconds, look);
         if (flame != pot) { pot = flame; time = 0; }
         time += seconds;
@@ -78,6 +82,7 @@ public class Emblem
     {
         get
         {
+            if (frozen) return new Look { Lids = mood == EyeMood.Asleep ? 0 : mood == EyeMood.Blind ? 1 : 3, Eye = mood == EyeMood.Asleep ? EyeMood.Watching : mood, Bright = true, Dull = mood == EyeMood.Asleep && pot == SignMood.Cold, Pot = pot };
             int lids = eye.Open == 0 ? 0 : eye.Open <= 3 || eye.Mood == EyeMood.Blind ? 1 : eye.Open == 4 ? 2 : 3;
             return new Look { Lids = lids, Side = lids == 0 ? 0 : eye.Look, Eye = lids == 0 || eye.Mood == EyeMood.Asleep ? EyeMood.Watching : eye.Mood, Bright = lids == 0 || eye.Bright,
                 Dull = eye.Mood == EyeMood.Asleep && pot == SignMood.Cold, Pot = pot, Frame = frame };

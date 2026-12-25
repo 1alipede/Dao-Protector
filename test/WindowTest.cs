@@ -75,6 +75,7 @@ class Gaze : IWatcher
     public int Seconds { get; set; }
     public string Link { get; set; }
     public string Ping { get; set; }
+    public bool Drops { get; set; }
     public void KeepAwake(bool on, int minutes) { Awake = on + " " + minutes; }
     public DateTime? NextClick { get { return on ? Next : null; } }
     public Func<bool> Alchemy { get; set; }
@@ -167,6 +168,9 @@ class Hidden : App
     internal override void DropKey(int id) { if (Held.ContainsKey(id)) Did.Add("drop " + HotKey.Name(Held[id])); Held.Remove(id); if (RealKeys) base.DropKey(id); }
     internal override bool Down(Keys key) { return Holding; }
     internal override void Front() { Fronts++; }
+    /// <summary>As if the user worked in this window. The real one never gets the focus here.</summary>
+    public bool InFront;
+    internal override bool Active { get { return InFront; } }
     /// <summary>`TopCovered`: only the lower part can be seen.</summary>
     public bool Covered, TopCovered;
     internal override bool Seen(int top, int bottom) { return !Covered && !(TopCovered && bottom < 400); }
@@ -244,13 +248,13 @@ static class WindowTest
             // Single parts, because all of it can take the focus: test\WindowTest.exe only Story LinkRow
             if (args.Length > 1 && args[0] == "only")
             {
-                foreach (string name in args.Skip(1)) { Hidden.Ghost = name == "Minimized" || name == "Parts" || name == "Cost" || name == "MacroCost"; typeof(WindowTest).GetMethod(name, System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic).Invoke(null, null); }
+                foreach (string name in args.Skip(1)) { Hidden.Ghost = name == "Minimized" || name == "Parts" || name == "Cost" || name == "MacroCost" || name == "PerformanceCost"; typeof(WindowTest).GetMethod(name, System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic).Invoke(null, null); }
                 Console.WriteLine(good + " good, " + bad + " bad"); return bad + errors;
             }
             // Only the pictures.
             if (args.Length > 0 && args[0] == "dots") { WholeDots(); Console.WriteLine(good + " good, " + bad + " bad"); return bad; }
             if (args.Length > 0 && args[0] == "pictures") { foreach (int size in args.Length > 1 ? args.Skip(1).Select(int.Parse) : new[] { 100, 150, 200 }) Pictures(size); Console.WriteLine(good + " good, " + bad + " bad"); return bad + errors; }
-            SettingsSurvive(); Buttons(); Modes(); Badges(); Cultivate(); KeepAwake(); Together(); Left(); Alerts(); LinkRow(); Story(); Allowed(); HotKeys(); Rebind(); Macros(); Recorder(); Rounds(); OneAtATime(); LongWait(); MacroKeys(); MacroSettings(); Shelf(); CheckView(); Notes(); Counts(); Hidden.Ghost = true; Minimized(); Parts(); StoryCost(); Cost(); MacroCost(); Hidden.Ghost = false; Closing(); Covered(); OnlyOne(); Sizes(); Controls();
+            SettingsSurvive(); Buttons(); Modes(); Badges(); Cultivate(); KeepAwake(); Together(); Left(); Alerts(); LinkRow(); Story(); Allowed(); HotKeys(); Rebind(); Macros(); Recorder(); Rounds(); OneAtATime(); LongWait(); MacroKeys(); MacroSettings(); Settings0(); Drops(); Performance(); Shelf(); CheckView(); Notes(); Counts(); Hidden.Ghost = true; Minimized(); Parts(); StoryCost(); Cost(); MacroCost(); PerformanceCost(); Hidden.Ghost = false; Closing(); Covered(); OnlyOne(); Sizes(); Controls();
             Links(); Cards(); Sending(); Internet(); WholeDots(); PillsInWindow();
             foreach (int size in new[] { 100, 150, 200 }) Pictures(size);
         }
@@ -311,7 +315,7 @@ static class WindowTest
         {
             Same(a.Keys0(), "F6 F7", "the usual keys");
             Same(a.chips[0].Text + " " + a.chips[1].Text, "F6 F7", "the chips show them");
-            Is(a.Note.Contains("F6"), "the note names the key: " + a.Note);
+            Same(a.start.Key + " " + a.check.Key, "F6 F7", "the buttons name their keys");
             Hit(a, Keys.F6); Is(a.P.On, "F6 starts"); Hit(a, Keys.F7); Is(a.P.On && !a.P.LookOnly, "F7 changes nothing while it plays");
             Hit(a, Keys.F6); Is(!a.P.On, "F6 again stops"); Same(a.P.Starts, 1, "one press, one start");
             Hit(a, Keys.F7); Is(a.P.LookOnly && !a.P.On, "F7 checks the view"); Hit(a, Keys.F7); Is(!a.P.LookOnly, "F7 again ends the check");
@@ -352,7 +356,9 @@ static class WindowTest
 
     /// <summary>As if the hotkey were pressed somewhere in Windows. Nothing happens when the window does not hold it.</summary>
     static void Hit(Hidden a, Keys k) { foreach (int id in a.Held.Where(h => h.Value == k).Select(h => h.Key).ToArray()) SendMessage(a.Handle, 0x312, (IntPtr)id, IntPtr.Zero); }
-    static void Choose(Hidden a, int chip, Keys k) { a.chips[chip].PerformClick(); a.Press(k); }
+    /// <summary>The keys are chosen on the page of the settings.</summary>
+    static void Chip(Hidden a, int chip) { a.Gear(true); a.chips[chip].PerformClick(); }
+    static void Choose(Hidden a, int chip, Keys k) { bool open = a.Setup; Chip(a, chip); a.Press(k); a.Gear(open); }
     /// <summary>A key for the chip itself, the way Windows brings it. It goes only to this window.</summary>
     static void Type(Hidden a, int chip, Keys k, bool again = false) { PostMessage(a.chips[chip].Handle, 0x100, (IntPtr)(int)k, (IntPtr)(again ? 0x40000001 : 1)); Application.DoEvents(); }
 
@@ -360,20 +366,20 @@ static class WindowTest
     {
         using (Hidden a = Open())
         {
-            a.chips[0].PerformClick(); Is(a.chips[0].Waiting && !a.chips[1].Waiting, "a click waits for a key"); Is(a.Note.Contains("Press the new key for Start / Stop") && a.Note.Contains("Esc"), "says what to do: " + a.Note);
+            Chip(a, 0); Is(a.chips[0].Waiting && !a.chips[1].Waiting, "a click waits for a key"); Is(a.Note.Contains("Press the new key for Start / Stop") && a.Note.Contains("Esc"), "says what to do: " + a.Note);
             Is(a.chips[0].AccessibleName.Contains("Start / Stop"), "says it to a screen reader too: " + a.chips[0].AccessibleName);
             a.Did.Clear(); Type(a, 0, Keys.F8); Same(a.Keys0(), "F8 F7", "a real key message changes the key"); Same(string.Join(", ", a.Did), "take F8, drop F6", "takes the new key before it lets go of the old one");
             Is(!a.chips[0].Waiting && a.chips[0].Text == "F8" && a.chips[0].AccessibleName.Contains("F8"), "the chip shows the new key"); Is(a.Note.Contains("F8"), "says so: " + a.Note);
             Hit(a, Keys.F6); Is(!a.P.On, "the old key does nothing"); Hit(a, Keys.F8); Is(a.P.On, "the new key works at once"); a.End();
             a.After(10); Same(a.Note, "Stopped.", "the sentence about the key goes away");
 
-            a.chips[0].PerformClick(); Hit(a, Keys.F7); Is(!a.P.LookOnly && !a.P.On, "the hotkeys do not fire while it waits"); Is(a.Note.Contains("already") && a.Note.Contains("Check View"), "never one key for both: " + a.Note); Same(a.Keys0(), "F8 F7", "both keep their key");
-            a.chips[0].PerformClick(); Hit(a, Keys.F8); Is(!a.P.On && a.Keys0() == "F8 F7" && !a.chips[0].Waiting, "its own key stays, and does not start");
-            a.chips[1].PerformClick(); Type(a, 1, Keys.Escape); Is(!a.chips[1].Waiting && a.Keys0() == "F8 F7", "Esc keeps the key");
-            a.chips[1].PerformClick(); a.chips[1].PerformClick(); Is(!a.chips[1].Waiting, "a second click cancels");
-            a.chips[1].PerformClick(); a.chips[0].PerformClick(); Is(a.chips[0].Waiting && !a.chips[1].Waiting, "only one chip waits"); SendMessage(a.Handle, 0x201, IntPtr.Zero, (IntPtr)(300 << 16 | 10)); Is(!a.chips[0].Waiting, "a click elsewhere cancels");
-            a.chips[0].PerformClick(); a.start.PerformClick(); Is(!a.chips[0].Waiting && a.P.On, "Start cancels too, and starts"); a.End();
-            a.chips[0].PerformClick(); a.Press(Keys.ControlKey | Keys.Control); a.Press(Keys.Menu | Keys.Alt); a.Press(Keys.ShiftKey | Keys.Shift); Is(a.chips[0].Waiting, "Ctrl, Alt or Shift alone keeps waiting"); a.Press(Keys.Control | Keys.G); Same(a.Keys0(), "Ctrl+G F7", "Ctrl and a letter");
+            Chip(a, 0); Hit(a, Keys.F7); Is(!a.P.LookOnly && !a.P.On, "the hotkeys do not fire while it waits"); Is(a.Note.Contains("already") && a.Note.Contains("Check View"), "never one key for both: " + a.Note); Same(a.Keys0(), "F8 F7", "both keep their key");
+            Chip(a, 0); Hit(a, Keys.F8); Is(!a.P.On && a.Keys0() == "F8 F7" && !a.chips[0].Waiting, "its own key stays, and does not start");
+            Chip(a, 1); Type(a, 1, Keys.Escape); Is(!a.chips[1].Waiting && a.Keys0() == "F8 F7", "Esc keeps the key");
+            Chip(a, 1); Chip(a, 1); Is(!a.chips[1].Waiting, "a second click cancels");
+            Chip(a, 1); Chip(a, 0); Is(a.chips[0].Waiting && !a.chips[1].Waiting, "only one chip waits"); SendMessage(a.Handle, 0x201, IntPtr.Zero, (IntPtr)(300 << 16 | 10)); Is(!a.chips[0].Waiting, "a click elsewhere cancels");
+            Chip(a, 0); a.Gear(false); Is(!a.chips[0].Waiting, "closing the settings cancels too"); a.start.PerformClick(); Is(a.P.On, "and Start works"); a.End();
+            Chip(a, 0); a.Press(Keys.ControlKey | Keys.Control); a.Press(Keys.Menu | Keys.Alt); a.Press(Keys.ShiftKey | Keys.Shift); Is(a.chips[0].Waiting, "Ctrl, Alt or Shift alone keeps waiting"); a.Press(Keys.Control | Keys.G); Same(a.Keys0(), "Ctrl+G F7", "Ctrl and a letter");
             a.ActiveControl = a.chips[0]; Type(a, 0, Keys.Enter); Is(a.chips[0].Waiting, "Enter on the chip waits for a key"); Type(a, 0, Keys.Enter, true); Is(a.chips[0].Waiting, "holding Enter is not the new key"); Type(a, 0, Keys.Space); Is(!a.chips[0].Waiting && a.Note.Contains("Space"), "Space is refused: " + a.Note);
             Type(a, 0, Keys.Enter); Type(a, 0, Keys.Tab); Is(!a.chips[0].Waiting && a.Note.Contains("Tab"), "Tab is refused and does not move on: " + a.Note);
 
@@ -382,7 +388,7 @@ static class WindowTest
 
             Hidden.Taken.Add(Keys.F10); a.Did.Clear(); Choose(a, 0, Keys.F10); Same(a.Keys0(), "F9 F7", "a taken key keeps the old one"); Is(a.Note.Contains("F10 is used by another program") && a.Note.Contains("F9"), "says so: " + a.Note); Hit(a, Keys.F9); Is(a.P.On, "the old key still works"); a.End(); Hidden.Taken.Clear();
 
-            Is(a.Keys0() == "F9 F7", "before closing"); a.chips[1].PerformClick(); a.Close();
+            Is(a.Keys0() == "F9 F7", "before closing"); Chip(a, 1); a.Close();
         }
         using (Hidden a = Open(1, file)) { Same(a.Keys0(), "F9 F7", "the key survives"); Choose(a, 1, Keys.Control | Keys.Alt | Keys.Shift | Keys.PageDown); a.repeat.Checked = true; a.Close(); }
         using (Hidden a = Open(1, file)) { Same(a.Keys0(), "F9 Ctrl+Alt+Shift+Page Down", "a long one too"); Is(a.repeat.Checked, "next to the other choices"); a.Close(); }
@@ -509,7 +515,7 @@ static class WindowTest
             int[] r = { Hidden.Far.X, Hidden.Far.Y, Hidden.Far.X + 1000, Hidden.Far.Y + 1000 }; IntPtr p = Marshal.AllocHGlobal(16); Marshal.Copy(r, 0, p, 4);
             SendMessage(a.Handle, 0x2E0, (IntPtr)(144 | 144 << 16), p); Marshal.FreeHGlobal(p); Pump(50);
             float want = App.Fit(1.5f, Screen.FromHandle(a.Handle).WorkingArea.Height);
-            Same(a.ClientSize.Height, (int)Math.Round(App.High * want), "grows on a screen with another scale"); Is(a.start.Width > a.ClientSize.Width * .5, "its parts grow too");
+            Same(a.ClientSize.Height, (int)Math.Round(App.High * want), "grows on a screen with another scale"); Is(a.start.Width > a.ClientSize.Width * .4, "its parts grow too");
             a.Close();
         }
     }
@@ -534,8 +540,8 @@ static class WindowTest
                 for (int n = 0; n < 60; n++) { if (at.Visible) seen.Add(at); at = a.GetNextControl(at, true) ?? a.GetNextControl(null, true); }
                 Same(seen.Count, all.Length, "the keyboard reaches everything on page " + page + " of mode " + mode);
             }
-            a.Go(App.Refine); a.Turn(App.Play); a.chips[0].PerformClick(); a.Turn(App.Pills); Is(!a.chips[0].Waiting, "another page: no key is waited for");
-            a.Turn(App.Play); a.chips[0].PerformClick(); a.Go(App.Cultivate); Is(!a.chips[0].Waiting, "another mode: no key is waited for either");
+            a.Go(App.Refine); a.Turn(App.Play); Chip(a, 0); a.Turn(App.Pills); Is(!a.chips[0].Waiting, "another page: no key is waited for");
+            a.Turn(App.Play); Chip(a, 0); a.Go(App.Cultivate); Is(!a.chips[0].Waiting, "another mode: no key is waited for either");
             a.Close();
         }
     }
@@ -551,8 +557,8 @@ static class WindowTest
     {
         using (Hidden a = Open())
         {
-            a.modes[App.Mimic].PerformClick(); Same(a.mode + " " + a.page, App.Mimic + " " + App.Replay, "the third tab"); Is(a.rec.Visible && !a.check.Visible && !a.trial.Visible, "its own second button"); Is(a.picker.Visible && a.rounds.Visible && a.speed.Visible && a.chips[2].Visible && a.chips[3].Visible && !a.chips[0].Visible && !a.game.Visible, "its own page");
-            Same(Words(a), "IDLE, NOTHING RECORDED", "no macros"); Is(a.Note.Contains("Record or F3"), "what to do first: " + a.Note); Same(string.Join(" ", a.Facts()), "– – –", "no facts"); Is(a.rec.Strong && !a.start.Strong, "Record is the button to press"); Is(!a.picker.More, "nothing to choose");
+            a.modes[App.Mimic].PerformClick(); Same(a.mode + " " + a.page, App.Mimic + " " + App.Replay, "the third tab"); Is(a.rec.Visible && !a.check.Visible && !a.trial.Visible, "its own second button"); Is(a.picker.Visible && a.rounds.Visible && a.speed.Visible && !a.chips[2].Visible && !a.game.Visible, "its own page");
+            Same(Words(a), "IDLE, ", "no macros"); Is(a.Note.Contains("Press Record") && a.rec.Key == "F3", "what to do first: " + a.Note); Same(string.Join(" ", a.Facts()), "– – –", "no facts"); Is(a.rec.Strong && !a.start.Strong, "Record is the button to press"); Is(!a.picker.More, "nothing to choose");
             a.start.PerformClick(); Is(a.M.Asked.Count == 0 && a.Note.Contains("Record a macro first"), "nothing to play: " + a.Note); a.After(10); Is(!a.Note.Contains("first"), "said for a while"); Is(!a.G.On && !a.P.On, "and nothing else starts");
             a.tabs[App.Shelf].PerformClick(); Is(a.shelf.Visible && !a.picker.Visible, "the other page"); Is(a.shelf.AccessibilityObject.Value.Contains("No macros yet"), "friendly when it is empty"); Is(!a.rename.Enabled && !a.remove.Enabled, "nothing to rename or delete");
             a.Go(App.Refine); Is(!a.rec.Visible && a.check.Visible && a.start.Strong, "alchemy has its own button again"); a.Go(App.Mimic); Same(a.page, App.Shelf, "it keeps its page"); a.Close();
@@ -562,7 +568,7 @@ static class WindowTest
             Same(a.mode, App.Mimic, "the last mode is remembered"); Same(a.picker.Text, "Boss", "the first one, by name"); Same(string.Join(" ", a.Facts()), "42.0 s 119 42.0 s", "its facts"); Is(a.start.Strong && !a.rec.Strong, "Start is the button to press");
             a.picker.Go(1); Same(a.picker.Text, "Farm Loop", "the next one"); a.picker.Go(1); a.picker.Go(1); Same(a.picker.Text, "Boss", "around"); a.picker.Go(-1); Same(a.picker.Text, "Herb Run", "and back"); Key(a.picker, Keys.Left); Same(a.picker.Text, "Farm Loop", "with the arrow keys too"); Is(a.picker.AccessibleName.Contains("Farm Loop") && a.picker.AccessibleName.Contains("88"), "said in words: " + a.picker.AccessibleName);
             a.picker.PerformClick(); Same(a.page, App.Shelf, "a click on the name shows all of them"); a.Turn(App.Replay);
-            Is(a.Note.Contains("Farm Loop") && a.Note.Contains("F9"), "says what Start plays: " + a.Note); a.rounds.Number = 10; a.speed.Number = 200; Same(string.Join(" ", a.Facts()), "33.0 s 88 2:45", "all rounds at this speed"); a.rounds.Number = 101; Same(a.Facts()[2], "No end", "until stopped"); Same(a.rounds.AccessibilityObject.Value, "Until Stopped", "in words"); a.rounds.Number = 1; Same(a.rounds.AccessibilityObject.Value, "1 Time", "one"); a.rounds.Number = 100; Same(a.rounds.AccessibilityObject.Value, "100 Times", "a hundred");
+            Is(a.Note.Contains("Farm Loop") && a.start.Key == "F9", "says what Start plays: " + a.Note); a.rounds.Number = 10; a.speed.Number = 200; Same(string.Join(" ", a.Facts()), "33.0 s 88 2:45", "all rounds at this speed"); a.rounds.Number = 101; Same(a.Facts()[2], "No end", "until stopped"); Same(a.rounds.AccessibilityObject.Value, "Until Stopped", "in words"); a.rounds.Number = 1; Same(a.rounds.AccessibilityObject.Value, "1 Time", "one"); a.rounds.Number = 100; Same(a.rounds.AccessibilityObject.Value, "100 Times", "a hundred");
             foreach (int n in new[] { 50, 75, 100, 125, 300 }) { a.speed.Number = n; Same(a.speed.AccessibilityObject.Value, new[] { "0.5x", "0.75x", "1x", "1.25x", "3x" }[Array.IndexOf(new[] { 50, 75, 100, 125, 300 }, n)], "the speed in words"); } a.speed.Number = 5; Same(a.speed.Number, 50, "not slower"); a.speed.Number = 999; Same(a.speed.Number, 300, "not faster");
             Is(a.tabs[App.Shelf].AccessibleName.Contains("3"), "the tab counts them"); a.M.Kept.Clear(); a.Tick(); Same(a.picker.Text, "No macros yet", "all gone"); a.Close();
         }
@@ -572,10 +578,10 @@ static class WindowTest
     {
         using (Hidden a = OpenMacro("Farm Loop"))
         {
-            a.rec.PerformClick(); Same(Asked(a), "record", "Record records"); Same(a.rec.Text, "Stop Recording", "the button turns"); Is(!a.start.Enabled && a.rec.Enabled, "nothing plays now"); Is(!a.picker.Enabled && !a.rounds.Enabled && !a.speed.Enabled && !a.rename.Enabled && !a.remove.Enabled && !a.shelf.Enabled, "nothing to change now");
+            a.rec.PerformClick(); Same(Asked(a), "record", "Record records"); Same(a.rec.Text + ", " + a.rec.AccessibleName, "Stop, Stop Recording, F8", "the button turns"); Is(!a.start.Enabled && a.rec.Enabled, "nothing plays now"); Is(!a.picker.Enabled && !a.rounds.Enabled && !a.speed.Enabled && !a.rename.Enabled && !a.remove.Enabled && !a.shelf.Enabled, "nothing to change now");
             Same(a.Big + ", " + a.Small, "WAITING, FOR THE GAME", "waits for the game"); Is(a.Note.Contains("click on Roblox"), "says so: " + a.Note); Same(a.modes[App.Mimic].Light, Light.On, "the sign is on");
-            a.M.See = Tape(24300, 57); a.After(.1); Same(Words(a), "0:24, REC, 57 INPUTS", "the time and the inputs"); Same(a.Note, "Recording. 57 inputs.", "the sentence of the engine"); Same(string.Join(" ", a.Facts()), "24.3 s 57 –", "the facts");
-            a.M.See = Tape(24300, 1); a.After(.1); Same(a.Third, "1 INPUT", "one"); a.M.See = Tape(3725000, 2101, true); a.After(.1); Same(Words(a), "WAITING, FOR THE GAME, REC 62:05", "away from the game"); Is(a.Note.Contains("goes on"), "says how to go on: " + a.Note);
+            a.M.See = Tape(24300, 57); a.After(.1); Same(Words(a), "0:24, REC", "the time"); Same(a.Note, "Recording. Stop saves it.", "how it ends"); Same(string.Join(" ", a.Facts()), "24.3 s 57 –", "the facts");
+            a.M.See = Tape(3725000, 2101, true); a.After(.1); Same(Words(a), "WAITING, FOR THE GAME, REC 62:05", "away from the game"); Is(a.Note.Contains("goes on"), "says how to go on: " + a.Note);
             a.rec.PerformClick(); Same(Asked(a), "stop", "again stops"); Same(a.rec.Text, "Record", "the button turns back"); Is(a.start.Enabled && a.picker.Enabled && a.rounds.Enabled, "all is back"); Same(a.picker.Text, "Macro 1", "the new one is chosen"); Same(a.Note, "Saved as Macro 1.", "says its name"); Same(new Settings(file).Macro, "Macro 1", "and remembers it"); a.start.PerformClick(); Same(Asked(a), "play Macro 1 1 1", "and Start plays it"); a.start.PerformClick(); Asked(a);
             a.rec.PerformClick(); a.rec.PerformClick(); a.After(.1); a.After(2); Is(a.Note.Contains("Nothing was recorded"), "an empty one: " + a.Note); Same(a.picker.Text, "Macro 1", "the choice stays"); Same(a.modes[App.Mimic].Light, Light.Off, "no warning");
             a.rec.PerformClick(); a.M.See = Tape(9000, 4); a.After(.1); a.M.End("Roblox was closed."); a.After(.1); Same(Words(a) + ", " + a.Note, "STOPPED, BY ITSELF, Roblox was closed.", "it stopped by itself"); Same(a.picker.Text, "Macro 2", "what was recorded is kept and chosen"); Same(a.modes[App.Mimic].Light, Light.Look, "the sign warns"); a.After(5); Same(a.Note, "Roblox was closed.", "the reason stays");
@@ -594,9 +600,9 @@ static class WindowTest
         using (Hidden a = OpenMacro("Farm Loop"))
         {
             a.rounds.Number = 10; a.speed.Number = 150; a.start.PerformClick(); Same(Asked(a), "play Farm Loop 10 1.5", "Start plays the chosen one"); Same(a.start.Text, "Stop", "the button turns"); Same(a.start.Glow, Ink.Bad, "Stop is red"); Is(!a.rec.Enabled && !a.rounds.Enabled && !a.speed.Enabled && !a.picker.Enabled, "nothing else now"); Same(Words(a), "WAITING, FOR THE GAME", "waits for the game"); Is(a.Note.Contains("click on Roblox"), "says so: " + a.Note);
-            a.M.See = Turn(3, 10, 12000); a.After(.1); Same(Words(a), "3 / 10, ROUND", "the round"); Same(a.Note, "Playing Farm Loop.", "the sentence of the engine"); Same(string.Join(" ", a.Facts()), "24.0 s 57 2:00", "what is left"); for (int n = 0; n < 40; n++) a.After(.03); Is(a.Swept > .48 && a.Swept < .52, "the ring shows how far the round is: " + a.Swept); a.M.See = Turn(4, 10, 100); a.After(.03); Is(a.Swept < .02, "a new round begins at the top: " + a.Swept); Same(a.Wave.Count, 3, "a bar for each finished round");
+            a.M.See = Turn(3, 10, 12000); a.After(.1); Same(Words(a), "3 / 10, ROUND", "the round"); Same(a.Note, "Playing Farm Loop.", "which one"); Same(string.Join(" ", a.Facts()), "24.0 s 57 2:00", "what is left"); for (int n = 0; n < 40; n++) a.After(.03); Is(a.Swept > .48 && a.Swept < .52, "the ring shows how far the round is: " + a.Swept); a.M.See = Turn(4, 10, 100); a.After(.03); Is(a.Swept < .02, "a new round begins at the top: " + a.Swept); Same(a.Wave.Count, 3, "a bar for each finished round");
             a.M.See = Turn(4, 10, 100, 24000, true); a.After(.1); Same(Words(a), "WAITING, FOR THE GAME, ROUND 4 / 10", "away from the game"); string away = a.Note; a.M.See = Turn(4, 10, 100, 24000, true); a.M.See.Text = "Waiting. Something covers the game where the next click belongs."; a.After(.1); Is(a.Small == "GAME IS COVERED" && a.Note == a.M.See.Text, "or something covers it: " + a.Note); a.M.See = Turn(4, 10, 100, 24000, true); a.M.See.Text = "Waiting until Roblox is in front."; a.After(.1); Same(a.Note, away, "the words of the engine for the usual wait"); Is(a.Note.Contains("go on"), "says how to go on: " + a.Note); a.M.See = Turn(4, 10, 100, 0); a.After(.1); Is(a.Swept == 0, "an empty round is fine");
-            a.start.PerformClick(); Same(Asked(a), "stop", "Stop stops"); Same(Words(a) + ", " + a.Note, "IDLE, NOT PLAYING, Stopped.", "idle"); Same(a.start.Text, "Start", "the button turns back");
+            a.start.PerformClick(); Same(Asked(a), "stop", "Stop stops"); Same(Words(a) + ", " + a.Note, "IDLE, , Stopped.", "idle"); Same(a.start.Text, "Start", "the button turns back");
             a.rounds.Number = 101; a.start.PerformClick(); Same(Asked(a), "play Farm Loop 0 1.5", "until stopped"); a.M.See = Turn(38, 0, 3000); a.After(.1); Same(Words(a), "38, ROUND", "no end"); Same(a.Facts()[2], "No end", "no time either"); a.start.PerformClick();
             a.rounds.Number = 3; a.start.PerformClick(); a.M.See = Turn(3, 3, 23900); a.After(.1); a.M.End(""); a.After(.1); Same(Words(a), "DONE, 3 ROUNDS", "all rounds are done"); Same(a.modes[App.Mimic].Light, Light.Off, "that is no warning"); Same(a.Wave.Count, 3, "each round is a bar"); a.start.PerformClick(); Same(a.Big, "WAITING", "and again");
             a.M.End("Roblox was closed."); a.After(.1); Same(Words(a) + ", " + a.Note, "STOPPED, BY ITSELF, Roblox was closed.", "it stopped by itself"); Same(a.modes[App.Mimic].Light, Light.Look, "the sign warns"); Is(a.modes[App.Mimic].AccessibleName.Contains("needs a look"), "said in words"); a.Go(App.Cultivate); Is(!a.Note.Contains("closed"), "the other tab keeps its own words");
@@ -648,13 +654,113 @@ static class WindowTest
         {
             Same(a.Keys4(), "F6 F7 F8 F9", "the usual keys"); Same(string.Join(" ", a.M.Own.Select(HotKey.Name)), "F6 F7 F8 F9", "the engine knows all of them"); Same(a.Held.Count, 4, "Windows gives them");
             a.Go(App.Cultivate); Hit(a, Keys.F9); Same(Asked(a) + a.mode, "play Farm Loop 1 1" + App.Mimic, "F9 plays and shows it"); Hit(a, Keys.F9); Same(Asked(a), "stop", "and stops"); a.Go(App.Refine); Hit(a, Keys.F8); Same(Asked(a) + a.mode, "record" + App.Mimic, "F8 records and shows it"); Hit(a, Keys.F8); Same(Asked(a), "stop", "and stops");
-            a.chips[2].PerformClick(); Is(a.chips[2].Waiting && a.Note.Contains("Record"), "waits for a key: " + a.Note); Type(a, 2, Keys.F10); Same(a.Keys4(), "F6 F7 F10 F9", "another key"); Same(string.Join(" ", a.M.Own.Select(HotKey.Name)), "F6 F7 F10 F9", "the engine knows it at once"); Is(a.Note.Contains("F10 is now the key"), "says so: " + a.Note); Hit(a, Keys.F10); Same(Asked(a), "record", "it works"); Hit(a, Keys.F10);
+            Chip(a, 2); Is(a.chips[2].Waiting && a.Note.Contains("Record"), "waits for a key: " + a.Note); Type(a, 2, Keys.F10); Same(a.Keys4(), "F6 F7 F10 F9", "another key"); Same(string.Join(" ", a.M.Own.Select(HotKey.Name)), "F6 F7 F10 F9", "the engine knows it at once"); Is(a.Note.Contains("F10 is now the key"), "says so: " + a.Note); Hit(a, Keys.F10); Same(Asked(a), "record", "it works"); Hit(a, Keys.F10);
             foreach (Keys k in new[] { Keys.F6, Keys.F7, Keys.F10 }) { Choose(a, 3, k); Is(a.Note.Contains("is already the key for") && a.Keys4() == "F6 F7 F10 F9", "never one key for two things: " + a.Note); } a.Go(App.Refine); Choose(a, 0, Keys.F9); Is(a.Note.Contains("F9 is already the key for Play"), "alchemy cannot take it either: " + a.Note); a.Close();
         }
         using (Hidden a = Open(1, file)) { Same(a.Keys4(), "F6 F7 F10 F9", "all four survive"); Same(string.Join(" ", a.M.Own.Select(HotKey.Name)), "F6 F7 F10 F9", "and the engine gets them"); a.Close(); }
         Hidden.Taken.Add(Keys.F9); using (Hidden a = OpenMacro("Farm Loop")) { Is(a.Note.Contains("F9 is used by another program") && a.chips[3].Taken, "a key that is taken: " + a.Note); a.Go(App.Refine); Is(!a.Note.Contains("F9"), "alchemy does not mind"); a.Close(); } Hidden.Taken.Clear();
         foreach (string s in new[] { "start key F8|F8 F7 F10 F9", "start key F9\r\ncheck key F8|F9 F8 F10 F7", "record key F9|F6 F7 F9 F10", "record key F6\r\nplay key F6|F6 F7 F8 F9", "record key W\r\nplay key ??|F6 F7 F8 F9", "start key F9\r\ncheck key F9|F6 F7 F8 F9", "play key F8|F6 F7 F10 F8" })
         { File.WriteAllText(file, s.Split('|')[0]); Same(string.Join(" ", new Settings(file).Hot.Select(HotKey.Name)), s.Split('|')[1], "keys in the file: " + s.Replace("\r\n", ", ")); }
+    }
+
+    // ---- The settings page and Performance Mode
+
+    static void Settings0()
+    {
+        foreach (int mode in new[] { App.Cultivate, App.Refine, App.Mimic }) using (Hidden a = OpenMacro("Farm Loop"))
+        {
+            a.Go(mode); a.gear.PerformClick(); Is(a.Setup, "the gear opens the settings");
+            Control[] all = a.Controls.Cast<Control>().Where(c => c.Visible).ToArray(); string names = string.Join(", ", new Control[] { a.back, a.calm, a.chips[0], a.chips[1], a.chips[2], a.chips[3], a.minutes, a.drops, a.record, a.gear }.Where(c => !all.Contains(c)).Select(c => c.AccessibleName));
+            Same(names, "", "everything of the page is there"); Same(all.Length, 13, "and nothing of the pages below: " + string.Join(", ", all.Select(c => c.AccessibleName)));
+            foreach (Control c in all) { Is(a.ClientRectangle.Contains(c.Bounds), "is inside the window: " + c.AccessibleName); foreach (Control d in all) if (c != d) Is(!c.Bounds.IntersectsWith(d.Bounds), c.AccessibleName + " does not touch " + d.AccessibleName); }
+            HashSet<Control> seen = new HashSet<Control>(); Control at = a.back; for (int n = 0; n < 70; n++) { if (at.Visible) seen.Add(at); at = a.GetNextControl(at, true) ?? a.GetNextControl(null, true); } Same(seen.Count, all.Length, "the keyboard reaches everything in the settings");
+            a.back.PerformClick(); Is(!a.Setup && a.start.Visible && a.modes[2].Visible && !a.calm.Visible && a.mode == mode, "Back closes them, and the page before is there again");
+            a.gear.PerformClick(); a.gear.PerformClick(); Is(!a.Setup, "so does the gear"); a.gear.PerformClick(); PostMessage(a.back.Handle, 0x100, (IntPtr)27, (IntPtr)1); Application.DoEvents(); Is(!a.Setup, "and Escape");
+            a.gear.PerformClick(); a.chips[3].PerformClick(); Type(a, 3, Keys.Escape); Is(a.Setup && !a.chips[3].Waiting && a.Keys4() == "F6 F7 F8 F9", "Escape while a key is waited for only keeps the key"); a.chips[3].PerformClick(); Is(a.Note.Contains("Press the new key for Play"), "says what to do, in every mode: " + a.Note); a.back.PerformClick(); Is(!a.chips[3].Waiting, "no key is waited for after closing");
+            a.gear.PerformClick(); Hit(a, Keys.F6); Is(!a.Setup && a.mode == App.Refine && a.P.On, "a hotkey works, and shows what it starts"); a.gear.PerformClick(); a.Tick(); Is(a.P.On, "alchemy goes on below the settings"); a.Close();
+        }
+        // The keys stand on the buttons.
+        using (Hidden a = OpenMacro("Farm Loop"))
+        {
+            Func<string> all = () => { a.Tick(); return a.start.Key + "," + (a.mode == App.Refine ? a.check.Key : a.rec.Key); };
+            Same(all(), "F9,F8", "Macro: the buttons show their keys"); a.Go(App.Refine); Same(all(), "F6,F7", "Alchemy"); a.Go(App.Cultivate); Same(a.start.Key, "", "Cultivation has no key"); Choose(a, 0, Keys.F5); a.Go(App.Refine); Same(all(), "F5,F7", "a new key shows at once");
+            a.start.PerformClick(); Same(all(), "F5,F7", "Stop has the same key"); a.Close();
+        }
+        Hidden.Taken.Add(Keys.F6); using (Hidden a = Open()) { a.Tick(); Same(a.start.Key + "," + a.check.Key, ",F7", "a key that is taken is not promised"); Is(a.Note.Contains("in the settings"), "says where to choose another one: " + a.Note); a.Close(); } Hidden.Taken.Clear();
+        // Nothing got lost: what moved to the settings still works and is saved.
+        using (Hidden a = OpenWatch()) { a.gear.PerformClick(); a.minutes.Number = 7; Key(a.minutes, Keys.Right); a.record.Checked = false; Settings s = new Settings(file); Is(s.Minutes == 8 && !s.Log && a.G.Awake == "False 8" && a.P.Log == null, "the clicks and the log are set here"); a.Close(); }
+    }
+
+    /// <summary>The alert when the gain gets smaller. It is one of the alerts, so without them it does nothing.</summary>
+    static void Drops()
+    {
+        using (Hidden a = OpenWatch())
+        {
+            Is(a.drops.Checked && a.G.Drops, "on at first, and with an old file"); a.gear.PerformClick(); a.drops.Checked = false; Is(!a.G.Drops && !new Settings(file).Drops, "off, at once, and saved"); a.drops.Checked = true; Is(a.G.Drops && new Settings(file).Drops, "on again");
+            a.back.PerformClick(); a.alerts.Checked = false; Is(!a.G.Drops && !a.drops.Enabled && a.drops.Checked && new Settings(file).Drops, "without alerts it cannot work, and the choice stays"); a.alerts.Checked = true; Is(a.G.Drops && a.drops.Enabled, "with alerts it works again"); a.drops.Checked = false; a.Close();
+        }
+        using (Hidden a = Open(1, file)) { Is(!a.drops.Checked && !a.G.Drops, "off survives"); a.Close(); }
+    }
+
+    /// <summary>The whole window as one number. The same number means the same picture.</summary>
+    static string Print(Hidden a)
+    {
+        using (Bitmap b = new Bitmap(a.Width, a.Height)) using (MemoryStream m = new MemoryStream()) { a.DrawToBitmap(b, new Rectangle(0, 0, b.Width, b.Height)); b.Save(m, ImageFormat.Bmp); using (System.Security.Cryptography.SHA1 h = System.Security.Cryptography.SHA1.Create()) return BitConverter.ToString(h.ComputeHash(m.ToArray())); }
+    }
+    /// <summary>Each state of each mode, for Performance Mode. `moves`: without it, this state is never still.</summary>
+    static void States(Action<string, bool, Action<Hidden>> of)
+    {
+        of("idle cultivation", false, a => a.Go(App.Cultivate)); of("idle alchemy", false, a => a.Go(App.Refine)); of("idle macros", false, a => a.Go(App.Mimic));
+        of("cultivation", true, a => { a.Go(App.Cultivate); a.start.PerformClick(); Look(a, Gain(a)); }); of("finding the game", true, a => { a.Go(App.Cultivate); a.start.PerformClick(); });
+        of("the alarm", true, a => { a.Go(App.Cultivate); a.start.PerformClick(); Look(a, new State { Alerted = true, LastGain = a.Today(), Text = "Not cultivating." }); }); of("the pause", true, a => { a.Go(App.Cultivate); a.start.PerformClick(); Look(a, new State { Held = true, LastGain = a.Today(), Text = "Paused while alchemy is on." }); });
+        of("looking for a brew", true, a => { a.Go(App.Refine); a.start.PerformClick(); a.P.See = Some(Step.None); a.After(3); }); of("the ring", true, a => { a.Go(App.Refine); a.start.PerformClick(); Status s = Some(Step.Ring); s.Closing = .4; a.P.See = s; a.After(3); }); of("the fire", true, a => { a.Go(App.Refine); a.start.PerformClick(); Fire(a, .45); });
+        of("a recording", true, a => { a.Go(App.Mimic); a.rec.PerformClick(); a.M.See = Tape(24000, 40); a.Tick(); }); of("a macro", true, a => { a.Go(App.Mimic); a.start.PerformClick(); a.M.See = Turn(1, 3, 9000); a.Tick(); }); of("a macro that waits", true, a => { a.Go(App.Mimic); a.start.PerformClick(); a.M.See = Turn(1, 3, 9000, 24000, true); a.Tick(); });
+    }
+
+    static void Performance()
+    {
+        using (Hidden a = OpenWatch()) { Is(!a.calm.Checked && !new Settings(file).Performance, "off at first, and with an old file"); a.gear.PerformClick(); a.calm.Checked = true; Is(new Settings(file).Performance, "saved at once"); a.Close(); }
+        using (Hidden a = Open(1, file)) { Is(a.calm.Checked && a.Pace == 1000, "survives, and works from the start: " + a.Pace); a.calm.Checked = false; Is(!new Settings(file).Performance && a.Pace < 1000, "off again, at once: " + a.Pace); a.Close(); }
+        foreach (bool on in new[] { false, true }) States((name, moves, show) =>
+        {
+            File.WriteAllText(file, on ? "performance on" : ""); using (Hidden a = Open(1, file, new Echo().With("Farm Loop")))
+            {
+                a.InFront = true; a.Time = 1000; a.Tick(); show(a); a.After(0); if (!on) for (int n = 0; n < 60; n++) a.After(.033); a.Update(); Application.DoEvents(); a.Icons = 0;
+                // Within one second, so that no clock in the window goes on.
+                string first = Print(a), lights = ""; int other = 0; foreach (double step in new[] { .13, .21, .17, .29 }) { a.After(step); if (Print(a) != first) other++; }
+                if (on) { Same(other, 0, "one still picture: " + name); for (int n = 0; n < 40; n++) { a.After(.31); lights += a.modes[0].Bright ? "" : "x"; } Same(a.Icons, 0, "no moving icon: " + name); Same(lights, "", "no light that beats: " + name); Same(a.Pace, name == "the ring" || name == "the fire" || name == "looking for a brew" ? 250 : 1000, "how often it looks: " + name); }
+                else if (moves) Is(other > 0, "without it, it moves: " + name);
+                a.Close();
+            }
+        });
+        // No gliding: the new value is there with the next look.
+        using (Hidden a = OpenWatch(1, "performance on"))
+        {
+            a.start.PerformClick(); Look(a, Gain(a)); Is(a.Full > .99, "the ring is full at once: " + a.Full); a.After(30); Is(Math.Abs(a.Full - .5) < .02, "and half empty after half the time: " + a.Full);
+            a.M.With("Farm Loop"); a.Go(App.Mimic); a.start.PerformClick(); a.M.See = Turn(1, 2, 12000); a.After(1); Is(Math.Abs(a.Swept - .5) < .01, "the round does not glide: " + a.Swept); a.Close();
+        }
+        // In the middle of everything, without a new start.
+        using (Hidden a = OpenWatch(1, "")) { a.InFront = true; a.start.PerformClick(); Look(a, Gain(a)); for (int n = 0; n < 20; n++) a.After(.033); a.calm.Checked = true; Is(a.G.On && a.Pace == 1000, "turned on while it watches"); string one = Print(a); a.After(.2); Same(Print(a), one, "it stands still at once"); a.calm.Checked = false; a.After(.2); Is(Print(a) != one && a.G.On && a.Pace <= 50, "and moves again"); a.Close(); }
+        // What happens in the game is counted as before, only a little later.
+        using (Hidden a = OpenWatch(1, "performance on\r\nmode alchemy"))
+        {
+            a.start.PerformClick(); Status s = Some(Step.Ring); s.Perfect = 3; s.Good = 1; s.Miss = 0; s.LastGrade = "Good"; a.P.See = s; a.After(.25); Same(a.Grades, "PPPG", "every grade"); Same(a.Big, "GOOD", "the grade shows"); a.After(1.3); Same(a.Big, "RING", "and goes"); a.Close();
+        }
+    }
+
+    /// <summary>How often it really draws, with the real clock.</summary>
+    static void PerformanceCost()
+    {
+        File.WriteAllText(file, "performance on\r\nafk on"); using (Hidden a = Open(1, file, new Echo().With("Farm Loop")))
+        {
+            a.InFront = true; a.Seconds = () => Environment.TickCount / 1000.0; a.Today = () => DateTime.Now; a.Tick(); Pump(1200);
+            Func<Action, int> count = each => { a.Drawn = 0; Stopwatch w = Stopwatch.StartNew(); while (w.ElapsedMilliseconds < 3000) { if (each != null) each(); Pump(40); } return a.Drawn; };
+            Same(count(null), 0, "nothing while cultivation is idle"); a.Go(App.Refine); Pump(1200); Same(count(null), 0, "nothing while alchemy is idle"); a.Go(App.Mimic); Pump(1200); Same(count(null), 0, "nothing while the macros are idle");
+            a.start.PerformClick(); Stopwatch v = Stopwatch.StartNew(); int drawn = count(() => a.M.See = Turn(1, 0, (int)v.ElapsedMilliseconds % 24000)); Is(drawn >= 2 && drawn <= 4, "a macro: about once a second: " + drawn); a.M.End(""); a.Tick();
+            a.Go(App.Cultivate); a.start.PerformClick(); drawn = count(() => a.G.See = Gain(a)); Is(drawn >= 1 && drawn <= 4, "cultivation: about once a second: " + drawn); a.start.PerformClick();
+            a.Go(App.Refine); a.start.PerformClick(); a.P.See = Some(Step.Ring); a.Tick(); drawn = count(() => { Status s = Some(Step.Ring); s.Closing = 1 - v.ElapsedMilliseconds % 1500 / 1500.0; a.P.See = s; }); Is(drawn >= 9 && drawn <= 14, "the ring: about four times a second: " + drawn);
+            a.P.See = Some(Step.None); Pump(1500); Same(count(null), 0, "nothing while it only looks for a brew"); a.Close();
+        }
     }
 
     static void MacroSettings()
@@ -726,7 +832,7 @@ static class WindowTest
     {
         using (Hidden a = OpenWatch())
         {
-            Same(a.mode, App.Cultivate, "the first start shows cultivation"); Same(a.Big + ", " + a.Small, "IDLE, NOT WATCHING", "idle"); Is(a.trial.Visible && !a.check.Visible, "its own second button");
+            Same(a.mode, App.Cultivate, "the first start shows cultivation"); Same(a.Big + ", " + a.Small, "IDLE, ", "idle"); Is(a.trial.Visible && !a.check.Visible, "its own second button");
             Is(a.seconds.Visible && !a.game.Visible && !a.link.Visible, "its own page"); a.tabs[App.Discord].PerformClick(); Is(a.link.Visible && a.ping.Visible && !a.seconds.Visible, "the page of Discord");
             a.modes[1].PerformClick(); Is(a.mode == App.Refine && a.game.Visible && !a.link.Visible && a.check.Visible && !a.trial.Visible, "alchemy has its own page"); Is(a.Note.Contains("Open a brew"), "and its own words: " + a.Note);
             a.tabs[App.Discord].PerformClick(); Is(a.link.Visible && a.ping.Visible && a.alerts.Visible && a.cards.Visible, "the same page of Discord"); Is(a.trial.Visible && !a.check.Visible, "the test takes the place of Check View there"); a.tabs[App.Play].PerformClick(); Is(!a.trial.Visible && a.check.Visible, "only there"); a.tabs[App.Discord].PerformClick(); a.modes[0].PerformClick(); Same(a.page, App.Discord, "each mode keeps its page");
@@ -816,7 +922,7 @@ static class WindowTest
         using (Hidden a = OpenWatch())
         {
             Same(a.G.Awake, "False 10", "off at first, ten minutes"); a.afk.Checked = true; Same(a.G.Awake, "True 10", "the switch works at once"); a.start.PerformClick(); a.minutes.Number = 5; Same(a.G.Awake, "True 5", "in the middle of a session too");
-            a.G.Next = a.Today().AddSeconds(272); a.Tick(); Same(a.afk.Text + " " + a.afk.Words, "On NEXT 4:32", "the countdown"); a.After(273); Same(a.afk.Words, "WAITING 0:19", "due: how long it waits at most"); a.After(12); Same(a.afk.Words, "WAITING 0:07", "counts down"); a.After(30); Same(a.afk.Words, "WAITING 0:00", "never below nothing"); a.G.See = new State { ClickFails = true, LastGain = a.Today() }; a.Tick(); Same(a.afk.Words, "CANNOT CLICK", "it cannot click"); a.afk.Checked = false; Same(a.afk.Text + a.afk.Words + a.G.Awake, "OffFalse 5", "off");
+            a.G.Next = a.Today().AddSeconds(272); a.Tick(); Same(a.afk.Text + " " + a.afk.Words, "Anti AFK NEXT 4:32", "the countdown"); a.After(273); Same(a.afk.Words, "WAITING 0:19", "due: how long it waits at most"); a.After(12); Same(a.afk.Words, "WAITING 0:07", "counts down"); a.After(30); Same(a.afk.Words, "WAITING 0:00", "never below nothing"); a.G.See = new State { ClickFails = true, LastGain = a.Today() }; a.Tick(); Same(a.afk.Words, "CANNOT CLICK", "it cannot click"); a.afk.Checked = false; Same(a.afk.Text + a.afk.Words + a.G.Awake, "Anti AFKFalse 5", "off");
             a.afk.Checked = true; a.start.PerformClick(); Same(a.afk.Words, "", "no countdown while nothing is watched");
             // The sliders, with the keyboard, the way Windows brings it.
             Is(new Settings(file).Minutes == 5 && new Settings(file).Afk, "saved"); Key(a.minutes, Keys.Right); Same(a.minutes.Number + " " + new Settings(file).Minutes, "6 6", "the arrow keys choose and save"); Key(a.minutes, Keys.Down); Same(a.minutes.Number, 5, "down is less");
@@ -1296,7 +1402,7 @@ static class WindowTest
         of("play", a => { a.rounds.Number = 10; a.start.PerformClick(); run(a, Turn(3, 10, 15000)); }, 3); of("play-endless", a => { a.rounds.Number = 101; a.start.PerformClick(); run(a, Turn(38, 0, 6000)); }, 3); of("play-hundred", a => { a.rounds.Number = 100; a.start.PerformClick(); run(a, Turn(100, 100, 21000)); }, 3); of("play-waiting", a => { a.start.PerformClick(); run(a, a.M.See); }, 3); of("play-away", a => { a.rounds.Number = 10; a.start.PerformClick(); run(a, Turn(3, 10, 15000, 24000, true)); }, 3); of("play-list", a => { a.Turn(App.Shelf); a.start.PerformClick(); run(a, Turn(1, 1, 9000)); }, 6);
         of("done", a => { a.rounds.Number = 10; a.start.PerformClick(); run(a, Turn(10, 10, 23900)); a.M.End(""); a.After(.1); a.After(2); }, 3); of("stopped", a => { a.start.PerformClick(); a.M.End("Roblox was closed, so the macro stopped."); a.After(.1); a.Time = Math.Floor(a.Time) + 2; }, 3); of("refused", a => { a.P.On = true; a.start.PerformClick(); }, 3);
         of("list-few", a => a.Turn(App.Shelf), 3); of("list", a => a.Turn(App.Shelf), 8); of("list-end", a => { a.Turn(App.Shelf); Key(a.shelf, Keys.End); }, 8); of("covered", a => { a.start.PerformClick(); MacroStatus s = Turn(1, 1, 9000, 24000, true); s.Text = "Waiting. Something covers the game where the next click belongs."; run(a, s); }, 3); of("rename", a => { a.Turn(App.Shelf); a.rename.PerformClick(); }, 5); of("delete", a => { a.Turn(App.Shelf); a.remove.PerformClick(); }, 5);
-        of("key-waiting", a => a.chips[3].PerformClick(), 3); of("key-long", a => { Choose(a, 2, Keys.Control | Keys.Shift | Keys.F5); Choose(a, 3, Keys.Control | Keys.Alt | Keys.Shift | Keys.PageDown); a.After(10); }, 3); of("key-middle", a => { Choose(a, 2, Keys.Scroll); Choose(a, 3, Keys.PageDown); a.After(10); }, 3);
+        of("key-waiting", a => Chip(a, 3), 3); of("key-long", a => { Choose(a, 2, Keys.Control | Keys.Shift | Keys.F5); Choose(a, 3, Keys.Control | Keys.Alt | Keys.Shift | Keys.PageDown); a.After(10); }, 3); of("key-middle", a => { Choose(a, 2, Keys.Scroll); Choose(a, 3, Keys.PageDown); a.After(10); }, 3);
         Hidden.Taken.Add(Keys.F4); of("key-taken", a => { }, 3); Hidden.Taken.Clear();
     }
 
@@ -1362,7 +1468,8 @@ static class WindowTest
         PictureOf(size, "discord-wrong-link", a => { a.Turn(2); a.link.Text = "https://example.com/hook"; });
         PictureOf(size, "discord-trouble", a => { a.Turn(0); a.link.Text = Link1; a.F.Rule = (m, n) => new Answer { Code = 404 }; Play(a); a.P.See.Pills = made; a.After(.1); Until(() => a.courier.Trouble != ""); a.After(5); });
         PictureOf(size, "discord-trouble-page", a => { a.Turn(2); a.link.Text = Link1; a.F.Rule = (m, n) => new Answer(); a.trial.PerformClick(); Until(() => Note(a).Contains("reached")); a.Tick(); });
-        PictureOf(size, "key-waiting", a => a.chips[0].PerformClick());
+        PictureOf(size, "settings", a => a.Gear(true)); PictureOf(size, "settings-alerts-off", a => { a.alerts.Checked = false; a.Gear(true); a.calm.Checked = true; });
+        PictureOf(size, "key-waiting", a => Chip(a, 0));
         PictureOf(size, "key-changed", a => Choose(a, 0, Keys.F8));
         PictureOf(size, "key-refused", a => Choose(a, 0, Keys.G));
         PictureOf(size, "key-refused-moving", a => Choose(a, 1, Keys.Control | Keys.W));
