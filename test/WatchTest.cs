@@ -9,6 +9,8 @@ using System.Runtime.InteropServices;
 using System.Threading;
 using System.Text;
 using System.Windows.Forms;
+using Cultivation;
+using View = Cultivation.View;
 
 /// <summary>A pretend game. It stays behind every other window and never takes the keyboard.</summary>
 class FakeGame : Form
@@ -40,9 +42,8 @@ class FakeGame : Form
     }
 }
 
-class Test
+class WatchTest
 {
-    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr h, int m, IntPtr w, IntPtr l);
     static int bad, good;
     static void Is(object got, object want, string what)
     {
@@ -54,7 +55,7 @@ class Test
     {
         DateTime t = new DateTime(2026, 1, 1); Watch w = new Watch(t, TimeSpan.FromSeconds(stopAfter)); List<string> all = new List<string>(); int at = 0;
         for (int i = 0; i < steps.Length; i += 2)
-            for (int n = 0; n < (int)steps[i]; n++, at++) { Alert a = w.Look(t.AddSeconds(at), (View)steps[i + 1]); if (a != Alert.None) all.Add(at + a.ToString()); }
+            for (int n = 0; n < (int)steps[i]; n++, at++) { if (steps[i + 1] is string) { w.Hold(t.AddSeconds(at)); continue; } Alert a = w.Look(t.AddSeconds(at), (View)steps[i + 1]); if (a != Alert.None) all.Add(at + a.ToString()); }
         return string.Join(" ", all);
     }
 
@@ -72,7 +73,6 @@ class Test
         int least = 9, light = 0; for (int n = 0; n < 200; n++) { e.Tick(.05, EyeMood.Alarm); if (n > 10) least = Math.Min(least, e.Open); if (e.Bright) light++; }
         Is(least, Eye.Steps, "alarm: wide open"); Is(light > 80 && light < 120, true, "alarm: flashes");
         for (int n = 0; n < 40; n++) e.Tick(.05, EyeMood.Blind); Is(e.Open, 3, "cannot see: half open");
-        IntPtr a = e.ToIcon(32); Is(a != IntPtr.Zero && a == e.ToIcon(32), true, "each icon is made once"); e.Free();
         // The slow clock, while the game is in use, must still show a blink.
         Eye slow = new Eye(); int closed = 0; for (int n = 0; n < 400; n++) { slow.Tick(slow.Busy ? .05 : .2, EyeMood.Watching); if (n > 20 && slow.Open == 0) closed++; } Is(closed > 5, true, "blinks with the slow clock");
     }
@@ -92,20 +92,19 @@ class Test
         a.Set(t, true, 99); a.Used(t); Is(a.Next, t.AddMinutes(18), "never longer than Roblox allows");
         for (int n = 0; n < 3; n++) a.Failed(t); Is(a.Fails && a.Next == t.AddSeconds(10), true, "tries again soon"); a.Used(t); Is(a.Fails, false, "good again");
         a.Set(t, false, 10); Is(a.Due(t.AddHours(1), true), false, "off again");
-        string file = Path.GetTempFileName();
-        File.WriteAllLines(file, new[] { "", "123", "90" }); Settings s = new Settings(file); Is(s.Ping + s.Seconds + s.Afk + s.Minutes + s.OnTop, "12390False10False", "settings from before");
-        s.Afk = true; s.Minutes = 15; s.OnTop = true; s.Save(); s = new Settings(file); Is(s.Ping + s.Seconds + s.Afk + s.Minutes + s.OnTop, "12390True15True", "settings saved"); File.Delete(file);
-        Is(Mouse.Click(IntPtr.Zero), false, "no game, no click");
+        a.Set(t, true, 10); a.Used(t); a.Wait(t.AddSeconds(30)); Is(a.Next, t.AddMinutes(10), "a brew does not move a click that is far away");
+        a.Wait(t.AddSeconds(900)); Is(a.Due(t.AddSeconds(909), true), false, "not in the ten seconds after a brew"); Is(a.Due(t.AddSeconds(910), true), true, "but then"); Is(a.Due(t.AddSeconds(960), false), false, "and it waits for a quiet moment as always"); Is(a.Due(t.AddSeconds(970), false), true, "for a minute");
+        Is(Mouse.Click(IntPtr.Zero, () => true), false, "no game, no click");
     }
 
-    /// <summary>One real click into the pretend game. Takes the mouse for half a second.</summary>
+    /// <summary>One real click into the pretend game. Takes the mouse and the focus for half a second, so watch.sh does it only when asked.</summary>
     static void RealClick()
     {
         using (Process game = Process.Start(new ProcessStartInfo(Copy(), "game 5 0 \"\"") { UseShellExecute = false, CreateNoWindow = true }))
         {
             Thread.Sleep(2000);
             IntPtr h = GameWindow.Find(Game), front = GetForegroundWindow(); Point mouse = Cursor.Position;
-            Stopwatch t = Stopwatch.StartNew(); bool done = Mouse.Click(h); long took = t.ElapsedMilliseconds;
+            Stopwatch t = Stopwatch.StartNew(); bool done = Mouse.Click(h, () => true); long took = t.ElapsedMilliseconds;
             Point after = Cursor.Position; Thread.Sleep(300); game.Refresh();
             Console.WriteLine("click took " + took + " ms, mouse " + mouse + " then " + after);
             Is(done, true, "clicked"); Is(game.MainWindowTitle, "Clicked Right 1", "one right-click arrived"); Is(front != h && GetForegroundWindow() == front, true, "the old window is in front again");
@@ -125,6 +124,14 @@ class Test
         Is(Play(30, 60, View.Gain, 3600, View.NoGain), "89Stopped 389Stopped 689Stopped 989Stopped", "three reminders, then quiet");
         Is(Play(30, 60, View.Gain, 60, View.NoGain, 1, View.Gain, 30, View.NoGain), "89Stopped", "one misread look does not count as back");
         Is(Play(30, 60, View.Gain, 20, View.NoGain, 1, View.Gain, 20, View.NoGain), "89Stopped", "one misread look does not hold the alert back");
+        Is(Play(30, 60, View.Gain, 60, View.NoGain, 3600, "hold", 10, View.Gain), "89Stopped", "alchemy after an alert: no reminders, and no word that it is over");
+        Is(Play(30, 60, View.Gain, 25, View.NoGain, 600, "hold", 29, View.NoGain, 5, View.Gain), "", "the time starts new after alchemy"); Is(Play(30, 60, View.Gain, 600, "hold", 40, View.NoGain), "689Stopped", "and then it counts");
+        Is(Play(30, 60, View.Gain, 600, "hold", 40, View.Closed), "689Closed", "closed while alchemy is on"); Is(Play(30, 60, "hold", 1, View.Gain, 5, "hold", 1, View.Gain, 40, View.NoGain), "95Stopped", "a misread look before does not count after");
+        Watch real = new Watch(new DateTime(2026, 1, 1), TimeSpan.FromSeconds(30)); real.Hold(new DateTime(2026, 1, 2)); Is(real.LastGain.Day + " " + real.Since.Day, "1 2", "the last real gain is still known");
+        LossCheck loss = new LossCheck(); int looked = 0; for (int n = 0; n < 600; n++) if (loss.Due(new DateTime(2026, 1, 1).AddSeconds(n), false)) looked++; Is(looked, 20, "twice a minute");
+        loss.Saw(true); Is(loss.Maybe && !loss.Sure, true, "one look is not sure"); loss.Saw(false); loss.Saw(true); Is(loss.Sure, false, "not twice in a row"); loss.Saw(true); Is(loss.Sure, true, "twice in a row");
+        foreach (string s in new[] { "Disconnected Lost connection to the game server, please reconnect (Error Code: 277) Leave Reconnect", "DISCONNECTED Leave Reconnect" }) Is(Popups.IsKicked(s), true, s);
+        foreach (string s in new[] { "Bob: i got disconnected", "disconnected, disconnected", "error code?", "" }) Is(Popups.IsKicked(s), false, s);
 
         foreach (string s in new[] { "+34.2Sx Qi", "+3A.2Sx Qi", "+34.2SX\u2022Qiv", "+34 2Sx-Qiv", "+34.2SXlOi", "+44.4SXAQi", "-i 2Sx.Qi", "+120K Physique", "+104.6Sx \u2022Physique", "+ 10416Sx 'Physique", "+125 5SX Rhysique", "+1.5Oc Physique", "+22.6Sx" }) Is(Popups.IsGain(s), true, s);
         foreach (string s in new[] { "Drops +", "True Immortal 100%", "Returns in 15:25", "Summon now 149", "+1 Jade", "+2 Spirit Stone", "+1 Token", "+3 Demon Core", "Loose Immortal", "Project Soul", "231.3Oc/231.3Oc", "+1 Beast Core", "+25% Physique", "2x Physique", "a ay: x2 Physique", "Server 2x Physique", "1.5x Physique gain for everyone in this", "9.1 x Physique gain", "+25% Qi, +50% Physique, +15% Drop Luck", "+251, Qi. +50%, Physique. +1 l)rop IIICk..", "Physique x250M", "Qi Gain 100K", "" }) Is(Popups.IsGain(s), false, s);
@@ -139,17 +146,13 @@ class Test
         foreach (string l in new[] { "+5.5TQi", "+5.5TQi", "+5.5To", "+53TQi" }) steady.Add(l);
         Is(steady.Gain, "+5.5T Qi", "one wrong digit does not show"); foreach (string l in new[] { "+6TQi", "+6TQi", "+6TQi" }) steady.Add(l); Is(steady.Gain, "+6T Qi", "a new gain shows soon");
         steady.Add("+92SX Physique"); Is(steady.Gain, "+92Sx Physique", "from Qi to Physique");
-        Is(Webhook.IsLink("https://discord.com/api/webhooks/123/ab_c-D"), true, "link"); Is(Webhook.IsLink("https://discord.com.evil.test/api/webhooks/123/abc"), false, "other site");
-        Is(Webhook.IsLink("https://discord.com/channels/1/2"), false, "channel link");
-        Is(Webhook.Body("a", "b", 1, ""), "{\"username\":\"Cultivation Watcher\",\"allowed_mentions\":{\"parse\":[]},\"embeds\":[{\"title\":\"a\",\"description\":\"b\",\"color\":1}]}", "body");
-        Is(Webhook.WithPicture(Webhook.Body("a", "b", 1, ""), "c"), "{\"username\":\"Cultivation Watcher\",\"allowed_mentions\":{\"parse\":[]},\"embeds\":[{\"title\":\"a\",\"description\":\"b\",\"color\":1,\"image\":{\"url\":\"attachment://game.jpg\"},\"footer\":{\"text\":\"c\"}}]}", "body with a picture");
+        Is(Cultivation.Webhook.IsLink("https://discord.com/api/webhooks/123/ab_c-D"), true, "link"); Is(Cultivation.Webhook.IsLink("https://discord.com.evil.test/api/webhooks/123/abc"), false, "other site");
+        Is(Cultivation.Webhook.IsLink("https://discord.com/channels/1/2"), false, "channel link"); Is(Cultivation.Webhook.IsLink("https://discord.com/api/webhooks/123/abc\n"), false, "the same rule as for the pill cards");
+        Is(Cultivation.Webhook.Body("a", "b", 1, ""), "{\"username\":\"Dao Protector\",\"allowed_mentions\":{\"parse\":[]},\"embeds\":[{\"title\":\"a\",\"description\":\"b\",\"color\":1}]}", "body");
+        Is(Cultivation.Webhook.WithPicture(Cultivation.Webhook.Body("a", "b", 1, ""), "c"), "{\"username\":\"Dao Protector\",\"allowed_mentions\":{\"parse\":[]},\"embeds\":[{\"title\":\"a\",\"description\":\"b\",\"color\":1,\"image\":{\"url\":\"attachment://game.jpg\"},\"footer\":{\"text\":\"c\"}}]}", "body with a picture");
         using (Bitmap wide = new Bitmap(1920, 1040)) using (Bitmap b = new Bitmap(new MemoryStream(Shot.Of(wide, null).Jpeg))) Is(b.Size, new Size(1280, 693), "the picture is made smaller");
         using (Bitmap small = new Bitmap(800, 600)) using (Bitmap b = new Bitmap(new MemoryStream(Shot.Of(small, null).Jpeg))) Is(b.Size, new Size(800, 600), "a small one stays");
         Is(Shot.Now("NoSuchGame"), null, "no game, no picture");
-
-        string file = Path.GetTempFileName();
-        Settings a = new Settings(file) { Link = "https://discord.com/api/webhooks/1/SECRET", Ping = "1", Seconds = 45 }; a.Save();
-        Settings c = new Settings(file); Is(c.Link + c.Ping + c.Seconds, a.Link + "145", "settings"); Is(File.ReadAllText(file).Contains("SECRET"), false, "link is not readable in the file"); File.Delete(file);
     }
 
     /// <summary>`want`: every picture in the folder shows a gain, or none does.</summary>
@@ -167,7 +170,7 @@ class Test
     static readonly string Game = "PretendGame" + Process.GetCurrentProcess().Id;
     static string Copy()
     {
-        string me = typeof(Test).Assembly.Location, to = Path.Combine(Path.GetDirectoryName(me), Game + ".exe");
+        string me = typeof(WatchTest).Assembly.Location, to = Path.Combine(Path.GetDirectoryName(me), Game + ".exe");
         File.Copy(me, to, true);
         return to;
     }
@@ -191,105 +194,149 @@ class Test
         using (Process game = Process.Start(new ProcessStartInfo(Copy(), "game " + gain + " " + quiet + " \"" + lost + "\"") { UseShellExecute = false, CreateNoWindow = true }))
         {
             Thread.Sleep(1500);
-            Runner r = new Runner(Game, "http://localhost:" + port + "/", "42", seconds, t => { lock (shown) shown.Add(t.Text); });
-            r.Start(); game.WaitForExit(); Thread.Sleep((seconds + 4) * 1000); r.Stop();
+            using (Watcher w = new Watcher(Game) { Link = "http://localhost:" + port + "/", Ping = "42", Seconds = seconds })
+            {
+                State before = null; Action note = () => { State now = w.Now; if (now != null && now != before) { before = now; shown.Add(now.Text); } };
+                w.On = true; Until(50, () => { note(); return game.HasExited; }); Until(seconds + 4, () => { note(); return false; });
+            }
         }
         web.Stop();
         lock (got) return string.Join(" | ", got.Select(b => (b.Contains("<@42>") ? "ping " : "quiet ") + System.Text.RegularExpressions.Regex.Match(b, "\"title\":\"([^\"]*)\"").Groups[1].Value));
+    }
+
+    // ---- The watch as the window uses it, with a pretend Discord in memory
+
+    static readonly List<string> Sent = new List<string>();
+    /// <summary>What the pretend Discord says. Null: it took the message.</summary>
+    static volatile string reply;
+    static string Take(string link, string body, Shot shot)
+    {
+        lock (Sent) Sent.Add(link + " " + Short(body) + (shot == null ? " without a picture" : ""));
+        return reply;
+    }
+    static string All { get { lock (Sent) return string.Join(" | ", Sent); } }
+    static int Count { get { lock (Sent) return Sent.Count; } }
+    static string Short(string body)
+    {
+        var ping = System.Text.RegularExpressions.Regex.Match(body, "<@(\\d+)>");
+        return (ping.Success ? ping.Groups[1].Value : "quiet") + " " + System.Text.RegularExpressions.Regex.Match(body, "\"title\":\"([^\"]*)\"").Groups[1].Value;
+    }
+    static bool Until(double seconds, Func<bool> what)
+    {
+        for (Stopwatch t = Stopwatch.StartNew(); t.Elapsed.TotalSeconds < seconds; Thread.Sleep(50)) if (what()) return true;
+        return false;
+    }
+    static Process Play(int gain, int quiet, string lost)
+    {
+        Process p = Process.Start(new ProcessStartInfo(Copy(), "game " + gain + " " + quiet + " \"" + lost + "\"") { UseShellExecute = false, CreateNoWindow = true });
+        Until(10, () => GameWindow.Find(Game) != IntPtr.Zero);
+        return p;
+    }
+    static double Ago(DateTime t) { return (DateTime.Now - t).TotalSeconds; }
+    static State Now(Watcher w) { return w.Now ?? new State(); }
+    static string Look(Watcher w) { State s = Now(w); return s.Text + " " + s.View + (s.Held ? " held" : "") + (s.Alarm ? " alarm" : ""); }
+
+    /// <summary>Alchemy goes on, off and on again while the gains are missing.</summary>
+    static void Alchemy()
+    {
+        bool alchemy = false;
+        using (Process game = Play(6, 26, "")) using (Watcher w = new Watcher(Game, Take) { Link = "L", Ping = "42", Seconds = 5, Alchemy = () => alchemy })
+        {
+            Stopwatch t = Stopwatch.StartNew(); w.On = true;
+            Is(Until(20, () => Count == 1), true, "an alert before alchemy"); Until(3, () => Now(w).Alerted);
+            alchemy = true; Is(Until(5, () => Now(w).Held), true, "held");
+            for (; t.Elapsed.TotalSeconds < 18; Thread.Sleep(200)) if (Look(w) != "Paused while alchemy is on. NoGain held" || Ago(Now(w).LastGain) > 3) { Is(Look(w) + Ago(Now(w).LastGain), "", "paused the whole time"); break; }
+            alchemy = false; Is(Until(3, () => w.Now != null && !w.Now.Held), true, "not held any more"); Is(Now(w).Text.StartsWith("No gain seen for"), true, "the time runs again: " + Now(w).Text);
+            Thread.Sleep(2000); Is(!Now(w).Alerted && Ago(Now(w).LastGain) < 5, true, "the time started new"); alchemy = true;
+            Until(40 - t.Elapsed.TotalSeconds, () => t.Elapsed.TotalSeconds > 33); alchemy = false;
+            Is(Until(4, () => Now(w).Seen), true, "sees gains again"); alchemy = true;
+            game.WaitForExit(); Is(Until(4, () => Now(w).View == View.Closed), true, "sees that it is closed"); Is(Now(w).Held, false, "closed: not held");
+            Until(8, () => Count == 2); Is(All, "L 42 ⚠️ You Stopped Cultivating | L 42 ❌ Roblox Is Closed", "alchemy: what came");
+            Until(3, () => Now(w).Text.EndsWith("Alert sent.")); Is(Look(w), "Roblox is not open. Alert sent. Closed alarm", "closed while alchemy is on");
+        }
+    }
+
+    [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int how);
+    /// <summary>The game is minimized, then alchemy is no reason to keep quiet.</summary>
+    static void Minimized()
+    {
+        using (Process game = Play(1, 22, "")) using (Watcher w = new Watcher(Game, Take) { Link = "L", Ping = "42", Seconds = 5, Alchemy = () => true })
+        {
+            w.On = true; Is(Until(8, () => Now(w).Held), true, "held from the start"); Thread.Sleep(7000); Is(Count, 0, "quiet while it is visible");
+            // 7: minimized without giving the focus to anybody.
+            ShowWindow(GameWindow.Find(Game), 7); Stopwatch t = Stopwatch.StartNew(); Is(Until(3, () => Now(w).View == View.Minimized), true, "sees that it is minimized"); Is(Now(w).Held, false, "minimized: not held");
+            Until(9, () => Count == 1); Is(t.Elapsed.TotalSeconds > 3, true, "not at once"); Is(All, "L 42 🙈 I Cannot See the Game", "minimized: what came");
+            w.On = false; game.WaitForExit();
+        }
+    }
+
+    /// <summary>The connection is gone while alchemy is on. That is looked for twice a minute.</summary>
+    static void Lost()
+    {
+        LossCheck c = new LossCheck(); DateTime at = new DateTime(2026, 1, 1); Func<int, bool, bool> due = (s, brews) => c.Due(at.AddSeconds(s), brews);
+        Is(due(0, true) || due(100, true), false, "no reading of the whole picture during a brew"); Is(due(101, false), true, "right after it"); Is(due(130, false), false, "then every 30 seconds"); Is(due(131, false), true, "again");
+        Is(due(200, true) || due(280, true), false, "the next brew"); Is(due(282, true), true, "but a brew that never ends can be a lost connection"); Is(due(290, true) || due(311, true), false, "and not at once again");
+        using (Process game = Play(0, 48, "Disconnected (Error Code: 277) Reconnect")) using (Watcher w = new Watcher(Game, Take) { Link = "L", Ping = "42", Seconds = 5, Alchemy = () => true })
+        {
+            Stopwatch t = Stopwatch.StartNew(); w.On = true; Is(Until(8, () => Now(w).Held), true, "one look is not sure");
+            string odd = ""; Until(42, () => { State s = Now(w); if (s.Hidden || !s.Held && !s.Text.StartsWith("Roblox lost")) odd = Look(w); return Count > 0; }); Is(odd, "", "nothing else on the way");
+            Is(t.Elapsed.TotalSeconds > 29 && t.Elapsed.TotalSeconds < 38, true, "the second look decides, after " + t.Elapsed.TotalSeconds.ToString("0.0") + " seconds"); Is(All, "L 42 🔌 Roblox Disconnected", "disconnected: what came");
+            Until(3, () => Now(w).Text.EndsWith("Alert sent.")); Is(Look(w), "Roblox lost its connection. Alert sent. NoGain alarm", "disconnected while alchemy is on");
+            w.On = false; game.WaitForExit();
+        }
+    }
+
+    /// <summary>The link and the ping change in the middle. After Stop nothing more is sent.</summary>
+    static void Links()
+    {
+        using (Process game = Play(0, 42, "")) using (Watcher w = new Watcher(Game, Take) { Seconds = 3 })
+        {
+            Is(w.On || w.Now != null || w.NextClick != null || w.Link + w.Ping != "", false, "nothing before the start"); Is(w.Test(), "Paste your webhook link first.", "no test without a link");
+            w.On = true; Is(Until(12, () => Now(w).Alerted), true, "alert without a link"); Is(Look(w), "Not cultivating. The alert shows only here, nothing is sent to Discord. NoGain alarm", "says that nothing is sent"); Is(Count, 0, "nothing is sent");
+            w.Ping = "77"; w.Link = "L2"; Is(Until(2, () => Count == 1), true, "a new link gets the open alert at once"); Is(All, "L2 77 ⚠️ You Stopped Cultivating", "link and ping of now"); Until(8, () => Now(w).Text.EndsWith("sent.")); Is(Now(w).Text, "Not cultivating. Alert sent.", "sent");
+            w.Link = "L3"; Thread.Sleep(1500); Is(Count, 1, "an alert that arrived is not sent again"); w.Ping = "";
+            Is(w.Test(), "", "the test arrives"); Is(All.EndsWith("| L3 quiet 🔔 Test"), true, "the test: " + All); reply = "Bad link."; Is(w.Test(), "Bad link.", "the test says what is wrong");
+            w.On = false; Is(w.On || w.Now != null, false, "off"); lock (Sent) Sent.Clear();
+            w.On = true; Is(Until(12, () => Count == 1), true, "a new session has a new alert"); Until(8, () => Now(w).Text.EndsWith("link.")); Is(Now(w).Text, "Not cultivating. Bad link.", "says why it did not arrive");
+            w.Link = "L4"; Is(Until(2, () => Count == 2), true, "a better link is tried at once"); w.Link = ""; Is(Until(8, () => Now(w).Text.Contains("shows only here")), true, "without a link again");
+            w.Link = "L5"; Is(Until(2, () => Count == 3), true, "tried again"); w.On = false; Thread.Sleep(17000);
+            Is(All, "L3 quiet ⚠️ You Stopped Cultivating | L4 quiet ⚠️ You Stopped Cultivating | L5 quiet ⚠️ You Stopped Cultivating", "after Stop nothing is tried again"); Is(w.Now, null, "after Stop nothing is shown");
+            w.On = true; w.Dispose(); w.On = true; Is(w.On || w.Now != null, false, "nothing after the end");
+            if (!game.HasExited) game.WaitForExit();
+        }
+    }
+
+    /// <summary>The clicks are only counted here. The mouse is never touched.</summary>
+    static void Brews()
+    {
+        bool brewing = true, opens = false; int clicks = 0, asked = 0;
+        Func<IntPtr, Func<bool>, bool> click = (h, wanted) => { asked++; if (opens) brewing = true; if (!wanted()) return false; clicks++; return true; };
+        using (Process game = Play(25, 0, "")) using (Watcher w = new Watcher(Game, Take, click) { Link = "L", Seconds = 60, Brewing = () => brewing })
+        {
+            var own = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+            // As if the click was due so long ago that it does not wait for a quiet moment any more.
+            Action due = () => typeof(AntiAfk).GetField("next", own).SetValue(((Runner)typeof(Watcher).GetField("runner", own).GetValue(w)).Afk, DateTime.Now.AddSeconds(-61));
+            Func<double> left = () => w.NextClick == null ? -1 : (w.NextClick.Value - DateTime.Now).TotalSeconds;
+            w.KeepAwake(true, 10); Is(w.NextClick, null, "no click before the start"); w.On = true; Is(left() > 55 && left() <= 60, true, "first click after a minute");
+            Is(Until(8, () => w.Now != null), true, "looks"); due(); Thread.Sleep(5000); Is(asked, 0, "no click during a brew"); Is(left() > 7 && left() <= 10, true, "the click waits: " + left());
+            brewing = false; Stopwatch t = Stopwatch.StartNew(); Until(9.9, () => asked > 0); Is(asked, 0, "none in the ten seconds after it"); due(); Is(Until(4, () => clicks == 1), true, "then it comes"); Is(Until(2, () => left() > 590), true, "the next one in ten minutes: " + left());
+            opens = true; due(); Is(Until(4, () => asked == 2), true, "tries"); Until(2, () => left() > 0); Is(clicks, 1, "a brew that opens at the last moment stops it"); Is(left() > 7 && !Now(w).ClickFails, true, "and it waits");
+            w.KeepAwake(false, 10); Is(w.NextClick, null, "switched off at once"); w.KeepAwake(true, 5); Is(left() > 55, true, "switched on in the middle"); w.On = false; Is(w.NextClick, null, "none after Stop");
+            game.WaitForExit();
+        }
     }
 
     [STAThread]
     static int Main(string[] a)
     {
         if (a.Length > 0 && a[0] == "game") { Application.Run(new FakeGame(int.Parse(a[1]), int.Parse(a[2]), a[3])); return 0; }
-        if (a.Length > 1 && a[0] == "window")
-        {
-            // Pictures of the window in every state, without showing it.
-            Application.EnableVisualStyles();
-            // Counted here. Otherwise Windows shows a message and waits for a click.
-            var errors = new List<string>(); Application.ThreadException += (s, e) => errors.Add(e.Exception.ToString());
-            Action<int> pump = n => { for (; n > 0; n--) { Application.DoEvents(); Thread.Sleep(50); } };
-            using (App gone = new App()) { IntPtr h = gone.Handle; }
-            pump(20); Is(string.Join("\n", errors), "", "nothing ticks after the window is gone"); errors.Clear();
-            // The cross of the window, pressed with real messages, while the clock runs and Start is on.
-            foreach (bool on in new[] { false, true })
-            {
-                App w = new App { StartPosition = FormStartPosition.Manual, Location = new Point(-3000, 0), ShowInTaskbar = false }; w.Show(); pump(6);
-                var own = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
-                if (on) { ((TextBox)typeof(App).GetField("link", own).GetValue(w)).Text = "https://discord.com/api/webhooks/123456789012345678/" + new string('a', 68); ((TextBox)typeof(App).GetField("ping", own).GetValue(w)).Text = ""; typeof(App).GetMethod("Toggle", own).Invoke(w, null); pump(30); }
-                float k = (float)typeof(App).GetField("k", own).GetValue(w); IntPtr at = (IntPtr)(((int)(22 * k) << 16) | (int)(413 * k));
-                SendMessage(w.Handle, 0x200, IntPtr.Zero, at); SendMessage(w.Handle, 0x201, (IntPtr)1, at); SendMessage(w.Handle, 0x202, IntPtr.Zero, at);
-                pump(30); Is(w.IsDisposed + string.Join("\n", errors), "True", on ? "closes while it watches" : "closes"); errors.Clear();
-            }
-            File.Delete(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "settings.txt"));
-            DateTime now = DateTime.Now;
-            var states = new Dictionary<string, State> {
-                { "idle", null },
-                { "qi", new State { Text = "Cultivating.", Good = true, Seen = true, View = View.Gain, Gain = "+34.2Sx Qi", Kind = "Qi", LastGain = now, NextClick = now.AddSeconds(280) } },
-                { "physique", new State { Text = "Cultivating.", Good = true, Seen = true, View = View.Gain, Gain = "+137.8Sx Physique", Kind = "Physique", LastGain = now.AddSeconds(-14) } },
-                { "unclear", new State { Text = "Cultivating.", Good = true, Seen = true, View = View.Gain, Kind = "Physique", LastGain = now } },
-                { "stopped", new State { Text = "Not cultivating. Discord does not know this webhook link.", View = View.NoGain, Gain = "+137.8Sx Physique", Kind = "Physique", LastGain = now.AddSeconds(-75), Alerted = true, Alerts = 1 } },
-                { "hidden", new State { Text = "Roblox is minimized. Open its window.", View = View.Minimized, Gain = "+34.2Sx Qi", Kind = "Qi", LastGain = now.AddSeconds(-3) } },
-                { "minimized", new State { Text = "Roblox is minimized. Open its window. Alert sent.", View = View.Minimized, Gain = "+34.2Sx Qi", Kind = "Qi", LastGain = now.AddSeconds(-90), Alerted = true, Alerts = 2 } } };
-            // The buttons, with a link that does not exist. Nothing is sent, because it stops long before the first alert.
-            using (App w = new App())
-            {
-                IntPtr made = w.Handle; const System.Reflection.BindingFlags Own = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
-                Func<string, object> get = n => typeof(App).GetField(n, Own).GetValue(w);
-                Action press = () => typeof(App).GetMethod("Toggle", Own).Invoke(w, null);
-                Action pin = () => typeof(App).GetMethod("OnMouseUp", Own).Invoke(w, new object[] { new MouseEventArgs(MouseButtons.Left, 1, (int)(337 * (float)get("k")), (int)(22 * (float)get("k")), 0) });
-                pin(); using (App next = new App()) Is(w.TopMost && next.TopMost, true, "the pin keeps it on top, next time too");
-                using (Bitmap b = new Bitmap(w.Width, w.Height)) { w.DrawToBitmap(b, new Rectangle(0, 0, b.Width, b.Height)); b.Save(Path.Combine(a[1], "pinned.png")); }
-                pin(); Is(w.TopMost, false, "the pin lets go again");
-                press();
-                Is(get("runner") == null && ((string)get("note")).StartsWith("This is not a Discord"), true, "no start without a link");
-                ((TextBox)get("link")).Text = "https://discord.com/api/webhooks/123456789012345678/" + new string('a', 68); ((TextBox)get("ping")).Text = "12";
-                press(); Is(((string)get("note")).StartsWith("A Discord ID"), true, "no start with a wrong ID");
-                ((TextBox)get("ping")).Text = "";
-                IntPtr sleeping = SendMessage(made, 0x7F, (IntPtr)1, IntPtr.Zero);
-                press(); Is(get("runner") != null && ((TextBox)get("link")).ReadOnly, true, "started");
-                for (int n = 0; n < 60 || n < 240 && (int)get("lookCount") == 0; n++) { Application.DoEvents(); Thread.Sleep(50); }
-                Is((int)get("lookCount") > 0, true, "the window shows the looks"); Console.WriteLine("real look: " + get("note"));
-                Is(SendMessage(made, 0x7F, (IntPtr)1, IntPtr.Zero) != sleeping, true, "the taskbar eye wakes up");
-                press(); int before = (int)get("lookCount");
-                for (int n = 0; n < 30; n++) { Application.DoEvents(); Thread.Sleep(50); }
-                Is(get("runner") == null && get("state") == null && (int)get("lookCount") == before, true, "stopped, and nothing comes later");
-                Is(new Settings(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "settings.txt")).Link.EndsWith("aaa"), true, "the link is saved");
-                File.Delete(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "settings.txt"));
-                // A gain was just seen, so no alert is out yet. The eye must not look as if it could see.
-                Func<View, bool, string> look = (v, alerted) => { w.Preview(new State { Text = "", View = v, Gain = "+34.2Sx Qi", Kind = "Qi", LastGain = DateTime.Now, Alerted = alerted }); typeof(App).GetMethod("Tick", Own).Invoke(w, null); return ((Eye)get("eye")).Mood.ToString(); };
-                Is(look(View.Minimized, false), "Blind", "minimized: blind at once"); Is(look(View.Closed, false), "Alarm", "closed: alarm at once");
-                Is(look(View.NoGain, false), "Watching", "no gain yet: still watching"); Is(look(View.NoGain, true), "Alarm", "stopped: alarm"); Is(look(View.Gain, false), "Watching", "gains: watching");
-                w.Preview(states["physique"]);
-                using (Bitmap b = new Bitmap(w.Width, w.Height))
-                {
-                    w.DrawToBitmap(b, new Rectangle(0, 0, b.Width, b.Height));
-                    Stopwatch t = Stopwatch.StartNew(); for (int n = 0; n < 40; n++) w.DrawToBitmap(b, new Rectangle(0, 0, b.Width, b.Height));
-                    Console.WriteLine("one drawing: " + t.ElapsedMilliseconds / 40.0 + " ms");
-                }
-            }
-            using (Bitmap b = new Bitmap(1180, 330)) using (Graphics g = Graphics.FromImage(b))
-            {
-                g.Clear(Color.FromArgb(32, 34, 40)); int x = 10;
-                Action<Eye> put = e => { e.Draw(g, new RectangleF(x, 10, 180, 180)); int at = x; foreach (int s in new[] { 48, 32, 24, 16 }) { using (Icon i = Icon.FromHandle(e.ToIcon(s))) g.DrawIcon(i, at, 220); at += s + 10; } x += 195; };
-                Func<EyeMood, double, Eye> eye = (m, t) => { Eye e = new Eye(); for (double n = 0; n < t; n += .05) e.Tick(.05, m); return e; };
-                put(eye(EyeMood.Asleep, 1)); put(eye(EyeMood.Watching, 1.5)); put(eye(EyeMood.Watching, 4.5)); put(eye(EyeMood.Watching, .08)); put(eye(EyeMood.Alarm, 1.2)); put(eye(EyeMood.Blind, 1));
-                b.Save(Path.Combine(a[1], "eyes.png"));
-            }
-            Is(string.Join("\n", errors), "", "no error on the way");
-            foreach (var one in states)
-                using (App w = new App()) using (Bitmap b = new Bitmap(w.Width, w.Height))
-                {
-                    if (one.Value != null && one.Value.NextClick != null) ((CheckBox)typeof(App).GetField("afk", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).GetValue(w)).Checked = true;
-                    if (one.Value != null) w.Preview(one.Value);
-                    w.CreateControl(); IntPtr h = w.Handle; foreach (Control c in w.Controls) h = c.Handle;
-                    w.DrawToBitmap(b, new Rectangle(0, 0, b.Width, b.Height)); b.Save(Path.Combine(a[1], one.Key + ".png"));
-                }
-            Console.WriteLine(good + " good, " + bad + " bad");
-            return bad;
-        }
         if (a.Length == 0) Rules();
         else if (a[0] == "click") RealClick();
+        else if (a[0] == "alchemy") Alchemy();
+        else if (a[0] == "minimized") Minimized();
+        else if (a[0] == "lost") Lost();
+        else if (a[0] == "links") Links();
+        else if (a[0] == "brews") Brews();
         else if (a[0] == "refused")
         {
             List<string> shown = new List<string>();
@@ -314,11 +361,11 @@ class Test
             Is(Sender.Post("not a link", "x", null) != null, true, "a bad link is no crash");
             tcp.Stop();
             // Discord does not take the picture: the message comes again without it.
-            int port = 50000 + Process.GetCurrentProcess().Id % 9000; List<string> types = new List<string>();
+            int port = 50000 + Process.GetCurrentProcess().Id % 9000; List<string> types = new List<string>(); string agent = "";
             HttpListener web = new HttpListener(); web.Prefixes.Add("http://localhost:" + port + "/"); web.Start();
-            ThreadPool.QueueUserWorkItem(_ => { try { while (true) { var c = web.GetContext(); c.Request.InputStream.CopyTo(Stream.Null); types.Add(c.Request.ContentType.Split(';')[0]); c.Response.StatusCode = types.Count == 1 ? 413 : 204; c.Response.Close(); } } catch (Exception) { } });
-            using (Bitmap b = new Bitmap(300, 200)) Is(Sender.Post("http://localhost:" + port + "/", Webhook.Body("a", "b", 1, ""), Shot.Of(b, null)), null, "arrives without the picture");
-            Is(string.Join(" ", types), "multipart/form-data application/json", "first with, then without"); web.Stop();
+            ThreadPool.QueueUserWorkItem(_ => { try { while (true) { var c = web.GetContext(); c.Request.InputStream.CopyTo(Stream.Null); types.Add(c.Request.ContentType.Split(';')[0]); agent = c.Request.UserAgent; c.Response.StatusCode = types.Count == 1 ? 413 : 204; c.Response.Close(); } } catch (Exception) { } });
+            using (Bitmap b = new Bitmap(300, 200)) Is(Sender.Post("http://localhost:" + port + "/", Cultivation.Webhook.Body("a", "b", 1, ""), Shot.Of(b, null)), null, "arrives without the picture");
+            Is(string.Join(" ", types), "multipart/form-data application/json", "first with, then without"); Is(agent, "DaoProtector/1.0", "says who it is"); web.Stop();
             // A graphics card that was reset: after an error, everything is made anew.
             GameWindow g = new GameWindow("Test"); var field = typeof(GameWindow).GetField("device", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
             field.SetValue(g, typeof(GameWindow).GetMethod("MakeDevice", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static).Invoke(null, null));

@@ -8,6 +8,6 @@ $src = @(Get-ChildItem "$PSScriptRoot\src\*.cs","$PSScriptRoot\src\watch\*.cs" |
 $kind = if ($Out) { 'exe' } else { 'winexe' }
 if (-not $Out) { $Out = 'Dao Protector.exe' }
 $icon = "$PSScriptRoot\src\icon.ico"; $art = if (Test-Path $icon) { @("/win32icon:$icon", "/resource:$icon,icon.ico") } else { @() }
-$art += "/resource:$PSScriptRoot\src\iris.png,iris.png"
+$art += "/resource:$PSScriptRoot\src\emblem.png,emblem.png"
 & "$f\csc.exe" /nologo /optimize /platform:x64 "/target:$kind" "/out:$PSScriptRoot\$Out" "/main:$Main" $art $refs $src
 exit $LASTEXITCODE

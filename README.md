@@ -1,0 +1,312 @@
+<div align="center">
+
+<img src="docs/banner.png" alt="Dao Protector" width="100%">
+
+**Stands guard while you play Tale of Cultivation: it watches your training, and it plays the alchemy minigame.**
+
+![Windows](https://img.shields.io/badge/Windows-11-3CE2A4?style=flat-square&labelColor=090D0E)
+![C#](https://img.shields.io/badge/C%23-.NET%20Framework%204-FFD262?style=flat-square&labelColor=090D0E)
+![Dependencies](https://img.shields.io/badge/dependencies-none-EAF2EE?style=flat-square&labelColor=090D0E)
+
+[**Download**](https://github.com/1alipede/Dao-Protector/releases/latest) · [Quick Start](#quick-start) · [Cultivation](#cultivation) · [Alchemy](#alchemy) · [Both Together](#both-together) · [Discord](#discord) · [Frame Rate and Ping](#frame-rate-and-ping) · [Privacy](#privacy-and-safety) · [Build](#build-from-source)
+
+<img src="docs/preview.gif" alt="The window while it watches the training and plays a brew" width="352">
+
+<sub>The numbers in all pictures on this page are examples, not results.</sub>
+
+</div>
+
+A **Dao Protector** (护道者) is the one who stands guard while someone else cultivates. This app combines [Cultivation Watcher](https://github.com/1alipede/Cultivation-Watcher) and [Cauldron Keeper](https://github.com/1alipede/Cauldron-Keeper) in one window.
+
+> [!WARNING]
+> Roblox or the game may not allow macros or automatic clicking. Check the rules first. You use this at your own risk.
+
+## Features
+
+### For Cultivation
+
+| | |
+|---|---|
+| **Qi and Physique** | Reads the gains that float above your character |
+| **In the background** | Works while other windows cover the game, as long as it is not minimized |
+| **Discord alerts** | A ping with a picture of your game when your gains stop, or when Roblox is minimized, closed or disconnected |
+| **Anti AFK** | An optional right-click before the 20-minute idle kick |
+
+### For Alchemy
+
+| | |
+|---|---|
+| **Rings** | Follows each closing ring and presses Space |
+| **Fire** | Holds and releases Space to keep the fire ball in the jade zone |
+| **Pill Tribulation** | Plays the extra circles when one appears |
+| **Repeat** | Starts the next brew, and stops when the game does not allow another one |
+| **Pill cards** | Counts your pills by multiplier, in the window and on one Discord card for each run |
+
+### For Both
+
+| | |
+|---|---|
+| **Work together** | Alchemy pauses the watch, and Anti AFK never clicks into a brew |
+| **Living emblem** | Shows on the taskbar what happens |
+| **Stay on top** | Pins the window above all others |
+
+## Quick Start
+
+> [!IMPORTANT]
+> Close Cultivation Watcher and Cauldron Keeper first. If one of them runs next to this app, you get double alerts and double key presses.
+
+1. [**Download the app**](https://github.com/1alipede/Dao-Protector/releases/latest) and put it in a folder of its own. There is nothing to install.
+2. For messages on your phone, [create a webhook](#create-a-webhook) in Discord and paste its link into **Webhook Link**. To be pinged, also enter [your Discord ID](#get-your-discord-id).
+3. **To watch your training:** start Roblox, begin to train, and press **Start** for Cultivation.
+4. **To brew:** go to the cauldron, choose **Minigame Only** or **Repeat**, press **F6**, then start the brew. Press **F6** again to stop.
+
+> [!TIP]
+> Make one cheap pill first. That shows you whether the app works on your PC. Better pills have faster rings and are harder to time. See [Frame Rate and Ping](#frame-rate-and-ping).
+
+The app is not signed, so Windows may show a warning when you open it for the first time.
+
+## The Emblem
+
+The golden shield holds a living eye, with a flame on top. The eye stands for cultivation and the flame for alchemy, in the window and on the taskbar. When both are off, the shield is dull.
+
+| <img src="docs/emblem/eye-asleep.png" width="72" alt="Closed eye"> | <img src="docs/emblem/eye-watching.png" width="72" alt="Open eye"> | <img src="docs/emblem/eye-alarm.png" width="72" alt="Red eye"> | <img src="docs/emblem/eye-blind.png" width="72" alt="Amber eye"> |
+|:---:|:---:|:---:|:---:|
+| **Closed** | **Blue and Orange** | **Red** | **Amber, Half Closed** |
+| Not started | Watches, blinks and looks around | You stopped, or Roblox closed | Roblox is minimized |
+
+| <img src="docs/emblem/flame-warm.png" width="72" alt="Small jade flame"> | <img src="docs/emblem/flame-hot.png" width="72" alt="Large jade flame"> | <img src="docs/emblem/flame-gold.png" width="72" alt="Golden flame"> | <img src="docs/emblem/flame-halted.png" width="72" alt="Red flame"> |
+|:---:|:---:|:---:|:---:|
+| **Jade** | **Large Jade** | **Gold** | **Red** |
+| Alchemy is on | The fire | The rings | Stopped by itself, or waits for the game |
+
+## Cultivation
+
+The app looks at the game about once a second. When it sees no gain for the time you choose, from 15 to 300 seconds, it sends an alert.
+
+Zoom in until you can easily read the gains yourself, and close the game's menus. The app reads the same picture that you see.
+
+### Alerts
+
+<img src="docs/alerts.png" alt="Four of the alerts in Discord" width="100%">
+
+<sub>Example numbers. You choose the picture of the webhook in Discord.</sub>
+
+| Alert | When | Ping |
+|---|---|:---:|
+| **You Stopped Cultivating** | No gain for the time you chose | Yes |
+| **Roblox Disconnected** | The game shows a disconnect message | Yes |
+| **I Cannot See the Game** | Roblox is minimized | Yes |
+| **Roblox Is Closed** | The game is not open | Yes |
+| **Cultivating Again** | The gains are back | No |
+
+While you stay stopped, it reminds you every 5 minutes, up to 3 times. Without a webhook link, the alert shows only in the window.
+
+### Anti AFK
+
+Off until you turn it on. Choose 1 to 18 minutes.
+
+- It uses a **right-click**, because a left click could press a button in the game.
+- The countdown starts over while you play, so it does not click then.
+- If you use another window, it waits until you leave the mouse and keyboard alone for 2 seconds, for up to about a minute. After that it clicks anyway, and a key you press at that moment can go to the game.
+- For the click, the game comes to the front for about a third of a second. Then your window and mouse go back to where they were.
+- It runs only while the watch is on.
+- **It cannot click while Roblox is minimized**, so Roblox can still kick you. Leave the game open behind your other windows.
+
+## Alchemy
+
+| | Minigame Only | Repeat |
+|---|---|---|
+| **Starts the brew** | You | The app clicks **Refine again** and **Refine** |
+| **Plays the rings and the fire** | Yes | Yes |
+| **Taps the result away** | Yes | Yes |
+| **Stops** | When you stop it | When you stop it, or by itself when **Refine again** is greyed out: you are out of herbs, or your inventory is full |
+
+Repeat also stops at the breakthrough screen, because that choice is yours.
+
+**Keep Roblox in front while you brew.** Alchemy plays only while the game is the active window. If you switch to another window, it waits until you come back, and a ring that closes in that time is a Miss.
+
+While alchemy is on, the app moves your mouse into the circle, because the game needs it there.
+
+### Pill Cards
+
+<img src="docs/pills.png" alt="The Discord card during a run and after it, with the pills of each multiplier" width="100%">
+
+<sub>Example numbers.</sub>
+
+Each run gets one card in Discord. The app edits it after every pill, so your phone buzzes only for the first pill of a run. The card shows the pills of each multiplier, the share of Perfect rings, the running time and why the run stopped. A pill that could not be read is counted as **Not read**.
+
+## Both Together
+
+Each part has its own **Start** and **Stop**, and both can be on at the same time.
+
+| While alchemy is on | What happens |
+|---|---|
+| **The watch** | Pauses. You cannot cultivate and brew at once, so a missing gain sends no alert |
+| **Roblox is closed or minimized** | You still get the alert |
+| **Roblox loses its connection** | You still get the alert. The app checks for this about every 30 seconds |
+| **Anti AFK** | Never clicks while a brew is open. A click that is due waits until the brew is over |
+
+When alchemy stops, the time for the alert starts new. So if Repeat runs out of herbs while the watch is on and you do not go back to training, you get **You Stopped Cultivating** after the time you chose.
+
+## Keys
+
+| Key | What it does |
+|:---:|---|
+| **F6** | Starts and stops alchemy |
+| **F7** | Check View: shows for 15 seconds what alchemy sees, and presses nothing |
+
+You can change both in the app. While the app is open, other programs do not get these two keys. Keys that you need in the game, such as W, A, S, D and Space, cannot be chosen.
+
+## Discord
+
+One webhook link serves both parts. Two switches decide what is sent:
+
+- **Alerts** come from the watch. They can ping you.
+- **Pill Cards** come from alchemy. They never ping you.
+
+### Create a Webhook
+
+A webhook is a link that lets the app post messages in one Discord channel. You need a server where you have the **Manage Webhooks** permission. Your own server always works: press **+** in the server list, then **Create My Own**.
+
+1. Make a **private channel** that only you can see. The alerts hold a picture of your game, and that includes its chat.
+2. Point at the channel and press the gear, **Edit Channel**.
+3. Open **Integrations**, then **Webhooks**.
+4. Press **New Webhook**. Click the new webhook to open it, and change its picture if you like.
+5. Press **Copy Webhook URL**.
+6. Paste it into **Webhook Link** in the app and press **Send a Test**. A test message appears in your channel.
+
+> [!CAUTION]
+> Keep the link secret. Anyone who has it can post in your channel. If it leaks, delete the webhook in the same place and create a new one.
+
+### Get Your Discord ID
+
+The ID is a long number. With it, the alerts can ping you. Your user name does not work here.
+
+1. In Discord, open **User Settings**, then **Advanced**, and turn on **Developer Mode**.
+2. Right-click your own name in a chat or in the member list and choose **Copy User ID**.
+3. Paste it into **Discord ID** in the app.
+
+## How It Works
+
+```mermaid
+flowchart LR
+    A[Picture of the game] --> B{Alchemy on?}
+    B -->|no| C[Read the gains]
+    C -->|none for too long| D[Alert in Discord]
+    B -->|yes| E{What is on screen?}
+    E -->|closing ring| F[Predict when it meets the circle, press Space]
+    E -->|fire bar| G[Hold or release Space]
+    E -->|result| H[Read the pill]
+    H --> I[Pill card in Discord]
+```
+
+**Cultivation:** the app takes a picture of the game window with **Windows Graphics Capture** and reads it with the **OCR that is built into Windows**. It tries several color filters, because Qi is light blue and Physique is orange. Two readings within 10 seconds count as a gain, so a single mistake does not matter.
+
+**Alchemy:** the app measures the closing ring several times, calculates when it will meet the circle, and presses Space shortly before that. How long before depends on the speed of the ring, and the app corrects it from the words Perfect and Good that it reads. It sends normal key presses, mouse moves and clicks.
+
+## Frame Rate and Ping
+
+This is about alchemy. The timing decides between Perfect, Good and Miss. It was made on **one PC, at a cap of 60 FPS**, and your results can differ. They depend on:
+
+- **The speed of the ring.** The rings of better pills close faster and are harder to time.
+- **Your frame rate.** The app sees a new position of the ring only when the game draws a new frame. A low or uneven frame rate makes the prediction less exact, and a freeze right before the press can cost a ring.
+- **Your ping, maybe.** Its effect was not measured.
+
+| Grade of the pill | Speed of the ring | The app aims to press |
+|---|---|---|
+| **Heaven and Spirit** | About 155 to 165 pixels a second | 135 ms before the ring meets the circle |
+| **Supreme** | About 200 pixels a second | About 115 ms before, as a starting point |
+
+The speeds belong to a game window of 1920x1008.
+
+**The app corrects itself.** After each ring it reads the word Perfect or Good, and moves its timing a little if needed. It keeps what it learned until you close it. There is no timing setting that you can change yourself, and the first rings may be Good while it learns.
+
+For the best result:
+
+1. Press **F6** first, then start the pill.
+2. Keep Roblox in front for the whole brew.
+3. Keep the game at a stable frame rate near 60 FPS.
+4. Close heavy programs and use a stable connection.
+5. Try **F7** and one cheap pill before you use good herbs.
+
+## Privacy and Safety
+
+- **It does not touch the game's memory.** It does not read or change it, and it injects nothing.
+- **Pictures are not saved.** They stay in the memory of your PC. One leaves it only with an alert or a test, and only to your own webhook.
+- **Your webhook link is encrypted** in `settings.txt`, next to the app, for your Windows account. Never share that file.
+- **No tracking.** The app contacts nothing but your own Discord webhook.
+
+VIRUSTOTAL
+
+## Good to Know
+
+- **Close Cultivation Watcher and Cauldron Keeper** before you start this app. Otherwise there are double alerts and double key presses.
+- Tested only on Windows 11.
+- Windows needs English to read the text of the game. If it is missing, add it under **Settings > Time & language > Language**.
+- For alchemy, keep the rings, the fire bar and the result free of other windows. That part sees only what is on the screen.
+- An open menu or a boss fight with bright effects can hide the gains and cause an alert.
+- With the camera far away the letters are tiny, and the app misses many of the gains.
+- A gain, or the name or multiplier of a pill, can be wrong or missing, because it is read from a picture.
+- The pill counts start over with each run.
+
+## Build from Source
+
+Nothing to install. The script uses the C# compiler that comes with Windows.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File build.ps1
+```
+
+| Path | What it is |
+|---|---|
+| `src/Main.cs` | The start of the app |
+| `src/Window.cs`, `src/Ink.cs` | The window and its style |
+| `src/Emblem.cs`, `src/Sign.cs`, `src/watch/Eye.cs` | The living emblem and the icon |
+| `src/emblem.png` | The layers of the emblem |
+| `src/Discord.cs` | The pill card |
+| `src/Shared.cs` | What the window and alchemy tell each other |
+| `src/Player.cs` | Alchemy: decides when to press, hold and click |
+| `src/Vision.cs`, `src/Read.cs` | Alchemy: finds the rings and the fire bar, and reads the text |
+| `src/Timing.cs` | Alchemy: how long before the meeting to press |
+| `src/Input.cs` | Alchemy: takes the pictures, and sends the keys, mouse moves and clicks |
+| `src/watch/Core.cs` | Cultivation: what counts as a gain, when to alert, when to click |
+| `src/watch/Watcher.cs`, `src/watch/Runner.cs` | Cultivation: the watch itself and its alerts |
+| `src/watch/IWatcher.cs` | What the window and the watch tell each other |
+| `src/watch/Screen.cs` | Cultivation: takes and reads the pictures |
+| `src/watch/Mouse.cs` | The right-click for Anti AFK |
+| `docs/emblem.py` | Cuts the pictures in `docs/art/` into those layers (needs Python, Pillow and NumPy) |
+| `docs/make.py` | Makes the pictures on this page (needs Python, Pillow and NumPy, and the pictures from the tests) |
+
+<details>
+<summary><b>Run the tests</b></summary>
+
+<br>
+
+Run these in the Command Prompt, from the folder of the project. The pipes do not work in Windows PowerShell 5.
+
+```bat
+for %t in (Player Watch Window Emblem) do powershell -NoProfile -ExecutionPolicy Bypass -File build.ps1 -Main %tTest -Out test/%tTest.exe -Add test/%tTest.cs
+test\PlayerTest.exe
+test\WatchTest.exe
+test\WindowTest.exe
+test\EmblemTest.exe
+```
+
+The replay tests of alchemy need Python with NumPy and OpenCV:
+
+```bat
+python test\feed.py stills  | test\PlayerTest.exe stills
+python test\feed.py samples | test\PlayerTest.exe samples
+python test\feed.py video 1 | test\PlayerTest.exe replay
+python test\feed.py video 2 | test\PlayerTest.exe replay
+```
+
+Their pictures and videos are private and not part of this repository. Without them, these tests are skipped. The environment variable `ALCHEMY_MACRO` sets the folder of the pictures, and the videos are read from `Videos\Roblox`.
+
+</details>
+
+---
+
+<div align="center">
+<sub>A fan project. Not affiliated with Roblox or Tale of Cultivation.</sub>
+</div>

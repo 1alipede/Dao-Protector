@@ -19,15 +19,20 @@ namespace Cultivation
         static readonly TimeSpan Together = TimeSpan.FromSeconds(10);
 
         readonly TimeSpan stopAfter;
-        DateTime lastGain;
+        /// <summary>`since`: the time without a gain counts from here.</summary>
+        DateTime lastGain, since;
         DateTime? hit;
         DateTime? alerted;
         int sent;
 
-        public Watch(DateTime start, TimeSpan stopAfter) { lastGain = start; this.stopAfter = stopAfter; }
+        public Watch(DateTime start, TimeSpan stopAfter) { lastGain = since = start; this.stopAfter = stopAfter; }
 
         public DateTime LastGain { get { return lastGain; } }
+        public DateTime Since { get { return since; } }
         public bool Alerted { get { return alerted != null; } }
+
+        /// <summary>Instead of Look, while a missing gain means nothing. The time starts new, and an alert that was out is over without a word.</summary>
+        public void Hold(DateTime now) { since = now; hit = null; alerted = null; sent = 0; }
 
         public Alert Look(DateTime now, View view)
         {
@@ -37,14 +42,14 @@ namespace Cultivation
                 hit = now;
                 if (sure)
                 {
-                    lastGain = now;
+                    lastGain = since = now;
                     bool back = alerted != null;
                     alerted = null;
                     sent = 0;
                     return back ? Alert.Back : Alert.None;
                 }
             }
-            if (now - lastGain < stopAfter) return Alert.None;
+            if (now - since < stopAfter) return Alert.None;
             if (alerted != null && (sent > Reminders || now - alerted.Value < RemindEvery)) return Alert.None;
             // A single look with a gain is not sure yet, so wait for the next one.
             if (view == View.Gain) return Alert.None;
@@ -52,6 +57,26 @@ namespace Cultivation
             sent++;
             return view == View.Closed ? Alert.Closed : view == View.Minimized ? Alert.Minimized : Alert.Stopped;
         }
+    }
+
+    /// <summary>While alchemy is on, nobody reads the gains. This looks now and then if Roblox says that the connection is gone.</summary>
+    public class LossCheck
+    {
+        /// <summary>Reading the whole picture costs time that alchemy needs.</summary>
+        static readonly TimeSpan Every = TimeSpan.FromSeconds(30), LongBrew = TimeSpan.FromMinutes(2);
+        DateTime next = DateTime.MaxValue;
+        int seen;
+        /// <summary>A brew can wait for it, but not for ever: a lost connection can leave a brew on the screen.</summary>
+        public bool Due(DateTime now, bool brews)
+        {
+            if (next == DateTime.MaxValue) next = now;
+            if (now < next || brews && now - next < LongBrew) return false;
+            next = now + Every; return true;
+        }
+        public void Saw(bool lost) { seen = lost ? seen + 1 : 0; }
+        public bool Maybe { get { return seen > 0; } }
+        /// <summary>One look can misread something, or a player wrote it in the chat. Two count.</summary>
+        public bool Sure { get { return seen > 1; } }
     }
 
     /// <summary>When the next click is due. Roblox closes the game after 20 minutes without any.</summary>
@@ -83,6 +108,8 @@ namespace Cultivation
         /// <summary>The game was used, by the user or by a click from here.</summary>
         public void Used(DateTime now) { lock (this) { next = now.AddMinutes(minutes); failed = 0; } }
         public void Failed(DateTime now) { lock (this) { next = now.AddSeconds(10); failed++; } }
+        /// <summary>A brew is open or just ended: not in the next ten seconds. After that it waits for a quiet moment again.</summary>
+        public void Wait(DateTime now) { lock (this) if (next < now.AddSeconds(10)) next = now.AddSeconds(10); }
         public bool Due(DateTime now, bool quiet) { lock (this) return on && now >= next && (quiet || now - next >= Patience); }
     }
 
@@ -118,6 +145,8 @@ namespace Cultivation
             return Regex.IsMatch(line, "ph|hys|hss|siq", RegexOptions.IgnoreCase) ? "Physique" : Regex.IsMatch(line, @"qi", RegexOptions.IgnoreCase) ? "Qi" : null;
         }
         public static bool IsDisconnected(string text) { return Lost.IsMatch(text); }
+        /// <summary>The message of Roblox itself. It has at least two of these words, a line in the chat hardly ever.</summary>
+        public static bool IsKicked(string text) { return Lost.Matches(text).Cast<Match>().Select(m => m.Value.ToLowerInvariant()).Distinct().Count() > 1; }
     }
 
     /// <summary>Shows the gain that was read most often lately, so that one wrong digit does not show.</summary>
@@ -141,15 +170,15 @@ namespace Cultivation
 
     public static class Webhook
     {
-        static readonly Regex Link = new Regex(@"^https://(?:ptb\.|canary\.)?discord(?:app)?\.com/api/(?:v\d+/)?webhooks/\d+/[\w-]+$");
-        public static bool IsLink(string text) { return Link.IsMatch(text); }
+        /// <summary>One rule for the whole program.</summary>
+        public static bool IsLink(string text) { return global::Webhook.IsLink(text); }
 
         static string Quote(string s) { return "\"" + s.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\n", "\\n") + "\""; }
 
         /// <summary>`ping`: a Discord user ID, or empty for no ping.</summary>
         public static string Body(string title, string text, int color, string ping)
         {
-            return "{\"username\":\"Cultivation Watcher\"," +
+            return "{\"username\":\"Dao Protector\"," +
                 (ping == "" ? "" : "\"content\":\"<@" + ping + ">\",") +
                 "\"allowed_mentions\":{\"parse\":[]" + (ping == "" ? "" : ",\"users\":[\"" + ping + "\"]") + "}," +
                 "\"embeds\":[{\"title\":" + Quote(title) + ",\"description\":" + Quote(text) + ",\"color\":" + color + "}]}";

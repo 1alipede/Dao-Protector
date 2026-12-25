@@ -60,11 +60,11 @@ namespace Cultivation
             return false;
         }
 
-        /// <summary>Clicks, then puts the mouse and the window in front back. False when it was not safe to click.</summary>
-        public static bool Click(IntPtr h)
+        /// <summary>Clicks, then puts the mouse and the window in front back. False when it was not safe to click. `wanted`: asked again right before the click.</summary>
+        public static bool Click(IntPtr h, Func<bool> wanted)
         {
             Box r; Point old, zero = Point.Empty;
-            if (!CanSee(h) || !GetClientRect(h, out r) || !ClientToScreen(h, ref zero) || !GetCursorPos(out old)) return false;
+            if (!CanSee(h) || !wanted() || !GetClientRect(h, out r) || !ClientToScreen(h, ref zero) || !GetCursorPos(out old)) return false;
             IntPtr before = GetForegroundWindow();
             bool done = false;
             try
@@ -78,6 +78,7 @@ namespace Cultivation
                     Thread.Sleep(40);
                     // Never click into anything else, such as a window that stays on top.
                     if (GetForegroundWindow() != h || !Over(h, p)) continue;
+                    if (!wanted()) break;
                     bool swapped = GetSystemMetrics(23) != 0;
                     mouse_event(swapped ? 2u : 8u, 0, 0, 0, UIntPtr.Zero);
                     Thread.Sleep(60);

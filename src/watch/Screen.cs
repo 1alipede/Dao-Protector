@@ -229,5 +229,6 @@ namespace Cultivation
         }
 
         public bool IsDisconnected(Bitmap game) { return Popups.IsDisconnected(string.Join(" ", Lines(game))); }
+        public bool IsKicked(Bitmap game) { return Popups.IsKicked(string.Join(" ", Lines(game))); }
     }
 }

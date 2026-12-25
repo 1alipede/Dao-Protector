@@ -1,0 +1,353 @@
+"""Makes the pictures of the README. Run it from any folder:  python docs/make.py
+
+It needs Python with Pillow and numpy, and the fonts of Windows. All numbers in the pictures are made up. What it draws comes from
+test/pictures/, which the tests write. Run these first, from the folder of the project:
+    test/EmblemTest.exe alerts test/pictures
+    test/EmblemTest.exe moods docs/emblem
+    test/WindowTest.exe
+    test/WindowTest.exe film test/pictures/film
+Names after it, such as "banner alerts", make only those.
+"""
+import json
+import math
+import re
+import struct
+import sys
+from pathlib import Path
+
+import numpy as np
+from PIL import GifImagePlugin, Image, ImageDraw, ImageFilter, ImageFont
+
+APP = "Dao Protector"
+HAN = "\u62a4\u9053\u8005"
+TAGLINE = "Watches your training. Tends your cauldron."
+
+DOCS = Path(__file__).resolve().parent
+SHOTS = DOCS.parent / "test" / "pictures"
+EMBLEM = DOCS / "art" / "main.png"             # the square around the emblem in it: 53, 39 to 971, 957
+FONTS = Path("C:/Windows/Fonts")
+
+# The colors of src/Ink.cs
+BACK, LINE, TEXT, DIM = (9, 13, 14), (38, 51, 55), (234, 242, 238), (134, 153, 152)
+JADE, GOLD = (60, 226, 164), (255, 210, 98)
+
+
+# ---- Helpers
+
+def font(name, size, style=None):
+    f = ImageFont.truetype(str(FONTS / name), round(size))
+    if style:
+        f.set_variation_by_name(style)
+    return f
+
+
+def ramp(w, h, stops, across=True):
+    """A straight color ramp. stops: (place 0 to 1, color)."""
+    t = np.linspace(0, 1, w if across else h)
+    row = np.stack([np.interp(t, [s[0] for s in stops], [s[1][c] for s in stops]) for c in range(3)], -1)
+    a = np.repeat(row[None], h, 0) if across else np.repeat(row[:, None], w, 1)
+    return Image.fromarray(a.round().astype(np.uint8), "RGB")
+
+
+def spaced(text, f, gap):
+    """Text with space between the letters, as a mask. Its height is the line height of the font."""
+    w = sum(f.getlength(c) for c in text) + gap * (len(text) - 1)
+    m = Image.new("L", (math.ceil(w) + 4, sum(f.getmetrics())), 0)
+    d, x = ImageDraw.Draw(m), 0
+    for c in text:
+        d.text((x, 0), c, 255, font=f)
+        x += f.getlength(c) + gap
+    return m
+
+
+def far(shape, cx, cy):
+    """The distance of each pixel from a point."""
+    y, x = np.ogrid[:shape[0], :shape[1]]
+    return np.hypot(x + .5 - cx, y + .5 - cy)
+
+
+def cover(a, color, alpha):
+    """Lays a color over a float picture."""
+    return a + (np.array(color, float) - a) * np.clip(alpha, 0, 1)[..., None]
+
+
+def picture(a):
+    return Image.fromarray(np.clip(a, 0, 255).round().astype(np.uint8), "RGB")
+
+
+def emblem(size):
+    """The emblem from the original picture."""
+    return Image.open(EMBLEM).convert("RGBA").crop((53, 39, 971, 957)).resize((size, size), Image.LANCZOS)
+
+
+def save(im, name, **how):
+    im.save(DOCS / name, **how)
+    print(f"docs/{name}: {im.width} x {im.height}, {(DOCS / name).stat().st_size / 1024:.0f} KB")
+
+
+# ---- docs/banner.png, twice as large as it is shown
+
+def banner():
+    w, h, cx, cy = 2560, 800, 500, 396
+    a = np.empty((h, w, 3))
+    a[:] = BACK
+    d = far((h, w), cx, cy)
+    a = cover(a, (26, 58, 52), np.clip(1 - d / 760, 0, 1) ** 1.4)
+    a = cover(a, (52, 40, 18), .35 * np.clip(1 - far((h, w), 1560, 420) / 900, 0, 1) ** 1.6)
+    grid = np.zeros((h, w))
+    grid[:, ::64] = grid[::64, :] = 1
+    a = cover(a, DIM, grid * .07)
+
+    # The ticks of the window around the emblem.
+    whole, a, d = a, a[:, :2 * cx], d[:, :2 * cx]
+    turn = np.degrees(np.arctan2(np.arange(h)[:, None] + .5 - cy, np.arange(2 * cx)[None] + .5 - cx))
+    for n in range(72):
+        off = np.abs((turn - n * 5 - 3 + 180) % 360 - 180)
+        large = n % 6 == 0
+        line = np.clip((3 if large else 1.4) + .5 - np.radians(off) * d, 0, 1) * (np.abs(d - (362 if large else 356)) < (20 if large else 14))
+        a = cover(a, GOLD if large else JADE, line * (.75 if large else .35))
+    whole[:, :2 * cx] = a
+
+    im = picture(whole).convert("RGBA")
+    size = 672
+    sign, at = emblem(size), (cx - size // 2, cy - round(size * .53))
+    glow = Image.new("RGBA", im.size, JADE + (0,))
+    mask = Image.new("L", im.size, 0)
+    mask.paste(sign.getchannel("A").crop((0, 0, size, round(size * .27))), at)
+    glow.putalpha(mask.filter(ImageFilter.GaussianBlur(44)).point(lambda v: round(v * .5)))
+    im.alpha_composite(glow)
+    im.alpha_composite(sign, at)
+
+    lines = [spaced(s, font("bahnschrift.ttf", 148, "SemiBold"), 18) for s in APP.upper().split(" ", 1)]
+    x, y = 1020, 170
+    wide = max(m.width for m in lines)
+    for n, m in enumerate(lines):
+        paint = ramp(wide, m.height, [(0, JADE), (1, TEXT)] if n == 0 else [(0, TEXT), (1, GOLD)])
+        im.paste(paint.crop((0, 0, m.width, m.height)), (x, y + 158 * n), m)
+    # The Chinese name stands beside the first word.
+    m = spaced(HAN, font("msyhbd.ttc", 108), 16)
+    im.paste(ramp(m.width, m.height, [(0, GOLD), (1, (214, 142, 54))]), (x + lines[0].width + 62, y - 5), m)
+    m = spaced(TAGLINE, font("bahnschrift.ttf", 48, "Regular"), 1.8)
+    im.paste(DIM, (x + 9, y + 158 * len(lines) + 38), m)
+    im.paste(ramp(w, 8, [(0, JADE), (1, GOLD)]), (0, h - 8))
+    save(im.convert("RGB"), "banner.png", optimize=True)
+
+
+# ---- docs/preview.gif: one round of the window, out of test/pictures/film/
+
+DELAY = 30                                      # ms for each picture. A GIF only knows steps of 10
+CALM = 3                                        # a pixel stays as it is while it is off by no more than this
+
+
+def colors(films):
+    """One palette for all pictures, so that what stands still does not flicker. It has 255 colors. The last place is for "as before"."""
+    some = np.concatenate([f.reshape(-1, 3) for f in films[::6]])
+    # The large button and the smooth light count more: they show stripes when they get too few colors.
+    tone, count = np.unique(some @ [65536, 256, 1], return_counts=True)
+    count = np.ceil(count ** .5 / 2).astype(int)
+    tone = np.repeat(tone, count)
+    tone = np.resize(tone, (math.ceil(len(tone) / 1000), 1000))
+    sheet = Image.fromarray(np.stack([tone >> 16, tone >> 8 & 255, tone & 255], -1).astype(np.uint8), "RGB")
+    return np.array(sheet.quantize(255, Image.Quantize.MEDIANCUT, kmeans=1).getpalette()[:765]).reshape(-1, 3)
+
+
+WEIGHT = np.array([3, 4, 2]) ** .5              # how much the eye sees of red, green and blue
+APART = 30                                      # two colors are mixed only when they are this close, so that nobody sees the dots
+# Where each of 8 x 8 pixels changes to the second color. It depends only on the place, so what stands still does not flicker.
+GRID = np.array([[0]])
+for _ in range(3):
+    GRID = np.block([[4 * GRID, 4 * GRID + 2], [4 * GRID + 3, 4 * GRID + 1]])
+GRID = (GRID + .5) / 64
+
+
+def mixed(tones, table):
+    """For each color the nearest one in the table, a second one next to it, and how much of the second brings the mix closest."""
+    out, places = np.empty((len(tones), 3), np.float32), table * WEIGHT
+    for n in range(0, len(tones), 4000):
+        t = tones[n:n + 4000] * WEIGHT
+        one = ((t[:, None] - places[None]) ** 2).sum(-1).argmin(1)
+        off, way = t - places[one], places[None] - places[one][:, None]
+        long = (way ** 2).sum(-1)
+        part = np.clip((way * off[:, None]).sum(-1) / np.maximum(long, 1e-9), 0, .5)
+        part[long > APART ** 2] = 0
+        rest = ((off[:, None] - part[..., None] * way) ** 2).sum(-1) + long * part * .02
+        two = rest.argmin(1)
+        out[n:n + 4000] = np.stack([one, two, part[np.arange(len(t)), two]], -1)
+    return out
+
+
+def preview():
+    files = sorted((SHOTS / "film").glob("[0-9]*.png"))
+    films = [np.asarray(Image.open(f).convert("RGB")) for f in files]
+
+    table = colors(films)
+    known = np.full(1 << 24, -1, np.int32)      # the row in `mix` for each color
+    mix = np.empty((0, 3), np.float32)
+    high, wide = films[0].shape[:2]
+    grid = np.tile(GRID, (high // 8 + 1, wide // 8 + 1))[:high, :wide]
+    palette = table.astype(np.uint8).tobytes() + bytes(3)
+    parts = [b"GIF89a", struct.pack("<HHBBB", wide, high, 0xF7, 0, 0), palette, b"!\xff\x0bNETSCAPE2.0\x03\x01\0\0\0"]
+    last = None
+    for f in films:
+        code = f.astype(int) @ [65536, 256, 1]
+        new = np.unique(code)
+        new = new[known[new] < 0]
+        known[new] = np.arange(len(new)) + len(mix)
+        mix = np.concatenate([mix, mixed(np.stack([new >> 16, new >> 8 & 255, new & 255], -1), table)])
+        one = mix[known[code]]
+        now = np.where(grid < one[..., 2], one[..., 1], one[..., 0]).astype(np.uint8)
+        x = y = 0
+        draw = now
+        if last is not None:
+            # Only what changed is drawn, inside the smallest box around it.
+            other = (now != last) & (np.abs(table[last] - f).max(-1) > CALM)
+            now = np.where(other, now, last)
+            down, across = np.flatnonzero(other.any(1)), np.flatnonzero(other.any(0))
+            y, x = down[0], across[0]
+            draw = np.where(other, now, 255).astype(np.uint8)[y:down[-1] + 1, x:across[-1] + 1]
+        last = now
+        parts += GifImagePlugin.getdata(Image.fromarray(draw, "P"), (int(x), int(y)), duration=DELAY, transparency=255, disposal=1)
+    (DOCS / "preview.gif").write_bytes(b"".join(parts) + b";")
+    size = (DOCS / "preview.gif").stat().st_size
+    print(f"docs/preview.gif: {wide} x {high}, {len(films)} frames, {len(films) * DELAY / 1000:.2f} s, {size / 1024:.0f} KB")
+
+
+# ---- docs/alerts.png and docs/pills.png: the messages as Discord shows them in dark mode
+
+S = 2                                           # twice as large as it is shown
+PAGE, EMBED, CODE, EDGE = (49, 51, 56), (43, 45, 49), (30, 31, 34), (63, 65, 71)
+WHITE, BODY, GREY, BLURPLE = (242, 243, 245), (219, 222, 225), (148, 155, 164), (88, 101, 242)
+
+
+def wrap(text, f, width):
+    lines = [""]
+    for word in text.split(" "):
+        longer = (lines[-1] + " " + word).strip()
+        if lines[-1] and f.getlength(longer) > width:
+            lines.append(word)
+        else:
+            lines[-1] = longer
+    return lines
+
+
+def message(body, time):
+    """One message with its card. 480 wide, as high as it needs."""
+    card = body["embeds"][0]
+    fields, ping = card.get("fields", []), "content" in body
+    plain, strong, mono = font("segoeui.ttf", 14 * S), font("seguisb.ttf", 14 * S), font("consola.ttf", 13.5 * S)
+    title, small, tag = font("seguisb.ttf", 16 * S), font("segoeui.ttf", 12 * S), font("seguisb.ttf", 10 * S)
+    im = Image.new("RGB", (480 * S, 1400 * S), PAGE)
+    d = ImageDraw.Draw(im)
+    left, right = 56, 470                       # the card
+    x, inner = left + 16, right - left - 32
+
+    def write(at, words, f, color):
+        d.text((at[0] * S, at[1] * S), words, color, font=f, anchor="ls")
+
+    def height(field):
+        if field["value"].startswith("```"):
+            return 24 + 14 + 18 * len(field["value"].strip("`\n").split("\n")) + 6
+        return 24 + 18 * len(wrap(field["value"], plain, inner * S))
+
+    # First how high it is, then the card, then the words.
+    rows, line = [], []
+    for field in fields:
+        if field["inline"] and line and line[0]["inline"] and len(line) < 3:
+            line.append(field)
+        else:
+            line = [field]
+            rows.append(line)
+    about = [w for part in card["description"].split("\n") for w in wrap(part, plain, inner * S)]
+    author, foot, view = card.get("author"), card.get("footer"), 116 if "image" in card else 0
+    high = 16 + (20 if author else 0) + 28 + 18 * len(about) + 6 + sum(max(map(height, row)) + 8 for row in rows) + 10
+    high += (view + 8 if view else 0) + (20 if foot else 0)
+    top = 52 if ping else 28
+    color = card["color"]
+    d.rounded_rectangle([left * S, top * S, right * S, (top + high) * S], 4 * S, (color >> 16, color >> 8 & 255, color & 255))
+    d.rounded_rectangle([(left + 4) * S, top * S, right * S, (top + high) * S], 4 * S, EMBED)
+    d.rectangle([(left + 4) * S, top * S, (left + 8) * S, (top + high) * S], EMBED)
+
+    d.ellipse([0, 4 * S, 40 * S, 44 * S], (16, 27, 30))
+    face = emblem(36 * S)
+    im.paste(face, (2 * S, 5 * S), face)
+    name = body.get("username", APP)
+    write((left, 18), name, title, WHITE)
+    at = left + title.getlength(name) / S + 6
+    d.rounded_rectangle([at * S, 5 * S, (at + 28) * S, 20 * S], 3 * S, BLURPLE)
+    d.text(((at + 14) * S, 12.5 * S), "APP", (255, 255, 255), font=tag, anchor="mm")
+    write((at + 35, 18), time, small, GREY)
+    if ping:
+        d.rounded_rectangle([left * S, 25 * S, left * S + plain.getlength("@you") + 6 * S, 46 * S], 3 * S, (60, 66, 112))
+        write((left + 3, 40), "@you", plain, (201, 205, 251))
+
+    y = top + 16
+    if author:
+        write((x, y + 11), author["name"], strong, WHITE)
+        y += 20
+    # A sign at the start of the title has its own font.
+    words, tx = card["title"], x
+    if ord(words[0]) > 0x2000:
+        sign, words = words.split(" ", 1)
+        d.text((x * S, (y + 18) * S), sign, WHITE, font=font("seguiemj.ttf", 15 * S), anchor="ls", embedded_color=True)
+        tx += 25
+    write((tx, y + 18), words, title, WHITE)
+    y += 28
+    for words in about:
+        tx = x
+        for n, part in enumerate(re.split(r"\*\*", words)):
+            write((tx, y + 14), part, strong if n % 2 else plain, WHITE if n % 2 else BODY)
+            tx += (strong if n % 2 else plain).getlength(part) / S
+        y += 18
+    y += 6
+    if view:
+        im.paste(ramp(inner * S, view * S, [(0, (24, 44, 50)), (1, (52, 42, 26))]), (x * S, y * S))
+        d.text(((x + inner / 2) * S, (y + view / 2) * S), "Picture of your game", GREY, font=plain, anchor="mm")
+        y += view + 8
+    if foot:
+        write((x, y + 10), foot["text"], small, GREY)
+    for row in rows:
+        for n, field in enumerate(row):
+            fx = x + n * inner / 3
+            write((fx, y + 16), field["name"], strong, WHITE)
+            if field["value"].startswith("```"):
+                lines = field["value"].strip("`\n").split("\n")
+                d.rounded_rectangle([fx * S, (y + 24) * S, (x + inner) * S, (y + 38 + 18 * len(lines)) * S], 4 * S, CODE, EDGE, S)
+                for i, words in enumerate(lines):
+                    write((fx + 9, y + 24 + 20 + 18 * i), words, mono, BODY)
+            else:
+                for i, words in enumerate(wrap(field["value"], plain, inner * S / (3 if field["inline"] else 1))):
+                    write((fx, y + 24 + 12 + 18 * i), words, plain, BODY)
+        y += max(map(height, row)) + 8
+    return im.crop((0, 0, im.width, (top + high) * S + 1))
+
+
+def page(name, cells):
+    """Messages in two columns. cells: (heading, file in test/pictures without its ending, time)."""
+    made = [(head, message(json.loads((SHOTS / f"{file}.json").read_text(encoding="utf-8-sig")), time)) for head, file, time in cells]
+    rows = [made[n:n + 2] for n in range(0, len(made), 2)]
+    highs = [max(m.height for _, m in row) + 68 * S for row in rows]
+    im = Image.new("RGB", (1032 * S, sum(highs) + 4 * S), PAGE)
+    d, y = ImageDraw.Draw(im), 0
+    for row, high in zip(rows, highs):
+        for n, (head, m) in enumerate(row):
+            x = (24 + 504 * n) * S
+            d.text((x, y + 20 * S), head, GREY, font=font("segoeui.ttf", 12 * S))
+            im.paste(m, (x, y + 48 * S))
+        y += high
+    save(im, name, optimize=True)
+
+
+def alerts():
+    page("alerts.png", [("NO GAIN FOR THE TIME YOU CHOSE", "alert-stopped", "2:36 PM"), ("ROBLOX IS MINIMIZED", "alert-minimized", "2:36 PM"),
+                        ("THE GAME LOST ITS CONNECTION", "alert-lost", "2:36 PM"), ("YOUR GAINS ARE BACK", "alert-back", "2:41 PM")])
+
+
+def pills():
+    # One message, changed later: the time stays.
+    page("pills.png", [("WHILE IT BREWS", "card-refining", "2:36 PM"), ("AFTER THE RUN", "card-finished", "2:36 PM")])
+
+
+if __name__ == "__main__":
+    every = {"banner": banner, "preview": preview, "alerts": alerts, "pills": pills}
+    for name in sys.argv[1:] or every:
+        every[name]()

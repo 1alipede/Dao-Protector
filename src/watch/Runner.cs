@@ -5,7 +5,6 @@ using System.Drawing.Imaging;
 using System.IO;
 using System.Linq;
 using System.Net;
-using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
 
@@ -71,7 +70,7 @@ namespace Cultivation
             {
                 ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
                 HttpWebRequest r = (HttpWebRequest)WebRequest.Create(link);
-                r.Method = "POST"; r.UserAgent = "CultivationWatcher/1.0"; r.Timeout = shot == null ? 15000 : 30000;
+                r.Method = "POST"; r.UserAgent = "DaoProtector/1.0"; r.Timeout = shot == null ? 15000 : 30000;
                 string mark = "watcher" + Guid.NewGuid().ToString("N");
                 r.ContentType = shot == null ? "application/json" : "multipart/form-data; boundary=" + mark;
                 byte[] data = shot == null ? Encoding.UTF8.GetBytes(body) : Form(body, shot, mark);
@@ -114,12 +113,13 @@ namespace Cultivation
         /// <summary>`Seen`: this look showed a gain.</summary>
         public bool Good, Alerted, Seen;
         public View View = View.NoGain;
+        /// <summary>Since when there is no gain: the last one, the start of the session or the end of alchemy, whichever came last.</summary>
         public DateTime LastGain;
         public int Alerts;
         /// <summary>The next click against the idle kick, or null when that is off.</summary>
         public DateTime? NextClick;
         public bool ClickFails;
-        /// <summary>Alchemy is on, so a missing gain does not count.</summary>
+        /// <summary>Alchemy is on, so a missing gain does not count. False when something is wrong anyway: the game is hidden, closed or disconnected.</summary>
         public bool Held;
         /// <summary>The game cannot be seen at all. The window shows that at once, although the alert waits.</summary>
         public bool Hidden { get { return View == View.Minimized || View == View.Closed; } }
@@ -129,24 +129,50 @@ namespace Cultivation
     /// <summary>Looks at the game once a second until it is stopped.</summary>
     public class Runner
     {
-        readonly string process, link, ping;
+        /// <summary>`Body`: the text for a Discord ID to ping.</summary>
+        class Message { public Func<string, string> Body; public Shot Shot; }
+
+        readonly string process;
         readonly int seconds;
         readonly Action<State> tell;
+        readonly Func<string, string, Shot, string> post;
+        readonly Func<IntPtr, Func<bool>, bool> click;
         readonly ManualResetEvent stop = new ManualResetEvent(false);
-        Thread thread;
+        /// <summary>Asked at every look, from the thread of this.</summary>
+        public Func<bool> Alchemy = () => false, Brewing = () => false;
         /// <summary>Off until the window turns it on. It can change while this runs.</summary>
         public readonly AntiAfk Afk = new AntiAfk();
+        bool brewed;
+
+        /// <summary>For everything below, which several threads use.</summary>
+        readonly object gate = new object();
+        string link = "", ping = "";
         /// <summary>Counts the messages, so that an old one is not tried again after a newer one.</summary>
         int newest;
+        /// <summary>The newest message while it has not arrived, or null.</summary>
+        Message open;
         /// <summary>Why the newest message did not arrive, or null. And if it did.</summary>
-        volatile string unsent;
-        volatile bool arrived;
+        string unsent;
+        bool arrived;
 
-        public Runner(string process, string link, string ping, int seconds, Action<State> tell)
-        { this.process = process; this.link = link; this.ping = ping; this.seconds = seconds; this.tell = tell; }
+        public Runner(string process, int seconds, Action<State> tell, Func<string, string, Shot, string> post, Func<IntPtr, Func<bool>, bool> click)
+        { this.process = process; this.seconds = seconds; this.tell = tell; this.post = post; this.click = click; }
 
-        public void Start() { thread = new Thread(Run) { IsBackground = true }; thread.Start(); }
+        public void Start() { new Thread(Run) { IsBackground = true, Name = "Watch" }.Start(); }
         public void Stop() { stop.Set(); }
+        bool Stopped { get { return stop.WaitOne(0); } }
+
+        /// <summary>Where the alerts go. An alert that did not arrive yet goes to a new link at once.</summary>
+        public void Reach(string link, string ping)
+        {
+            lock (gate)
+            {
+                this.ping = ping;
+                if (this.link == link) return;
+                this.link = link; newest++; unsent = null;
+                if (open != null) Deliver();
+            }
+        }
 
         void Run()
         {
@@ -157,6 +183,7 @@ namespace Cultivation
             {
                 Reader reader = new Reader();
                 Watch watch = new Watch(DateTime.Now, TimeSpan.FromSeconds(seconds));
+                LossCheck loss = new LossCheck();
                 Steady steady = new Steady();
                 int alerts = 0;
                 using (GameWindow game = new GameWindow(process))
@@ -166,31 +193,51 @@ namespace Cultivation
                         string seen = null;
                         bool lost = false;
                         string trouble = null;
+                        bool alchemy = Alchemy();
+                        if (!alchemy) loss.Saw(false);
                         try
                         {
-                            Bitmap b = game.Take(out view);
+                            // Alchemy leaves no gains to read, so a visible game costs only a rare look for a lost connection.
+                            bool rest = alchemy && Mouse.CanSee(GameWindow.Find(process)), check = rest && loss.Due(DateTime.Now, Brewing());
+                            Bitmap b = !rest || check ? game.Take(out view) : null;
                             if (b != null)
                             {
                                 if (last != null) last.Dispose();
-                                last = b; taken = DateTime.Now;
-                                seen = reader.FindGain(b);
-                                view = seen == null ? View.NoGain : View.Gain;
-                                if (seen == null && !watch.Alerted && DateTime.Now - watch.LastGain >= TimeSpan.FromSeconds(seconds)) lost = reader.IsDisconnected(b);
+                                last = b; taken = DateTime.Now; view = View.NoGain;
+                                if (check) loss.Saw(reader.IsKicked(b));
+                                else
+                                {
+                                    seen = reader.FindGain(b);
+                                    if (seen != null) view = View.Gain;
+                                    if (seen == null && !watch.Alerted && DateTime.Now - watch.Since >= TimeSpan.FromSeconds(seconds)) lost = reader.IsDisconnected(b);
+                                }
                             }
                         }
                         catch (Exception e) { view = View.NoGain; game.Dispose(); trouble = "Could not look at the game: " + e.Message; }
+                        // A look can take a while. Nothing is sent or clicked after Stop.
+                        if (Stopped) break;
                         if (seen != null) steady.Add(seen);
                         string lastGain = steady.Gain;
-                        Alert alert = watch.Look(DateTime.Now, view);
+                        bool hidden = view == View.Minimized || view == View.Closed;
+                        // Asked again, because alchemy can start during the look.
+                        bool held = !hidden && !loss.Sure && (alchemy || Alchemy());
+                        Alert alert = Alert.None;
+                        if (!held) alert = watch.Look(DateTime.Now, view);
+                        else if (!loss.Maybe) { if (watch.Alerted) Forget(); watch.Hold(DateTime.Now); }
                         if (alert != Alert.None && alert != Alert.Back) alerts++;
-                        if (alert != Alert.None) Send(Sender.Message(alert, lost, lastGain, watch.LastGain, seconds, ping), last == null ? null : Picture(last, view == View.Closed || view == View.Minimized ? "The last picture I took, at " + taken.ToString("h:mm:ss tt", System.Globalization.CultureInfo.InvariantCulture) : null));
+                        if (alert != Alert.None)
+                        {
+                            DateTime at = watch.LastGain; bool gone = lost || loss.Sure;
+                            Send(who => Sender.Message(alert, gone, lastGain, at, seconds, who), last == null ? null : Picture(last, hidden || DateTime.Now - taken > TimeSpan.FromSeconds(5) ? "The last picture I took, at " + taken.ToString("h:mm:ss tt", System.Globalization.CultureInfo.InvariantCulture) : null), alert == Alert.Back);
+                        }
                         KeepAwake();
-                        int quiet = (int)(DateTime.Now - watch.LastGain).TotalSeconds;
-                        string alertText = unsent != null ? unsent : watch.Alerted ? (arrived ? "Alert sent." : "Sending the alert…") : null;
-                        string text = trouble != null ? trouble : view == View.Closed ? "Roblox is not open." : view == View.Minimized ? "Roblox is minimized. Open its window."
-                            : seen != null || quiet < 5 && lastGain != null ? (lastGain == null ? "Cultivating." : "Cultivating: " + lastGain) : watch.Alerted ? "Not cultivating." : "No gain seen for " + quiet + " seconds.";
-                        tell(new State { Text = alertText == null ? text : text + " " + alertText, Good = quiet < 5 && alertText == null && view != View.Minimized && view != View.Closed, View = view, Gain = lastGain, Kind = steady.Kind,
-                            LastGain = watch.LastGain, Alerted = watch.Alerted, Alerts = alerts, Seen = seen != null, NextClick = Afk.Next, ClickFails = Afk.Fails });
+                        int quiet = (int)(DateTime.Now - watch.Since).TotalSeconds;
+                        string alertText = held ? null : AboutAlert(watch.Alerted);
+                        string text = held ? "Paused while alchemy is on." : trouble != null ? trouble : view == View.Closed ? "Roblox is not open." : view == View.Minimized ? "Roblox is minimized. Open its window."
+                            : seen != null || lastGain != null && DateTime.Now - watch.LastGain < TimeSpan.FromSeconds(5) ? (lastGain == null ? "Cultivating." : "Cultivating: " + lastGain)
+                            : loss.Sure ? "Roblox lost its connection." : watch.Alerted ? "Not cultivating." : "No gain seen for " + quiet + " seconds.";
+                        tell(new State { Text = alertText == null ? text : text + " " + alertText, Good = !held && !hidden && !loss.Sure && quiet < 5 && alertText == null, View = view, Gain = lastGain, Kind = steady.Kind,
+                            LastGain = watch.Since, Alerted = watch.Alerted && !held, Alerts = alerts, Seen = seen != null, NextClick = Afk.Next, ClickFails = Afk.Fails, Held = held });
                     } while (!stop.WaitOne(1000));
             }
             catch (Exception e) { tell(new State { Text = "Stopped: " + e.Message, View = View.Closed }); }
@@ -199,30 +246,65 @@ namespace Cultivation
 
         void KeepAwake()
         {
+            // One look longer than the brew itself, so that the pause after it is never too short.
+            bool brews = Brewing();
+            if (brews || brewed) Afk.Wait(DateTime.Now);
+            brewed = brews;
             if (!Afk.On) return;
             IntPtr h = GameWindow.Find(process);
             if (!Mouse.CanSee(h)) return;
             if (Mouse.Playing(h)) Afk.Used(DateTime.Now);
-            else if (Afk.Due(DateTime.Now, Mouse.Quiet())) { if (Mouse.Click(h)) Afk.Used(DateTime.Now); else Afk.Failed(DateTime.Now); }
+            else if (Afk.Due(DateTime.Now, Mouse.Quiet()))
+            {
+                // A brew can open, or Stop can come, while the game is brought to the front.
+                if (click(h, () => !Stopped && !Brewing())) Afk.Used(DateTime.Now);
+                else if (Brewing()) Afk.Wait(DateTime.Now);
+                else Afk.Failed(DateTime.Now);
+            }
         }
 
         /// <summary>An alert without a picture is better than none.</summary>
         static Shot Picture(Bitmap b, string foot) { try { return Shot.Of(b, foot); } catch (Exception) { return null; } }
 
-        /// <summary>In the background, and again when the internet is gone for a moment.</summary>
-        void Send(string body, Shot shot)
+        /// <summary>What happened to the newest message, or null when there is nothing to say.</summary>
+        string AboutAlert(bool alerted)
         {
-            int mine = Interlocked.Increment(ref newest);
-            arrived = false;
+            lock (gate) return unsent != null ? unsent : !alerted ? null : arrived ? "Alert sent." : link == "" ? "The alert shows only here, nothing is sent to Discord." : "Sending the alert…";
+        }
+
+        void Send(Func<string, string> body, Shot shot, bool back)
+        {
+            lock (gate)
+            {
+                newest++; arrived = false;
+                // Without a link nobody got the alert, so nobody needs to hear later that it is over.
+                open = back && link == "" ? null : new Message { Body = body, Shot = shot };
+                if (open != null) Deliver();
+            }
+        }
+
+        /// <summary>The alert is over without a word. If it did not arrive yet, it never will.</summary>
+        void Forget() { lock (gate) { newest++; open = null; unsent = null; arrived = false; } }
+
+        /// <summary>In the background, and again when the internet is gone for a moment.</summary>
+        void Deliver()
+        {
+            if (link == "") return;
+            int mine = newest; Message m = open;
             ThreadPool.QueueUserWorkItem(_ =>
             {
                 for (int n = 0; n < 20; n++)
                 {
-                    string bad = Sender.Post(link, body, shot);
-                    if (mine != newest) return;
-                    unsent = bad;
-                    arrived = bad == null;
-                    if (arrived || stop.WaitOne(15000) || mine != newest) return;
+                    string to, body;
+                    lock (gate) { if (mine != newest || Stopped) return; to = link; body = m.Body(ping); }
+                    string bad = post(to, body, m.Shot);
+                    lock (gate)
+                    {
+                        if (mine != newest) return;
+                        unsent = bad; arrived = bad == null;
+                        if (arrived) { open = null; return; }
+                    }
+                    if (stop.WaitOne(15000)) return;
                 }
             });
         }
