@@ -115,6 +115,7 @@ The gear next to the pin opens the settings:
 - **Anti AFK Clicks Every** sets the time between two clicks of Anti AFK.
 - **Log** switches the log of alchemy on or off.
 - **Change** next to a key lets you choose another one.
+- **About** shows the version, opens this page on GitHub, and copies my Discord name.
 
 ### The Emblem
 
@@ -451,5 +452,7 @@ Their pictures and videos are private and not part of this repository. Without t
 ---
 
 <div align="center">
+<sub>Questions or a bug? Discord: <b>alipede</b></sub>
+
 <sub>A fan project. Not affiliated with Roblox or Tale of Cultivation.</sub>
 </div>
