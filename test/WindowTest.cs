@@ -737,6 +737,11 @@ static class WindowTest
             a.back.PerformClick(); a.alerts.Checked = false; Is(!a.G.Drops && !a.drops.Enabled && a.drops.Checked && new Settings(file).Drops, "without alerts it cannot work, and the choice stays"); a.alerts.Checked = true; Is(a.G.Drops && a.drops.Enabled, "with alerts it works again"); a.drops.Checked = false; a.Close();
         }
         using (Hidden a = Open(1, file)) { Is(!a.drops.Checked && !a.G.Drops, "off survives"); a.Close(); }
+        using (Hidden a = OpenWatch())
+        {
+            a.start.PerformClick(); State s = new State { Seen = true, View = View.Gain, Kind = "Qi", Gain = "+13.7T Qi", LastGain = a.Today(), Text = "Cultivating: +13.7T Qi. It was +41.2T before.", Dropped = "Qi gain dropped from +41.2T to +13.7T." };
+            Look(a, s); Is(a.Note.StartsWith(s.Dropped), "the window tells it too: " + a.Note); s.Dropped = null; s.Text = "Cultivating: +13.7T Qi"; Look(a, s); Is(a.Note.StartsWith("Cultivating."), "and only for a while: " + a.Note); a.Close();
+        }
     }
 
     /// <summary>The whole window as one number. The same number means the same picture.</summary>

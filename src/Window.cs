@@ -564,7 +564,7 @@ public partial class App : Form
         {
             Say(s.Gain != null ? s.Gain.Split(' ')[0] : s.Seen || s.Kind != null ? "TRAINING" : "WAITING", s.Kind != null ? s.Kind.ToUpperInvariant() : s.Seen ? "GAIN SEEN" : "FOR A GAIN", s.Text);
             // The ring says how much and of what.
-            if (s.Gain != null && Note.StartsWith("Cultivating")) Note = "Cultivating.";
+            if (s.Gain != null && Note.StartsWith("Cultivating")) Note = s.Dropped ?? "Cultivating.";
             if (s.Gain != null) Third = quiet < 3 ? "NOW" : Long(quiet) + " AGO";
             noteBad = s.Text.StartsWith("Could not");
         }
