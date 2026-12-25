@@ -79,7 +79,7 @@ A **Dao Protector** (护道者) is the one who stands guard while someone else c
 The app is not signed, so Windows may show a warning when you open it for the first time.
 
 > [!WARNING]
-> **Some antivirus programs flag version 1.1.0**, BitDefender among them, and may block or delete the download. Microsoft Defender did not flag it in the scan. This looks like a false alarm. [Why, and what you can do](#why-antivirus-programs-flag-it).
+> **Some antivirus programs flag version 1.1.0**, among them Microsoft Defender (`Trojan:Win32/Wacatac.C!ml`) and BitDefender. So Windows may block or delete the download. This looks like a false alarm. [Why, and what you can do](#why-antivirus-programs-flag-it).
 
 ## The Window
 
@@ -348,7 +348,7 @@ For the best result:
 
 ## Why Antivirus Programs Flag It
 
-On VirusTotal, 10 of 69 engines flag version 1.1.0. The other 59 detected nothing, including Microsoft, Kaspersky, ESET, Malwarebytes, Avast and Sophos. Scanned on December 25, 2026.
+On VirusTotal, 10 of 68 engines flag version 1.1.0. The other 58 detected nothing, including Kaspersky, ESET, Malwarebytes, Avast and Sophos. Scanned on December 25, 2026.
 
 | Engine | Label |
 |---|---|
@@ -356,12 +356,13 @@ On VirusTotal, 10 of 69 engines flag version 1.1.0. The other 59 detected nothin
 | Emsisoft | `IL:Trojan.MSILZilla.277366 (B)` |
 | Arcabit | `IL:Trojan.MSILZilla.D43B76` |
 | CTX | `Exe.trojan.msilzilla` |
-| Bkav Pro | `W32.Malware.57325554` |
+| Microsoft | `Trojan:Win32/Wacatac.C!ml` |
 | SecureAge | `Malicious` |
 
 **Why this looks like a false alarm**
 
 - Eight of the ten give almost the same label. Several of these programs use the engine of BitDefender, so this is mostly one opinion that is counted many times.
+- The `!ml` in the label of Microsoft stands for machine learning: a program guessed it from how the file looks. Nobody has looked at the app itself.
 - `MSIL` is the kind of code that every C# program is made of. The label names a broad family, not something that this app does.
 - The app is new and not signed. It also takes pictures of a window, sends them to Discord, presses keys and clicks, and records them for a macro. Harmful programs do such things too. Here they are the features of the app, and they only do what this page describes.
 
@@ -370,9 +371,9 @@ On VirusTotal, 10 of 69 engines flag version 1.1.0. The other 59 detected nothin
 - **Check it.** The full source is in this repository, and you can [build the app yourself](#build-from-source).
 - **Do not turn your antivirus off for it.** If you are not sure, do not use the app.
 
-[Full report for version 1.1.0](https://www.virustotal.com/gui/file/5e232caafc19da79bcfe72895ac27eaa688e8c59b0cbc8ae7dae5b3484f53d84). Only a file with this SHA-256 is the original:
+[Full report for version 1.1.0](https://www.virustotal.com/gui/file/dd2c93967c7040ed2e19ceeb0a63cc6f921551be4a87b0805e94adcaeb1a9ffa). Only a file with this SHA-256 is the original:
 
-`5e232caafc19da79bcfe72895ac27eaa688e8c59b0cbc8ae7dae5b3484f53d84`
+`dd2c93967c7040ed2e19ceeb0a63cc6f921551be4a87b0805e94adcaeb1a9ffa`
 
 ## Good to Know
 
