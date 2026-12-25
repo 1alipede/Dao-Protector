@@ -55,3 +55,51 @@ public interface IPlayer : IDisposable
     /// <summary>Sets all the counts to zero.</summary>
     void ClearCounts();
 }
+
+public enum MacroMode { Idle, Recording, Playing }
+
+/// <summary>One saved macro. Never changes after it was made.</summary>
+public class MacroInfo
+{
+    public string Name = "";
+    /// <summary>How long one round takes at normal speed, and how many keys and clicks it has.</summary>
+    public int Milliseconds, Inputs;
+}
+
+/// <summary>One moment of the macro part, for the window to show. Never changes after it was made.</summary>
+public class MacroStatus
+{
+    public MacroMode Mode;
+    /// <summary>Recording or playing, but Roblox is not in front, so nothing is recorded or pressed.</summary>
+    public bool Waiting;
+    /// <summary>One short plain sentence, for example "Recording. 12 inputs."</summary>
+    public string Text = "";
+    /// <summary>Why it stopped by itself, or "". Set while Mode is Idle again.</summary>
+    public string StoppedWhy = "";
+    /// <summary>The macro that plays, or was recorded last.</summary>
+    public string Name = "";
+    /// <summary>The round that plays, from 1, and how many there will be, 0 until it is stopped.</summary>
+    public int Round, Rounds;
+    /// <summary>How far the round is, or how long the recording has gone on, and how many inputs it has.</summary>
+    public int Milliseconds, Length, Inputs;
+}
+
+/// <summary>Records keys and mouse in Roblox and plays them again. The window only talks to this.</summary>
+public interface IMacro : IDisposable
+{
+    /// <summary>The newest moment. Any thread, never null, returns at once.</summary>
+    MacroStatus Now { get; }
+    /// <summary>All saved macros, by name. Never null, returns at once.</summary>
+    MacroInfo[] All { get; }
+    /// <summary>The keys of the app itself. They are never recorded.</summary>
+    System.Windows.Forms.Keys[] Own { get; set; }
+    /// <summary>Starts a new recording. Null, or one short sentence why not.</summary>
+    string Record();
+    /// <summary>Plays a saved macro. `rounds` 0: until it is stopped. `speed`: 0.5 to 3. Null, or one short sentence why not.</summary>
+    string Play(string name, int rounds, double speed);
+    /// <summary>Ends a recording and saves it under a free name such as "Macro 3", or ends the playing and lets go of every key and button. Does nothing when idle.</summary>
+    void Stop();
+    /// <summary>Null, or one short sentence why not.</summary>
+    string Rename(string from, string to);
+    string Delete(string name);
+}
