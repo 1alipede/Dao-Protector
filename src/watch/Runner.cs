@@ -148,6 +148,9 @@ namespace Cultivation
         /// <summary>`Body`: the text for a Discord ID to ping.</summary>
         class Message { public Func<string, string> Body; public Shot Shot; }
 
+        /// <summary>Milliseconds until a message that did not arrive is tried again. Only the tests change it.</summary>
+        public static int Again = 15000;
+
         readonly string process;
         readonly int seconds;
         readonly Action<State> tell;
@@ -319,7 +322,7 @@ namespace Cultivation
                 {
                     string to, text;
                     lock (gate) { if (Stopped || !Drops() || link == "") return; to = link; text = body(ping); }
-                    if (post(to, text, shot) == null || stop.WaitOne(15000)) return;
+                    if (post(to, text, shot) == null || stop.WaitOne(Again)) return;
                 }
             }) { IsBackground = true, Name = "Drop" }.Start();
         }
@@ -345,7 +348,7 @@ namespace Cultivation
                         unsent = bad; arrived = bad == null;
                         if (arrived) { open = null; return; }
                     }
-                    if (stop.WaitOne(15000)) return;
+                    if (stop.WaitOne(Again)) return;
                 }
             });
         }

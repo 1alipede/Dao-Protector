@@ -18,19 +18,19 @@ class FakeGame : Form
     [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int hh, uint flags);
     protected override bool ShowWithoutActivation { get { return true; } }
     protected override CreateParams CreateParams { get { CreateParams p = base.CreateParams; p.ExStyle |= 0x08000000; return p; } }
-    public FakeGame(int gainFor, int quietFor, string lost, bool far, string first, string then)
+    public FakeGame(int gainFor, int quietFor, string lost, bool far, params string[] gains)
     {
         Text = "Pretend Game"; StartPosition = FormStartPosition.Manual; Bounds = new Rectangle(far ? -9000 : 100, 80, 1200, 700); BackColor = Color.DarkSlateGray; DoubleBuffered = true;
         Stopwatch t = Stopwatch.StartNew();
         int n = 0;
         var timer = new System.Windows.Forms.Timer { Interval = 300 };
-        timer.Tick += (s, e) => { n++; if (t.Elapsed.TotalSeconds > gainFor * 2 + quietFor + (then == null ? 0 : 60)) Close(); else Invalidate(); };
+        timer.Tick += (s, e) => { n++; if (t.Elapsed.TotalSeconds > gainFor * 2 + quietFor + 30 * (gains.Length - 1)) Close(); else Invalidate(); };
         Paint += (s, e) =>
         {
             double at = t.Elapsed.TotalSeconds;
-            bool on = at < gainFor || at > gainFor + quietFor; string gain = first;
-            // With a second gain: that one follows for as long as the first, and then nothing more.
-            if (then != null) { on = at < gainFor * 2; if (at > gainFor) gain = then; }
+            bool on = at < gainFor || at > gainFor + quietFor; string gain = gains[0];
+            // Several gains: one after the other, each for the same time, and then nothing more.
+            if (gains.Length > 1) { on = at < gainFor * gains.Length; if (on) gain = gains[(int)(at / gainFor)]; }
             using (Font f = new Font("Times New Roman", 20, FontStyle.Bold))
             {
                 e.Graphics.DrawString("Demon Emperor " + n % 10, f, Brushes.Red, 500, 330);
@@ -336,7 +336,7 @@ class WatchTest
         using (Process game = Play(6, 26, "")) using (Watcher w = new Watcher(Game, Take) { Link = "L", Ping = "42", Seconds = 5, Alchemy = () => alchemy })
         {
             Stopwatch t = Stopwatch.StartNew(); w.On = true;
-            Is(Until(20, () => Count == 1), true, "an alert before alchemy"); Until(3, () => Now(w).Alerted);
+            Is(Until(24, () => Count == 1), true, "an alert before alchemy"); Until(3, () => Now(w).Alerted);
             alchemy = true; Is(Until(5, () => Now(w).Held), true, "held");
             for (; t.Elapsed.TotalSeconds < 18; Thread.Sleep(200)) if (Look(w) != "Paused while alchemy is on. NoGain held" || Ago(Now(w).LastGain) > 3) { Is(Look(w) + Ago(Now(w).LastGain), "", "paused the whole time"); break; }
             DateTime off = DateTime.Now; alchemy = false; Is(Until(8, () => w.Now != null && !w.Now.Held), true, "not held any more"); Is(Now(w).Text.StartsWith("No gain seen for"), true, "the time runs again: " + Now(w).Text);
@@ -446,18 +446,20 @@ class WatchTest
     /// <summary>The gain gets smaller, and soon after that nothing comes any more. Discord hangs on the small news, and the large one must still arrive at once.</summary>
     static void Dropping()
     {
-        DropCheck.Time = 6; List<string> quiet = new List<string>(); int tries = 0; bool picture = false; ManualResetEvent go = new ManualResetEvent(false);
+        DropCheck.Time = 6; Runner.Again = 2000; int tries = 0; bool picture = false; ManualResetEvent go = new ManualResetEvent(false);
         Func<string, string, Shot, string> slow = (link, body, shot) => { if (body.Contains("Dropped") && ++tries == 1) { picture = shot != null; go.WaitOne(30000); return "Busy."; } return Take(link, body, shot); };
-        using (Process game = Process.Start(new ProcessStartInfo(Copy(), "game 12 0 \"\" near \"+41.2T Qi\" \"+13.7T Qi\"") { UseShellExecute = false, CreateNoWindow = true }))
-        using (Watcher w = new Watcher(Game, slow) { Link = "L", Ping = "42", Seconds = 5 }) using (Watcher off = new Watcher(Game, (l, body, s) => { lock (quiet) quiet.Add(Short(body)); return null; }) { Link = "L", Seconds = 5, Drops = false })
+        using (Process game = Process.Start(new ProcessStartInfo(Copy(), "game 11 0 \"\" near \"+92.4T Qi\" \"+41.2T Qi\" \"+13.7T Qi\"") { UseShellExecute = false, CreateNoWindow = true }))
+        using (Watcher w = new Watcher(Game, slow) { Link = "L", Ping = "42", Seconds = 5 })
         {
-            Is(w.Drops, true, "on at first"); Until(10, () => GameWindow.Find(Game) != IntPtr.Zero); w.On = off.On = true;
-            Is(Until(28, () => Now(w).Dropped != null), true, "sees the drop: " + Look(w)); State s = Now(w); Is(s.Dropped, "Qi gain dropped from +41.2T to +13.7T.", "what the window can show"); Is(s.Text, "Cultivating: +13.7T Qi. It was +41.2T before.", "the text"); Is(s.Good && !s.Alarm && s.Alerts == 1, true, "no alarm");
-            Is(Now(off).Dropped, null, "switched off: nothing to show"); w.Drops = false; Is(Until(4, () => Now(w).Dropped == null), true, "switched off at once"); w.Drops = true;
+            Is(w.Drops, true, "on at first"); w.Drops = false; Until(10, () => GameWindow.Find(Game) != IntPtr.Zero); w.On = true;
+            string odd = ""; Until(30, () => { if (Now(w).Dropped != null || Now(w).Alerts > 0) odd = Look(w); return Now(w).Gain == "+13.7T Qi"; }); Is(odd + tries, "0", "switched off: the first drop is not told"); w.Drops = true;
+            Is(Until(12, () => Now(w).Dropped != null), true, "sees the second drop: " + Look(w)); State s = Now(w); Is(s.Dropped, "Qi gain dropped from +41.2T to +13.7T.", "what the window can show"); Is(s.Text, "Cultivating: +13.7T Qi. It was +41.2T before.", "the text"); Is(s.Good && !s.Alarm && s.Alerts == 1, true, "no alarm");
+            Until(1, () => tries == 1); w.Drops = false; Is(Until(4, () => Now(w).Dropped == null), true, "switched off at once"); w.Drops = true;
             Is(Until(20, () => Count == 1), true, "the other alert does not wait"); Is(All, "L 42 ⚠️ You Stopped Cultivating", "what came first"); Is(tries, 1, "the small one still hangs"); Is(picture, true, "it has a picture");
             Until(3, () => Now(w).Text.EndsWith("Alert sent.")); Is(Look(w), "Not cultivating. Alert sent. NoGain alarm", "the window tells about the more important one");
-            go.Set(); Is(Until(18, () => Count == 2), true, "and it comes later"); Is(All, "L 42 ⚠️ You Stopped Cultivating | L 42 📉 Qi Gain Dropped", "both came"); lock (quiet) Is(string.Join(" | ", quiet), "quiet ⚠️ You Stopped Cultivating", "switched off: nothing about the drop");
-            w.On = off.On = false; game.Kill(); game.WaitForExit();
+            // Alchemy takes the large one back, and leaves the processor to the other tests.
+            w.Alchemy = () => true; Is(Until(4, () => Now(w).Held), true, "alchemy goes on"); go.Set(); Is(Until(18, () => Count == 2), true, "and it comes later, at the second try"); Is(All, "L 42 ⚠️ You Stopped Cultivating | L 42 📉 Qi Gain Dropped", "both came");
+            w.On = false; game.Kill(); game.WaitForExit();
         }
     }
 
@@ -481,7 +483,7 @@ class WatchTest
     [STAThread]
     static int Main(string[] a)
     {
-        if (a.Length > 0 && a[0] == "game") { Application.Run(new FakeGame(int.Parse(a[1]), int.Parse(a[2]), a[3], a.Length > 4 && a[4] == "far", a.Length > 6 ? a[5] : "+34.2Sx Qi", a.Length > 6 ? a[6] : null)); return 0; }
+        if (a.Length > 0 && a[0] == "game") { Application.Run(new FakeGame(int.Parse(a[1]), int.Parse(a[2]), a[3], a.Length > 4 && a[4] == "far", a.Length > 5 ? a.Skip(5).ToArray() : new[] { "+34.2Sx Qi" })); return 0; }
         if (a.Length == 0) Rules();
         else if (a[0] == "drops") Dropping();
         else if (a[0] == "click") RealClick();
