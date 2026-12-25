@@ -366,6 +366,28 @@ On VirusTotal, 10 of 68 engines flag version 1.1.0. The other 58 detected nothin
 - `MSIL` is the kind of code that every C# program is made of. The label names a broad family, not something that this app does.
 - The app is new and not signed. It also takes pictures of a window, sends them to Discord, presses keys and clicks, and records them for a macro. Harmful programs do such things too. Here they are the features of the app, and they only do what this page describes.
 
+### What VirusTotal Lists Under Behavior
+
+The [Behavior](https://www.virustotal.com/gui/file/dd2c93967c7040ed2e19ceeb0a63cc6f921551be4a87b0805e94adcaeb1a9ffa/behavior) page lists what a program is able to do, and describes it as if every program were harmful. All 18 entries have the lowest level, "info". This is what the ones that sound bad mean here:
+
+| VirusTotal says | What it is in this app |
+|---|---|
+| **Keylogging, Input Capture**, register raw input devices | The macro recorder and the hotkeys. Keys are recorded only after you press **Record** or its key, and only while Roblox is in front. A macro stays in the `macros` folder on your PC and is never sent. |
+| **Send Data, HTTP Communication, C2 Communication** | The alerts and pill cards, sent to your own Discord webhook. Without a webhook link the app sends nothing. |
+| **Encrypt Data** (DPAPI), **Base64** | Your webhook link is stored encrypted in `settings.txt`. |
+| **Obfuscated Files** | The same Base64. The code is not hidden or packed. |
+| **Application Window and Process Discovery** | The app looks for the window of Roblox. |
+| **System Owner/User Discovery, Account Discovery** | It reads your Windows name only to blank it out in its own log. |
+| **Create Process** | The **GitHub** button opens this page in your browser. |
+| **Clipboard Modification** | The buttons that copy the log and my Discord username. |
+| **Create, Read, Write, Move and Delete File** | Your settings and your saved macros. |
+| **Hide graphical window** | Anti AFK opens a minimized Roblox and minimizes it again. |
+| **Analysis Tool Discovery** | A match with some text in the file. The app does not look for such tools. |
+
+VirusTotal found no network traffic, no dropped files and no matches with its attack rules (IDS and Sigma). That says little, because the app closed with an error in the one sandbox that had finished on December 25, 2026.
+
+**Is it safe?** Yes, for what this page describes. The app has no code that steals passwords or files, reads the memory of other programs, installs itself or starts with Windows. You do not have to take my word for it: everything is in the source.
+
 **What you can do**
 
 - **Check it.** The full source is in this repository, and you can [build the app yourself](#build-from-source).
