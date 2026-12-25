@@ -66,6 +66,9 @@ A **Dao Protector** (护道者) is the one who stands guard while someone else c
 
 The app is not signed, so Windows may show a warning when you open it for the first time.
 
+> [!WARNING]
+> **Some antivirus programs flag version 1.0.0**, BitDefender among them, and may block or delete the download. Microsoft Defender did not flag it in the scan. This looks like a false alarm. [Why, and what you can do](#why-antivirus-programs-flag-it).
+
 ## The Window
 
 **Cultivation** and **Alchemy** at the top switch between the two parts. **Start** and **Stop** belong to the part that is open, and the other one goes on. The badge on each of the two buttons shows how it is doing: gray is off, in color is running, and blinking red needs a look.
@@ -241,7 +244,7 @@ flowchart LR
     H --> I[Pill card in Discord]
 ```
 
-**Cultivation:** the app takes a picture of the game window with **Windows Graphics Capture** and reads it with the **OCR that is built into Windows**. It tries several color filters, because Qi is light blue and Physique is orange. Two readings within 10 seconds count as a gain, so a single mistake does not matter.
+**Cultivation:** the app takes a picture of the game window with **Windows Graphics Capture** and reads it with the **OCR that is built into Windows**. It looks for the small icon next to each gain, cuts out that line, cleans it and reads it several times until two readings agree. Without an icon in sight, it reads the whole area with several color filters. Two readings within 10 seconds count as a gain, so a single mistake does not matter.
 
 **Alchemy:** the app measures the closing ring several times, calculates when it will meet the circle, and presses Space shortly before that. How long before depends on the speed of the ring, and the app corrects it from the words Perfect and Good that it reads. It sends normal key presses, mouse moves and clicks.
 
@@ -278,7 +281,34 @@ For the best result:
 - **Your webhook link is encrypted** in `settings.txt`, next to the app, for your Windows account. Never share that file.
 - **No tracking.** The app contacts nothing but your own Discord webhook.
 
-VIRUSTOTAL
+## Why Antivirus Programs Flag It
+
+On VirusTotal, 11 of 69 engines flag version 1.0.0. The other 58 detected nothing, including Microsoft, Kaspersky, ESET, Malwarebytes, Avast and Sophos. Scanned on December 25, 2026.
+
+| Engine | Label |
+|---|---|
+| BitDefender, ALYac, eScan, GData, VIPRE | `IL:Trojan.MSILZilla.277366` |
+| Emsisoft | `IL:Trojan.MSILZilla.277366 (B)` |
+| Arcabit | `IL:Trojan.MSILZilla.D43B76` |
+| CTX | `Exe.trojan.msilzilla` |
+| Bkav Pro | `W32.Malware.2BDF1947` |
+| SecureAge | `Malicious` |
+| Trapmine | `Suspicious.low.ml.score` |
+
+**Why this looks like a false alarm**
+
+- Eight of the eleven give almost the same label. Several of these programs use the engine of BitDefender, so this is mostly one opinion that is counted many times.
+- `MSIL` is the kind of code that every C# program is made of. The label names a broad family, not something that this app does.
+- The app is new and not signed. It also takes pictures of a window, sends them to Discord, presses keys and clicks. Harmful programs do such things too. Here they are the features of the app, and they only do what this page describes.
+
+**What you can do**
+
+- **Check it.** The full source is in this repository, and you can [build the app yourself](#build-from-source).
+- **Do not turn your antivirus off for it.** If you are not sure, do not use the app.
+
+[Full report for version 1.0.0](https://www.virustotal.com/gui/file/fb954d45132d1a31bc0da9f89b54594f0764d33986459ea67506afb28788261a). Only a file with this SHA-256 is the original:
+
+`fb954d45132d1a31bc0da9f89b54594f0764d33986459ea67506afb28788261a`
 
 ## Good to Know
 
@@ -319,6 +349,7 @@ powershell -ExecutionPolicy Bypass -File build.ps1
 | `src/watch/IWatcher.cs` | What the window and the watch tell each other |
 | `src/watch/Screen.cs` | Cultivation: takes and reads the pictures |
 | `src/watch/Mouse.cs` | The right-click for Anti AFK |
+| `test/water/` | Pictures of hard grounds, such as water and ice, for the tests |
 | `docs/emblem.py` | Cuts the pictures in `docs/art/` into those layers (needs Python, Pillow and NumPy) |
 | `docs/make.py` | Makes the pictures on this page (needs Python, Pillow and NumPy, and the pictures from the tests) |
 
