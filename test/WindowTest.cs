@@ -278,11 +278,12 @@ static class WindowTest
                 Console.WriteLine(good + " good, " + bad + " bad"); return bad + errors;
             }
             if (args.Length > 3 && args[0] == "measure") { Measure(int.Parse(args[1]), args[2] == "runs", args[3] == "on", args.Length > 4); return errors; }
+            if (args.Length > 1 && args[0] == "show") { Showreel(Path.GetFullPath(args[1])); return errors; }
             if (args.Length > 1 && args[0] == "fade") { FadeFilm(Path.GetFullPath(args[1])); return errors; }
             // Only the pictures.
             if (args.Length > 0 && args[0] == "dots") { WholeDots(); Console.WriteLine(good + " good, " + bad + " bad"); return bad; }
             if (args.Length > 0 && args[0] == "pictures") { foreach (int size in args.Length > 1 ? args.Skip(1).Select(int.Parse) : new[] { 100, 150, 200 }) Pictures(size); Console.WriteLine(good + " good, " + bad + " bad"); return bad + errors; }
-            SettingsSurvive(); Buttons(); Modes(); Badges(); Cultivate(); KeepAwake(); Together(); Left(); Alerts(); LinkRow(); Story(); Allowed(); HotKeys(); Rebind(); Macros(); Recorder(); Rounds(); OneAtATime(); LongWait(); StopKeys(); MacroKeys(); MacroSettings(); Settings0(); Performance(); About(); Middles(); SmallShape(); SmallWords(); SmallKeys(); SmallPlace(); SmallFade(); Shelf(); CheckView(); Notes(); Counts(); Hidden.Ghost = true; Minimized(); Parts(); StoryCost(); Cost(); MacroCost(); SmallCost(); PerformanceCost(); Hidden.Ghost = false; Closing(); Covered(); OnlyOne(); Sizes(); Controls();
+            SettingsSurvive(); Buttons(); Modes(); Badges(); Cultivate(); KeepAwake(); Together(); Left(); Alerts(); LinkRow(); Story(); Allowed(); HotKeys(); Rebind(); Macros(); Recorder(); Rounds(); OneAtATime(); LongWait(); StopKeys(); MacroKeys(); MacroSettings(); Settings0(); Performance(); About(); Middles(); SmallShape(); SmallWords(); SmallKeys(); SmallPlace(); SmallFade(); Transitions(); Shelf(); CheckView(); Notes(); Counts(); Hidden.Ghost = true; Minimized(); Parts(); StoryCost(); Cost(); MacroCost(); SmallCost(); PerformanceCost(); Hidden.Ghost = false; Closing(); Covered(); OnlyOne(); Sizes(); Controls();
             Links(); Cards(); Sending(); Internet(); WholeDots(); PillsInWindow();
             foreach (int size in new[] { 100, 150, 200 }) Pictures(size);
         }
@@ -983,30 +984,105 @@ static class WindowTest
     /// <summary>The short fade when the shape changes.</summary>
     static void SmallFade()
     {
-        using (Hidden a = OpenWatch())
+        double now = 0; Func<double> real = Glide.Clock; Glide.Clock = () => now; Action<double> go = t => { now += t; Glide.Next(); };
+        try
         {
-            a.Smooth = true; a.start.PerformClick(); Look(a, Gain(a)); Size large = a.Size; a.shape.PerformClick(); Is(!a.Mini && a.Pace == 15, "first it fades out: " + a.Pace); a.shape.PerformClick(); double from = a.Time; a.After(.03); Is(!a.Mini && a.Size == large && a.Seams.Last() > 60 && a.Seams.Last() < 200, "half way out: " + a.Seams.Last());
-            Hit(a, Keys.F6); Is(a.P.On && a.mode == App.Refine, "a hotkey works meanwhile"); while (a.Pace == 15 && a.Time < from + 1) a.After(.015); Is(a.Mini && a.Height == 56 && a.Time - from <= .22, "small after " + (a.Time - from).ToString("0.000") + " s"); Same(a.Seams.Last(), 255, "all of it can be seen"); Is(a.Seams.Contains(0), "it changed while nobody saw it"); Is(a.G.On && a.G.Starts == 1, "what runs goes on");
-            int steps = a.Seams.Count; for (int n = 0; n < 50; n++) a.After(.066); Same(a.Seams.Count, steps, "nothing of it goes on afterwards"); Is(a.Pace > 15, "and the clock is calm again: " + a.Pace);
-            // The other way in the middle, and what needs the large window at once.
-            a.Shrink(false); a.After(.03); a.Shrink(true); for (int n = 0; n < 30; n++) a.After(.015); Is(a.Mini && a.Seams.Last() == 255, "changed his mind"); a.Shrink(false); a.After(.03); a.Gear(true); Is(a.Setup && !a.Mini && a.Seams.Last() == 255, "the settings do not wait"); a.Gear(false); for (int n = 0; n < 30; n++) a.After(.015); Is(!a.Mini && a.Pace > 15, "and nothing comes later");
-            a.Seams.Clear(); a.calm.Checked = true; a.Shrink(true); Is(a.Mini && a.Seams.Count == 0 && a.Pace >= 250, "Performance Mode: at once, without a fade: " + a.Pace); a.calm.Checked = false; a.Shrink(false); a.After(.03); a.Close(); Same(errors, 0, "closing in the middle");
+            using (Hidden a = OpenWatch())
+            {
+                a.Smooth = true; a.start.PerformClick(); Look(a, Gain(a)); Size large = a.Size; Point corner = new Point(a.Right, a.Top); while (Glide.Count > 0) go(.1);
+                a.shape.PerformClick(); Is(a.Mini && a.veil != null && a.veil.At.Size == large && a.veil.Alpha == 255, "the picture of the large window lies over the bar at first"); Same(a.Seams.Last(), 0, "and the bar cannot be seen yet");
+                List<int> high = new List<int>(); bool right = true; for (int n = 0; n < 17; n++) { go(.02); if (a.veil == null) break; high.Add(a.veil.At.Height); right &= a.veil.At.Right == corner.X && a.veil.At.Top == corner.Y; }
+                Is(right, "the corner stays where it is"); Is(high.Count == 17 && high.Zip(high.Skip(1), (x, y) => x >= y).All(x => x), "it only gets smaller: " + string.Join(" ", high)); Is(high.Distinct().Count() > 8, "in many steps"); Same(high.Last(), a.Height, "down to the bar");
+                Is(a.veil != null && a.Seams.Last() == 255, "the bar is there before the picture goes"); go(.05); Is(a.veil == null && Glide.Count == 0, "then the picture is gone, and nothing goes on"); Is(a.G.On && a.G.Starts == 1, "what runs goes on");
+                // The other way in the middle.
+                a.Shrink(false); go(.06); Rectangle half = a.veil.At; Is(half.Height > 60 && half.Height < large.Height, "half way: " + half); a.Seams.Clear(); a.Shrink(true); Is(a.Mini && a.veil.At == half, "it turns around where it is"); Is(a.Seams.All(x => x == 0), "and the window behind the picture does not flash"); for (int n = 0; n < 30; n++) go(.02); Is(a.Mini && a.veil == null && a.Seams.Last() == 255, "changed his mind");
+                a.Shrink(false); go(.03); Hit(a, Keys.F6); Is(a.P.On, "a hotkey works meanwhile"); Hit(a, Keys.F6); a.Shrink(true); a.Gear(true); Is(a.Setup && !a.Mini && a.Seams.Last() == 255, "the settings bring the large window back at once"); a.Gear(false); while (Glide.Count > 0) go(.1);
+                a.Seams.Clear(); a.calm.Checked = true; a.Shrink(true); Is(a.Mini && a.Seams.Count == 0 && a.veil == null && Glide.Count == 0, "Performance Mode: at once, without a transition"); a.calm.Checked = false; a.Shrink(false); go(.03); a.Close(); go(.02); Is(a.veil == null && Glide.Count == 0, "closing in the middle"); Same(errors, 0, "no error");
+            }
         }
+        finally { Glide.Clock = real; }
     }
 
-    /// <summary>Films a real fade from the screen, so that a flicker can be seen: test\WindowTest.exe fade <folder>. It shows the window for a moment in the corner of the screen.</summary>
+    /// <summary>Tabs, pages, the settings, switches and buttons change softly, and in Performance Mode at once.</summary>
+    static void Transitions()
+    {
+        double now = 0; Func<double> real = Glide.Clock; Glide.Clock = () => now; Action<double> go = t => { now += t; Glide.Next(); }; Action rest = () => { for (int n = 0; n < 20; n++) go(.1); };
+        try
+        {
+            using (Hidden a = OpenWatch())
+            {
+                Action<string, Action> soft = (name, change) =>
+                {
+                    rest(); Is(a.veil == null && Glide.Count == 0, name + ": quiet before"); change(); Is(a.veil != null && a.veil.Alpha == 255 && a.veil.At == a.Bounds, name + ": the old look lies over the new one");
+                    List<int> seen = new List<int>(); while (a.veil != null && seen.Count < 50) { seen.Add(a.veil.Alpha); go(.02); }
+                    Is(seen.Count >= 8 && seen.Count <= 14 && seen.Zip(seen.Skip(1), (x, y) => x >= y).All(x => x), name + ": it fades evenly: " + string.Join(" ", seen)); Is(Glide.Count == 0, name + ": then nothing goes on");
+                };
+                a.Smooth = true;
+                soft("tab", () => a.modes[App.Refine].PerformClick()); Same(a.mode, App.Refine, "the tab"); soft("page", () => a.Turn(App.Discord)); soft("settings", () => a.gear.PerformClick()); Is(a.Setup, "the settings"); soft("back", () => a.back.PerformClick()); soft("macro", () => a.Go(App.Mimic));
+                a.Go(App.Mimic); Is(a.veil == null, "the same tab again changes nothing");
+                a.Go(App.Refine); go(.05); int left = a.veil.Alpha; a.Go(App.Cultivate); Is(left < 255 && a.veil.Alpha == 255 && a.mode == App.Cultivate, "one after the other"); Point was = a.Location; a.Location = new Point(was.X + 30, was.Y + 10); go(.02); Is(a.veil.At.Location == a.Location, "it moves with the window"); a.Location = was; rest();
+                // Something fails in the middle: the picture still goes away.
+                try { a.Blend(() => { throw new InvalidOperationException(); }); } catch (InvalidOperationException) { } rest(); Is(a.veil == null && Glide.Count == 0, "a failure does not leave the picture there");
+                // The knob slides, and its colors with it.
+                a.Gear(true); rest(); bool on = a.record.Checked; double from = on ? 1 : 0; a.record.Checked = !on; Same(a.record.At, from, "the knob begins where it was"); go(.05); Is(a.record.At > 0 && a.record.At < 1, "it slides: " + a.record.At); rest(); Same(a.record.At, 1 - from, "and gets there"); a.record.Checked = on; rest(); a.Gear(false); rest();
+                // A button under the mouse.
+                Bitmap dark = Shot(a.start); Mouse(a.start, "OnMouseEnter"); Is(Glide.Count == 1, "a button glows softly"); Bitmap first = Shot(a.start); go(.06); Bitmap half = Shot(a.start); rest(); Bitmap lit = Shot(a.start);
+                Is(Far(dark, first) <= 2, "it begins with the old look: " + Far(dark, first)); Is(Far(dark, half) > 2 && Far(half, lit) > 2 && Far(half, lit) < Far(dark, lit), "half way it is between: " + Far(dark, half) + " " + Far(half, lit) + " " + Far(dark, lit)); Same(Glide.Count, 0, "then it rests"); Mouse(a.start, "OnMouseLeave"); rest(); Is(Far(dark, Shot(a.start)) == 0, "and is as before");
+                // Performance Mode.
+                a.calm.Checked = true; rest(); a.Go(App.Refine); a.Turn(App.Discord); a.Gear(true); a.record.Checked = !on; Mouse(a.back, "OnMouseEnter"); Is(a.veil == null && Glide.Count == 0 && a.record.At == 1 - from, "Performance Mode: everything at once"); a.record.Checked = on; a.Gear(false);
+                a.calm.Checked = false; a.Go(App.Cultivate); Is(a.veil != null, "and it glides again after it"); go(.05); a.calm.Checked = true; Is(a.veil == null, "turning it on ends what glides"); a.calm.Checked = false; rest(); a.Close(); Same(errors, 0, "no error");
+            }
+        }
+        finally { Glide.Clock = real; }
+    }
+    static Bitmap Shot(Control c) { Bitmap b = new Bitmap(c.Width, c.Height); c.DrawToBitmap(b, new Rectangle(Point.Empty, c.Size)); return b; }
+    static void Mouse(Control c, string what) { typeof(Control).GetMethod(what, System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).Invoke(c, new object[] { EventArgs.Empty }); }
+    /// <summary>The largest difference of one color of one pixel.</summary>
+    static int Far(Bitmap a, Bitmap b) { int far = 0; for (int y = 0; y < a.Height; y++) for (int x = 0; x < a.Width; x++) { Color c = a.GetPixel(x, y), d = b.GetPixel(x, y); far = Math.Max(far, Math.Max(Math.Abs(c.R - d.R), Math.Max(Math.Abs(c.G - d.G), Math.Abs(c.B - d.B)))); } return far; }
+
+    [DllImport("user32.dll")] static extern bool WaitMessage();
+
+    /// <summary>The same step by step in front of a dark wall, for an even film of all transitions: test\WindowTest.exe show <folder>. 25 pictures a second, and nothing else of the screen is in them.</summary>
+    static void Showreel(string folder)
+    {
+        Directory.CreateDirectory(folder); double now = 0; Func<double> real = Glide.Clock; Glide.Clock = () => now; Rectangle d = Screen.PrimaryScreen.WorkingArea; const int Edge = 20, Fast = 25; int count = 0;
+        using (Form wall = new Form { FormBorderStyle = FormBorderStyle.None, StartPosition = FormStartPosition.Manual, ShowInTaskbar = false, BackColor = Color.FromArgb(24, 25, 28), Bounds = new Rectangle(d.Right - 440 - 2 * Edge, d.Bottom - App.High - 2 * Edge, 440 + 2 * Edge, App.High + 2 * Edge) })
+        using (Hidden a = OpenWatch())
+        {
+            a.Desk = d; a.Location = new Point(wall.Left + Edge, wall.Top + Edge); SetWindowPos(a.Handle, (IntPtr)(-1), 0, 0, 0, 0, 0x13); SetWindowPos(wall.Handle, a.Handle, 0, 0, 0, 0, 0x53); a.Smooth = a.Real = true; a.start.PerformClick(); Pump(300);
+            int n = 0;
+            Action<double> film = seconds =>
+            {
+                for (double end = now + seconds - .001; now < end;)
+                {
+                    now += 1.0 / Fast; a.Time = 100 + now; if (n++ % 25 == 0) Look(a, Gain(a)); Glide.Next(); a.Tick(); Application.DoEvents(); DwmFlush(); DwmFlush();
+                    using (Bitmap b = new Bitmap(wall.Width, wall.Height)) { using (Graphics g = Graphics.FromImage(b)) g.CopyFromScreen(wall.Location, Point.Empty, wall.Size); b.Save(Path.Combine(folder, count++.ToString("000") + ".png"), ImageFormat.Png); }
+                }
+            };
+            film(1); a.Go(App.Refine); film(1); a.Turn(App.Discord); film(.9); a.Turn(App.Play); film(.6); a.Go(App.Mimic); film(1); a.Gear(true); film(.8); a.record.Checked = !a.record.Checked; film(.7); a.record.Checked = !a.record.Checked; film(.6); a.Gear(false); film(.7); a.Go(App.Cultivate); film(.9); a.Shrink(true); film(1.4); a.Shrink(false); film(1);
+            a.Close();
+        }
+        Glide.Clock = real; Console.WriteLine(count + " pictures");
+    }
+    [DllImport("dwmapi.dll")] static extern int DwmFlush();
+
+    /// <summary>Films the real transitions from the screen, so that a flicker can be seen, and says how even they are: test\WindowTest.exe fade <folder>. It shows the window for a moment in the corner of the screen.</summary>
     static void FadeFilm(string folder)
     {
         Directory.CreateDirectory(folder); Stopwatch w = Stopwatch.StartNew(); List<Bitmap> all = new List<Bitmap>(); List<string> at = new List<string>();
         using (Hidden a = OpenWatch())
         {
             Rectangle d = Screen.PrimaryScreen.WorkingArea; a.Desk = d; a.Time = 0; a.Seconds = () => w.Elapsed.TotalSeconds; a.start.PerformClick(); Look(a, Gain(a)); a.Location = new Point(d.Right - a.Width, d.Bottom - a.Height); SetWindowPos(a.Handle, (IntPtr)(-1), 0, 0, 0, 0, 0x13); a.Smooth = a.Real = true; Pump(400);
-            foreach (bool on in new[] { true, false })
-            {
-                Rectangle r = new Rectangle(d.Right - 440, d.Bottom - App.High, 440, App.High); a.Shrink(on); double from = w.Elapsed.TotalMilliseconds;
-                while (w.Elapsed.TotalMilliseconds < from + 330) { Application.DoEvents(); Bitmap b = new Bitmap(r.Width / 2, r.Height / 2); using (Bitmap one = new Bitmap(r.Width, r.Height)) using (Graphics g = Graphics.FromImage(one)) using (Graphics h = Graphics.FromImage(b)) { at.Add((on ? "small " : "large ") + (w.Elapsed.TotalMilliseconds - from).ToString("000")); g.CopyFromScreen(r.Location, Point.Empty, r.Size); h.DrawImage(one, 0, 0, b.Width, b.Height); } all.Add(b); }
-                Pump(150);
-            }
+            KeyValuePair<string, Action>[] acts = { new KeyValuePair<string, Action>("tab", () => a.Go(App.Refine)), new KeyValuePair<string, Action>("page", () => a.Turn(App.Discord)), new KeyValuePair<string, Action>("settings", () => a.Gear(true)), new KeyValuePair<string, Action>("switch", () => a.record.Checked = !a.record.Checked), new KeyValuePair<string, Action>("back", () => a.Gear(false)), new KeyValuePair<string, Action>("small", () => a.Shrink(true)), new KeyValuePair<string, Action>("large", () => a.Shrink(false)) };
+            foreach (bool film in new[] { false, true })
+                foreach (KeyValuePair<string, Action> act in acts)
+                {
+                    Rectangle r = new Rectangle(d.Right - 440, d.Bottom - App.High, 440, App.High); double from = w.Elapsed.TotalMilliseconds, last = 0; List<double> gaps = new List<double>(); Glide.Run(() => { double t = w.Elapsed.TotalMilliseconds - from; if (last > 0) gaps.Add(t - last); last = t; return t < 260; });
+                    TimeSpan busy = Process.GetCurrentProcess().TotalProcessorTime; act.Value(); double first = w.Elapsed.TotalMilliseconds - from;
+                    if (!film) { using (System.Windows.Forms.Timer end = new System.Windows.Forms.Timer { Interval = 100, Enabled = true }) while (w.Elapsed.TotalMilliseconds < from + 400) { WaitMessage(); Application.DoEvents(); } Console.WriteLine(act.Key + ": begins after " + first.ToString("0") + " ms, " + gaps.Count + " steps, the longest wait " + gaps.Max().ToString("0") + " ms, work " + (Process.GetCurrentProcess().TotalProcessorTime - busy).TotalMilliseconds.ToString("0") + " ms"); continue; }
+                    while (w.Elapsed.TotalMilliseconds < from + 330) { Application.DoEvents(); Bitmap b = new Bitmap(r.Width / 2, r.Height / 2); using (Bitmap one = new Bitmap(r.Width, r.Height)) using (Graphics g = Graphics.FromImage(one)) using (Graphics h = Graphics.FromImage(b)) { at.Add(act.Key + " " + (w.Elapsed.TotalMilliseconds - from).ToString("000")); g.CopyFromScreen(r.Location, Point.Empty, r.Size); h.DrawImage(one, 0, 0, b.Width, b.Height); } all.Add(b); }
+                    Pump(150);
+                }
             a.Close();
         }
         for (int n = 0; n < all.Count; n++) all[n].Save(Path.Combine(folder, n.ToString("000") + " " + at[n] + ".png"), ImageFormat.Png); Console.WriteLine(all.Count + " pictures, focus " + focus);

@@ -26,32 +26,72 @@ public partial class App
     Point corner, put = new Point(int.MinValue, 0);
     internal virtual Rectangle Free(Rectangle near) { return Screen.FromRectangle(near).WorkingArea; }
 
-    // The change of the shape is a short fade: out, then the window changes while nobody sees it, then in. Windows would show half drawn pictures if it grew step by step.
-    const double Out = .06, In = .11;
-    /// <summary>Since when it fades, or -1. `aim`: the shape that it will have. `turned`: it has it already. `seen`: how much of the window can be seen now, up to 1.</summary>
-    double fadeAt = -1, seen = 1;
-    bool aim, turned;
-    internal virtual bool Glides { get { return !Still && Visible && WindowState == FormWindowState.Normal; } }
+    // ---- Transitions. A picture of the old look lies over the window, and what is below it is already new. So nobody sees anything half drawn.
 
+    internal const double BlendTime = .24, MorphTime = .32;
+    internal virtual bool Glides { get { return !Still && Visible && WindowState == FormWindowState.Normal; } }
+    bool ILively.Lively { get { return Glides && !changing; } }
+    /// <summary>`changing`: the window gets its new look now. `morphs`: it changes its shape, and not only what is in it.</summary>
+    bool changing, morphs, glides;
+    internal Phantom veil;
+    /// <summary>The old look, the new look, and the mix of both that can be seen. Only `former` is there while a page changes.</summary>
+    Sheet former, latter, mix;
+    double veilAt;
+    Rectangle origin;
+
+    /// <summary>Changes what is in the window. The old look fades away over it.</summary>
+    internal void Blend(Action change)
+    {
+        if (changing || morphs || !Glides) { change(); return; }
+        Sheet now = Seen(); Phantom p = new Phantom(this); p.Show(now, 0, Bounds, 255); Clear(); veil = p; former = now;
+        changing = true; try { change(); Redraw(); } finally { changing = false; Roll(); }
+    }
+    /// <summary>What the user sees now. In the middle of another transition that is a mix, so that nothing jumps.</summary>
+    Sheet Seen() { Sheet s = Sheet.Of(this); if (veil != null && former != null && former.Width == s.Width) s.Take(former, 0, veil.Alpha); return s; }
     /// <summary>The user wants the small bar, or the large window. In Performance Mode it is there at once.</summary>
     internal void Shrink(bool on)
     {
-        if (on == (fadeAt >= 0 ? aim : Mini)) return;
+        if (on == Mini) return;
         if (!Glides) { Reshape(on); return; }
-        // In the middle of a fade it turns around where it is.
-        aim = on; turned = on == Mini; fadeAt = Seconds() - (turned ? In * seen : Out * (1 - seen)); clock.Interval = 15;
+        // It turns around where it is.
+        Rectangle from = morphs ? veil.At : Bounds; Sheet seen = morphs ? mix : Seen(); mix = null;
+        Size all = new Size(P0(W), P0(High)); Phantom p = new Phantom(this); p.Show(seen, seen.Width - from.Width, from, 255);
+        morphs = false; Clear(); veil = p; morphs = true; origin = from;      // the window itself stays unseen, if it was
+        Veil(0);
+        changing = true; try { Turn0(on); Redraw(); } catch { Clear(); throw; } finally { changing = false; }
+        all = new Size(Math.Max(Math.Max(all.Width, Width), seen.Width), Math.Max(Math.Max(all.Height, Height), seen.Height));
+        former = Canvas(all, seen); latter = Canvas(all, Sheet.Of(this)); mix = new Sheet(all.Width, all.Height);
+        Roll();
     }
-    /// <summary>The next step of the fade. It hangs on the clock of the window, so everything else goes on meanwhile.</summary>
-    void Fade()
+    int P0(float size) { return (int)Math.Ceiling(size * full); }
+    /// <summary>A picture in the top right corner of a dark one, because the window keeps that corner.</summary>
+    static Sheet Canvas(Size all, Sheet s) { Sheet c = new Sheet(all.Width, all.Height); c.Fill(Ink.Back); c.Take(s, all.Width - s.Width, 255); s.Dispose(); return c; }
+    /// <summary>Everything is drawn now, not a little later.</summary>
+    void Redraw() { Update(); foreach (Control c in Controls) if (c.Visible) c.Update(); }
+    void Roll() { veilAt = Glide.Clock(); if (!glides) { glides = true; Glide.Run(Unveil); } }
+    bool Unveil()
     {
-        if (fadeAt < 0) return;
-        double t = Seconds() - fadeAt;
-        if (!turned && t < Out) { seen = 1 - t / Out; Veil((int)(255 * seen)); return; }
-        if (!turned) { seen = 0; Veil(0); turned = true; Turn0(aim); fadeAt = Seconds(); return; }
-        if (t < In) { seen = t / In; Veil((int)(255 * seen)); } else Clear();
+        if (veil == null || gone) return glides = false;
+        double t = (Glide.Clock() - veilAt) / (morphs ? MorphTime : BlendTime);
+        if (!Glides || t >= 1 && !morphs || !morphs && former.Width != Width) { Clear(); return glides = false; }
+        if (!morphs) { veil.Show(former, 0, Bounds, (int)(255 * (1 - Glide.Even(t)))); return true; }
+        // The window is there again below the last picture, and a moment later the picture goes.
+        if (t >= 1.15) { Clear(); return glides = false; }
+        double way = Glide.Ease(t); Rectangle to = Bounds; Func<int, int, int> between = (a, b) => (int)Math.Round(a + (b - a) * way);
+        int right = between(origin.Right, to.Right), wide = between(origin.Width, to.Width);
+        mix.Take(former, 0, 255); mix.Take(latter, 0, (int)(255 * Math.Min(1, way * 1.25)));
+        veil.Show(mix, mix.Width - wide, new Rectangle(right - wide, between(origin.Top, to.Top), wide, between(origin.Height, to.Height)), 255);
+        if (t >= 1) Veil(255);
+        return true;
     }
-    /// <summary>The fade is over, or something needs the window now.</summary>
-    void Clear() { if (fadeAt < 0) return; fadeAt = -1; seen = 1; Veil(255); }
+    /// <summary>The transition is over, or something needs the window now.</summary>
+    void Clear()
+    {
+        if (morphs) { morphs = false; Veil(255); }
+        if (veil != null) { veil.Dispose(); veil = null; }
+        foreach (Sheet s in new[] { former, latter, mix }) if (s != null) s.Dispose();
+        former = latter = mix = null;
+    }
     [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr h, int what);
     [DllImport("user32.dll")] static extern int SetWindowLong(IntPtr h, int what, int to);
     [DllImport("user32.dll")] static extern bool SetLayeredWindowAttributes(IntPtr h, int color, byte alpha, int how);

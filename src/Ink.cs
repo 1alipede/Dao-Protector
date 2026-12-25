@@ -71,7 +71,7 @@ enum Sign { None, Play, Dot, Stop }
 class GlowButton : Button
 {
     Color glow = Ink.Jade;
-    public Color Glow { get { return glow; } set { if (glow != value) { glow = value; Invalidate(); } } }
+    public Color Glow { get { return glow; } set { if (glow != value) { Soft(); glow = value; Invalidate(); } } }
     public bool Strong;
     /// <summary>The hotkey that does the same, in small letters, or "".</summary>
     public string Key { get { return key; } set { if (key != value) { key = value; Invalidate(); } } }
@@ -80,16 +80,24 @@ class GlowButton : Button
     public Sign Sign { get { return sign; } set { if (sign != value) { sign = value; Invalidate(); } } }
     Sign sign;
     protected bool over, down;
+    readonly Melt melt;
+    /// <summary>Call this just before the look changes, and it melts into the new one.</summary>
+    public void Soft() { if (melt != null) melt.From(); }
+    public override string Text { get { return base.Text; } set { if (base.Text != value) { Soft(); base.Text = value; } } }
     public GlowButton()
     {
+        melt = new Melt(this);
         SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer, true);
         FlatStyle = FlatStyle.Flat; BackColor = Ink.Back; Cursor = Cursors.Hand;
     }
-    protected override void OnMouseEnter(EventArgs e) { over = true; Invalidate(); base.OnMouseEnter(e); }
-    protected override void OnMouseLeave(EventArgs e) { over = down = false; Invalidate(); base.OnMouseLeave(e); }
+    protected override void OnMouseEnter(EventArgs e) { Soft(); over = true; Invalidate(); base.OnMouseEnter(e); }
+    protected override void OnMouseLeave(EventArgs e) { Soft(); over = down = false; Invalidate(); base.OnMouseLeave(e); }
     protected override void OnMouseDown(MouseEventArgs e) { down = true; Invalidate(); base.OnMouseDown(e); }
-    protected override void OnMouseUp(MouseEventArgs e) { down = false; Invalidate(); base.OnMouseUp(e); }
-    protected override void OnPaint(PaintEventArgs e)
+    protected override void OnMouseUp(MouseEventArgs e) { Soft(); down = false; Invalidate(); base.OnMouseUp(e); }
+    protected override void Dispose(bool all) { if (all) melt.Dispose(); base.Dispose(all); }
+    protected sealed override void OnPaint(PaintEventArgs e) { Draw(e); melt.Over(e.Graphics); }
+    /// <summary>How it looks now.</summary>
+    protected virtual void Draw(PaintEventArgs e)
     {
         Graphics g = e.Graphics; Ink.Smooth(g); g.Clear(Ink.Back);
         float k = Height / (sign == Sign.None ? 44f : 34f); Color glow = Enabled ? Glow : Ink.Dim;
@@ -124,7 +132,7 @@ class GlowButton : Button
 /// <summary>A small button with quiet letters, for something on the side. Always 26 high, times the scale.</summary>
 class SmallButton : GlowButton
 {
-    protected override void OnPaint(PaintEventArgs e)
+    protected override void Draw(PaintEventArgs e)
     {
         Graphics g = e.Graphics; Ink.Smooth(g); g.Clear(BackColor);
         float k = Height / 26f;
@@ -140,7 +148,7 @@ class RingButton : GlowButton
     public Action<Graphics> Picture;
     /// <summary>The mouse or the keyboard is on it.</summary>
     public bool Lit { get { return over || Focused; } }
-    protected override void OnPaint(PaintEventArgs e) { Picture(e.Graphics); }
+    protected override void Draw(PaintEventArgs e) { Picture(e.Graphics); }
 }
 
 /// <summary>One of the signs at the top right: settings, pin, small window, minimize, close. Always 32 high, times the scale.</summary>
@@ -151,7 +159,7 @@ class BarButton : GlowButton
     /// <summary>The pin: bright and upright. The gear: its page is open.</summary>
     public bool Lit;
     public BarButton(int kind) { this.kind = kind; }
-    protected override void OnPaint(PaintEventArgs e)
+    protected override void Draw(PaintEventArgs e)
     {
         Graphics g = e.Graphics; Ink.Smooth(g); g.Clear(Ink.Back);
         float k = Height / 32f; g.ScaleTransform(k, k);
@@ -186,27 +194,32 @@ class BarButton : GlowButton
 /// <summary>One of two choices, in a box with cut corners. The arrow keys go to the other one. Always 38 high, times the scale.</summary>
 class Choice : RadioButton
 {
-    bool over;
+    bool over, lit;
+    readonly Melt melt;
     public Choice()
     {
+        melt = new Melt(this);
         AutoSize = false; Cursor = Cursors.Hand; BackColor = Ink.Back;
         SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer, true);
     }
-    protected override void OnMouseEnter(EventArgs e) { over = true; Invalidate(); base.OnMouseEnter(e); }
-    protected override void OnMouseLeave(EventArgs e) { over = false; Invalidate(); base.OnMouseLeave(e); }
-    protected override void OnPaint(PaintEventArgs e)
+    protected override void OnMouseEnter(EventArgs e) { melt.From(); over = true; Invalidate(); base.OnMouseEnter(e); }
+    protected override void OnMouseLeave(EventArgs e) { melt.From(); over = false; Invalidate(); base.OnMouseLeave(e); }
+    protected override void OnCheckedChanged(EventArgs e) { melt.From(); lit = Checked; Invalidate(); base.OnCheckedChanged(e); }
+    protected override void Dispose(bool all) { if (all) melt.Dispose(); base.Dispose(all); }
+    protected override void OnPaint(PaintEventArgs e) { Draw(e); melt.Over(e.Graphics); }
+    void Draw(PaintEventArgs e)
     {
         Graphics g = e.Graphics; Ink.Smooth(g); g.Clear(Ink.Back);
         float k = Height / 38f, y = Height / 2f, x = 21 * k, d = 7 * k;
         using (GraphicsPath p = Ink.Cut(new RectangleF(1.5f * k, 1.5f * k, Width - 3 * k, Height - 3 * k), 8 * k))
         using (SolidBrush f = new SolidBrush(Ink.Panel)) using (SolidBrush on = new SolidBrush(Ink.Fade(Ink.Jade, .13)))
-        using (Pen l = new Pen(Checked ? Ink.Fade(Ink.Jade, Focused ? 1 : .6) : over || Focused ? Ink.Dim : Ink.Line, (Focused ? 2 : 1.2f) * k))
+        using (Pen l = new Pen(lit ? Ink.Fade(Ink.Jade, Focused ? 1 : .6) : over || Focused ? Ink.Dim : Ink.Line, (Focused ? 2 : 1.2f) * k))
         {
-            g.FillPath(f, p); if (Checked) g.FillPath(on, p); g.DrawPath(l, p);
+            g.FillPath(f, p); if (lit) g.FillPath(on, p); g.DrawPath(l, p);
         }
         PointF[] mark = { new PointF(x, y - d), new PointF(x + d, y), new PointF(x, y + d), new PointF(x - d, y) };
-        if (Checked) using (SolidBrush b = new SolidBrush(Ink.Jade)) g.FillPolygon(b, mark); else using (Pen p = new Pen(Ink.Dim, 1.4f * k)) g.DrawPolygon(p, mark);
-        using (Font f = Ink.Font(14 * k, true)) Ink.Spaced(g, Text.ToUpperInvariant(), f, Checked || over ? Ink.Text : Ink.Dim, 38 * k, Ink.Middle(f, y), k, 0);
+        if (lit) using (SolidBrush b = new SolidBrush(Ink.Jade)) g.FillPolygon(b, mark); else using (Pen p = new Pen(Ink.Dim, 1.4f * k)) g.DrawPolygon(p, mark);
+        using (Font f = Ink.Font(14 * k, true)) Ink.Spaced(g, Text.ToUpperInvariant(), f, lit || over ? Ink.Text : Ink.Dim, 38 * k, Ink.Middle(f, y), k, 0);
     }
 }
 
@@ -235,7 +248,7 @@ class KeyChip : GlowButton
     /// <summary>Letting go of Alt would open the menu of the window.</summary>
     protected override void WndProc(ref Message m) { if (!Waiting || m.Msg != 0x105) base.WndProc(ref m); }
 
-    protected override void OnPaint(PaintEventArgs e)
+    protected override void Draw(PaintEventArgs e)
     {
         Graphics g = e.Graphics; Ink.Smooth(g); g.Clear(Ink.Back);
         float k = Height / 36f; Color glow = Waiting ? Ink.Gold : Taken ? Ink.Warn : Glow;
@@ -262,14 +275,14 @@ class MarkButton : GlowButton
     public bool Copies;
     string say = "";
     /// <summary>What just happened, instead of the word. "" when that is over.</summary>
-    public string Say { get { return say; } set { if (say != value) { say = value; Invalidate(); } } }
+    public string Say { get { return say; } set { if (say != value) { Soft(); say = value; Invalidate(); } } }
     /// <summary>A click with the mouse leaves the focus here, so the focus alone counts only for the keyboard.</summary>
     bool Lifted { get { return over || Focused && ShowFocusCues; } }
     public string Shown { get { return say != "" ? say : Lifted && Lift != "" ? Lift : Text; } }
     const float Start = 38, Letters = 13.5f;
     /// <summary>How much stays free at the right of this word.</summary>
     internal float Room(string text) { float k = Height / 36f; using (Graphics g = CreateGraphics()) using (Font f = Ink.Font(Letters * k, true)) return Width - (Copies ? 31 : 13) * k - Start * k - Ink.Wide(g, text, f, .2f * k); }
-    protected override void OnPaint(PaintEventArgs e)
+    protected override void Draw(PaintEventArgs e)
     {
         Graphics g = e.Graphics; Ink.Smooth(g); g.Clear(Ink.Back); float k = Height / 36f; bool lit = Lifted, done = say == "Copied"; Color c = say == "" ? Glow : done ? Ink.Jade : Ink.Warn;
         using (GraphicsPath p = Ink.Cut(new RectangleF(1.5f * k, 1.5f * k, Width - 3 * k, Height - 3 * k), 8 * k))
@@ -295,11 +308,11 @@ class TabButton : GlowButton
     public void Set(bool lit, int number, bool wrong)
     {
         if (this.lit == lit && this.number == number && this.wrong == wrong && AccessibleName != null) return;
-        this.lit = lit; this.number = number; this.wrong = wrong;
+        Soft(); this.lit = lit; this.number = number; this.wrong = wrong;
         AccessibleName = Text + " Page" + (number > 0 ? ", " + number : "") + (lit ? ", open" : "") + (wrong ? ", needs a look" : "");
         Invalidate();
     }
-    protected override void OnPaint(PaintEventArgs e)
+    protected override void Draw(PaintEventArgs e)
     {
         Graphics g = e.Graphics; Ink.Smooth(g); g.Clear(Ink.Back);
         float k = Height / 30f; Color c = wrong ? Ink.Warn : lit ? Glow : Ink.Dim;
@@ -332,6 +345,7 @@ class ModeTab : GlowButton
         string name = Text + ", " + words + (lit ? ", open" : "");
         if (AccessibleName != name) AccessibleName = name;
         if (this.lit == lit && this.light == light && this.bright == bright) return;
+        if (this.lit != lit || this.light != light) Soft();      // but the beat of the red light stays hard
         this.lit = lit; this.light = light; this.bright = bright;
         Invalidate();
     }
@@ -362,7 +376,7 @@ class ModeTab : GlowButton
     void Drop() { for (int n = 0; n < signs.Length; n++) if (signs[n] != null) { signs[n].Dispose(); signs[n] = null; } }
     protected override void Dispose(bool all) { if (all) Drop(); base.Dispose(all); }
 
-    protected override void OnPaint(PaintEventArgs e)
+    protected override void Draw(PaintEventArgs e)
     {
         Graphics g = e.Graphics; Ink.Smooth(g); g.Clear(Ink.Back);
         float k = Height / 40f;
@@ -388,14 +402,32 @@ class Toggle : CheckBox
         AutoSize = false; Cursor = Cursors.Hand; BackColor = Ink.Back;
         SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer, true);
     }
+    /// <summary>Where the knob is: 0 for off, 1 for on. It slides.</summary>
+    internal double At { get; private set; }
+    double from, since;
+    bool runs;
+    protected override void OnCheckedChanged(EventArgs e)
+    {
+        from = At; since = Glide.Clock();
+        if (!Glide.May(this)) At = Checked ? 1 : 0; else if (!runs) { runs = true; Glide.Run(Step); }
+        Invalidate(); base.OnCheckedChanged(e);
+    }
+    /// <summary>The color between off and on.</summary>
+    Color Blend(Color off, Color on) { return At <= 0 ? off : At >= 1 ? on : Color.FromArgb((int)(off.A + (on.A - off.A) * At), (int)(off.R + (on.R - off.R) * At), (int)(off.G + (on.G - off.G) * At), (int)(off.B + (on.B - off.B) * At)); }
+    bool Step()
+    {
+        double t = !IsDisposed && Glide.May(this) ? (Glide.Clock() - since) / Melt.Time : 1; At = from + ((Checked ? 1 : 0) - from) * Glide.Ease(t);
+        if (!IsDisposed) Invalidate();
+        return runs = t < 1;
+    }
     protected override void OnPaint(PaintEventArgs e)
     {
         Graphics g = e.Graphics; Ink.Smooth(g); g.Clear(Ink.Back);
-        float k = Height / 36f, y = Height / 2f, x = Checked ? 38 * k : 18 * k;
+        float k = Height / 36f, y = Height / 2f, x = (float)(18 + 20 * At) * k;
         using (GraphicsPath p = Ink.Cut(new RectangleF(1.5f * k, 1.5f * k, Width - 3 * k, Height - 3 * k), 8 * k)) using (SolidBrush f = new SolidBrush(Ink.Panel)) using (Pen l = new Pen(Focused ? glow : Ink.Line, (Focused ? 2 : 1.2f) * k)) { g.FillPath(f, p); g.DrawPath(l, p); }
-        using (Pen back = new Pen(Checked && Enabled ? Ink.Fade(glow, .45) : Enabled ? Ink.Line : Ink.Fade(Ink.Line, .5), 12 * k) { StartCap = LineCap.Round, EndCap = LineCap.Round }) g.DrawLine(back, 18 * k, y, 38 * k, y);
-        using (SolidBrush b = new SolidBrush(!Enabled ? Ink.Line : Checked ? glow : Ink.Dim)) g.FillPolygon(b, new[] { new PointF(x, y - 9 * k), new PointF(x + 9 * k, y), new PointF(x, y + 9 * k), new PointF(x - 9 * k, y) });
-        using (Font f = Ink.Font(13 * k, true)) Ink.Spaced(g, Text.ToUpperInvariant(), f, Checked && Enabled ? Ink.Text : Ink.Dim, 58 * k, Ink.Middle(f, y), .8f * k, 0);
+        using (Pen back = new Pen(Enabled ? Blend(Ink.Line, Ink.Fade(glow, .45)) : Ink.Fade(Ink.Line, .5), 12 * k) { StartCap = LineCap.Round, EndCap = LineCap.Round }) g.DrawLine(back, 18 * k, y, 38 * k, y);
+        using (SolidBrush b = new SolidBrush(!Enabled ? Ink.Line : Blend(Ink.Dim, glow))) g.FillPolygon(b, new[] { new PointF(x, y - 9 * k), new PointF(x + 9 * k, y), new PointF(x, y + 9 * k), new PointF(x - 9 * k, y) });
+        using (Font f = Ink.Font(13 * k, true)) Ink.Spaced(g, Text.ToUpperInvariant(), f, Enabled ? Blend(Ink.Dim, Ink.Text) : Ink.Dim, 58 * k, Ink.Middle(f, y), .8f * k, 0);
         if (words != "") using (Font f = Ink.Font(12 * k)) Ink.Spaced(g, words, f, Ink.Dim, Width - 11 * k, Ink.Middle(f, y), .4f * k, 1);
     }
 }
@@ -603,7 +635,7 @@ class Picker : GlowButton
     protected override bool IsInputKey(Keys key) { return key == Keys.Left || key == Keys.Right || base.IsInputKey(key); }
     protected override void OnKeyDown(KeyEventArgs e) { if (e.KeyCode == Keys.Left) Go(-1); if (e.KeyCode == Keys.Right) Go(1); base.OnKeyDown(e); }
 
-    protected override void OnPaint(PaintEventArgs e)
+    protected override void Draw(PaintEventArgs e)
     {
         Graphics g = e.Graphics; Ink.Smooth(g); g.Clear(Ink.Back);
         float k = Unit, y = Height / 2f; bool on = over && Enabled;

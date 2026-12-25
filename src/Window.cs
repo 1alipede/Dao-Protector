@@ -170,7 +170,7 @@ class OpenMacro
 }
 
 /// <summary>The window. It only shows what the watcher, the player and the macros say, and turns them on and off. This part holds what happens, Window.Draw.cs how it looks.</summary>
-public partial class App : Form
+public partial class App : Form, ILively
 {
     enum Face { Idle, Stopped, NoEnglish, Waiting, Watching, Ring, Fire, Skip, Result }
 
@@ -430,7 +430,7 @@ public partial class App : Form
         web.Click += (s, e) => Visit(); maker.Click += (s, e) => CopyName(); Hint(web, "Opens the page of the app in your browser."); Hint(maker, "Copies the username " + MakerId + ".");
         shape.Click += (s, e) => Shrink(!Mini); wheel.Click += (s, e) => Go((mode + 1) % 3);
         gear.Click += (s, e) => Gear(!Setup); back.Click += (s, e) => Gear(false);
-        calm.CheckedChanged += (s, e) => { settings.Performance = calm.Checked; Perform(); Save(); Tick(); };
+        calm.CheckedChanged += (s, e) => { settings.Performance = calm.Checked; if (Still) Clear(); Perform(); Save(); Tick(); };
         pin.Click += (s, e) => Pin();
         hide.Click += (s, e) => WindowState = FormWindowState.Minimized;
         close.Click += (s, e) => Close();
@@ -446,6 +446,10 @@ public partial class App : Form
     {
         if (on == Setup) return;
         if (on) Reshape(false);                          // the page needs the large window now
+        Blend(() => Gear0(on));
+    }
+    void Gear0(bool on)
+    {
         Leave1(); if (waiting >= 0) Quiet();
         ActiveControl = null; Setup = gear.Lit = on; gear.Invalidate();
         ShowPage(); Invalidate(); ActiveControl = on ? (Control)back : start; Tick();
@@ -482,7 +486,8 @@ public partial class App : Form
     // ---- The modes and the pages
 
     /// <summary>Shows this mode, also the next time.</summary>
-    internal void Go(int n)
+    internal void Go(int n) { if (Setup || mode != n) Blend(() => Go0(n)); else Tick(); }
+    void Go0(int n)
     {
         Gear(false);
         if (mode != n)
@@ -508,7 +513,8 @@ public partial class App : Form
     }
     /// <summary>An explanation that shows when the mouse rests on it. A screen reader gets it too.</summary>
     void Hint(Control c, string text) { tip.SetToolTip(c, text); c.AccessibleDescription = text; }
-    internal void Turn(int n)
+    internal void Turn(int n) { if (Setup || page != n) Blend(() => Turn0(n)); else Turn0(n); }
+    void Turn0(int n)
     {
         Leave1(); Gear(false);
         open[mode] = n;
@@ -652,7 +658,7 @@ public partial class App : Form
         Tick();
     }
 
-    internal void Pin() { TopMost = settings.OnTop = pin.Lit = !pin.Lit; PinWords(); pin.Invalidate(); Save(); }
+    internal void Pin() { pin.Soft(); TopMost = settings.OnTop = pin.Lit = !pin.Lit; PinWords(); pin.Invalidate(); Save(); }
     void PinWords() { pin.AccessibleName = "Stay on Top: " + (pin.Lit ? "On" : "Off"); tip.SetToolTip(pin, pin.Lit ? "Stays on top. Click to stop that." : "Stay on top of other windows"); }
     bool Save()
     {
@@ -1011,7 +1017,6 @@ public partial class App : Form
     internal void Tick()
     {
         if (gone) return;
-        Fade();
         double t = Seconds(), past = Math.Max(0, Math.Min(1, t - last)); last = t; turn += Still ? 0 : past;
         now = player.Now;
         if (fresh >= 0 && !Down(keys[fresh])) fresh = -1;
@@ -1073,7 +1078,7 @@ public partial class App : Form
         foreach (GlowButton b in new[] { start, rec }) Say1(b, Mini ? b.AccessibleName : b.AccessibleDescription);
         Say1(this, Mini ? Note : "");
         start.Glow = on ? Ink.Bad : accent;
-        if (start.Strong != strong) { start.Strong = strong; start.Invalidate(); }
+        if (start.Strong != strong) { start.Soft(); start.Strong = strong; start.Invalidate(); }
         bool can = mode != Mimic || !tape; if (start.Enabled != can) start.Enabled = can;
         ShowMacro(tape, idle);
         if (check.Enabled == player.On) check.Enabled = !player.On;
@@ -1115,7 +1120,6 @@ public partial class App : Form
         int next = moves ? (Mini ? 66 : live ? 30 : 50) : emblem.Busy ? 50 : 250;
         // Without animations one look a second is enough. Only a brew changes faster, and a new key waits until it is let go.
         if (Still && !(mode == Refine && live) && fresh < 0) next = 1000;
-        if (fadeAt >= 0) next = 15;
         if (clock.Interval != next) clock.Interval = next;
     }
     /// <summary>The hotkey for a button, or "" while another program has it.</summary>
@@ -1126,7 +1130,7 @@ public partial class App : Form
         if (mode != Mimic) return;
         string words = tape ? "Stop" : "Record", ask = unsure != null ? "Sure?" : "Delete"; bool strong = tape || idle && saved.Length == 0, can = idle && saved.Length > 0;
         if (rec.Text != words) rec.Text = words;
-        if (rec.Strong != strong) { rec.Strong = strong; rec.Invalidate(); }
+        if (rec.Strong != strong) { rec.Soft(); rec.Strong = strong; rec.Invalidate(); }
         rec.Glow = tape ? Ink.Bad : Ink.Violet; if (rec.Enabled != (tape || idle)) rec.Enabled = tape || idle;
         MacroInfo m = doing.Mode == MacroMode.Playing ? saved.FirstOrDefault(i => i.Name == doing.Name) ?? Chosen : Chosen;
         picker.Set(m == null ? "No macros yet" : m.Name, m == null ? "" : Span(m.Milliseconds) + ", " + Inputs(m.Inputs), saved.Length > 1);
@@ -1285,7 +1289,7 @@ public partial class App : Form
     void Leave0()
     {
         if (gone) return;
-        gone = true; clock.Dispose(); tip.Dispose();
+        gone = true; Clear(); clock.Dispose(); tip.Dispose();
         if (listening != null) listening.Unregister(null);
         watcher.Dispose();                               // first, so that the end of alchemy tells it nothing
         // A recording is saved, and a macro lets go of its keys. Whatever happens there, the player ends too.
