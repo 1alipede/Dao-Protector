@@ -256,6 +256,7 @@ static class WindowTest
                 foreach (string name in args.Skip(1)) { Hidden.Ghost = name == "Minimized" || name == "Parts" || name == "Cost" || name == "MacroCost" || name == "PerformanceCost"; typeof(WindowTest).GetMethod(name, System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic).Invoke(null, null); }
                 Console.WriteLine(good + " good, " + bad + " bad"); return bad + errors;
             }
+            if (args.Length > 3 && args[0] == "measure") { Measure(int.Parse(args[1]), args[2] == "runs", args[3] == "on"); return errors; }
             // Only the pictures.
             if (args.Length > 0 && args[0] == "dots") { WholeDots(); Console.WriteLine(good + " good, " + bad + " bad"); return bad; }
             if (args.Length > 0 && args[0] == "pictures") { foreach (int size in args.Length > 1 ? args.Skip(1).Select(int.Parse) : new[] { 100, 150, 200 }) Pictures(size); Console.WriteLine(good + " good, " + bad + " bad"); return bad + errors; }
@@ -781,6 +782,41 @@ static class WindowTest
         using (Hidden a = OpenWatch(1, "performance on\r\nmode alchemy"))
         {
             a.start.PerformClick(); Status s = Some(Step.Ring); s.Perfect = 3; s.Good = 1; s.Miss = 0; s.LastGrade = "Good"; a.P.See = s; a.After(.25); Same(a.Grades, "PPPG", "every grade"); Same(a.Big, "GOOD", "the grade shows"); a.After(1.3); Same(a.Big, "RING", "and goes"); a.Close();
+        }
+    }
+
+    /// <summary>What one state costs in ten seconds, for a window that is seen and in front: test\WindowTest.exe measure <mode> <idle or runs> <on or off>. On means Performance Mode.
+    /// Each state needs its own start, because the memory of another one would count too.</summary>
+    static void Measure(int mode, bool runs, bool on)
+    {
+        Hidden.Ghost = true; File.WriteAllText(file, (on ? "performance on\r\n" : "") + "discord link x"); Process me = Process.GetCurrentProcess(); Stopwatch w = Stopwatch.StartNew();
+        using (Hidden a = Open(1, file, new Echo().With("Farm Loop")))
+        {
+            a.InFront = true; a.Seconds = () => w.Elapsed.TotalSeconds; a.Today = () => DateTime.Now; a.Go(mode); int seen = -1;
+            if (runs) a.start.PerformClick();
+            // As often as the real parts have news.
+            using (System.Threading.Timer news = new System.Threading.Timer(_ =>
+            {
+                if (!runs) return; int ms = (int)w.ElapsedMilliseconds;
+                if (mode == App.Mimic) a.M.See = Turn(1 + ms / 24000, 0, ms % 24000);
+                else if (mode == App.Cultivate) { if (ms / 1000 != seen) { seen = ms / 1000; a.G.See = Gain(a, "+13" + seen % 10 + ".8Sx Qi"); } }
+                else if (ms / 5000 % 2 == 0) { Status s = Some(Step.Ring); s.Closing = 1 - ms % 1500 / 1500.0; a.P.See = s; }
+                else { Status s = Some(Step.Fire); s.Ball = .45 + .2 * Math.Sin(ms / 400.0); s.ZoneTop = .32; s.ZoneBottom = .58; a.P.See = s; }
+            }, null, 0, 33))
+            using (System.Windows.Forms.Timer end = new System.Windows.Forms.Timer { Interval = 3000 })
+            {
+                TimeSpan from = TimeSpan.Zero; double at = 0; int drawn = 0;
+                end.Tick += (s, e) =>
+                {
+                    me.Refresh();
+                    if (at == 0) { at = w.Elapsed.TotalSeconds; from = me.TotalProcessorTime; drawn = a.Drawn; end.Interval = 10000; return; }
+                    double cpu = (me.TotalProcessorTime - from).TotalSeconds / (w.Elapsed.TotalSeconds - at);
+                    Console.WriteLine(a.modes[mode].Text + (runs ? ", runs" : ", idle") + ", Performance Mode " + (on ? "on" : "off") + ": " + (100 * cpu).ToString("0.00") + " % of one core, " + (a.Drawn - drawn) + " pictures, " + me.WorkingSet64 / 1048576 + " MB in use, " + me.PrivateMemorySize64 / 1048576 + " MB its own");
+                    Application.ExitThread();
+                };
+                end.Start(); Application.Run();
+            }
+            a.Close();
         }
     }
 
@@ -1504,6 +1540,10 @@ static class WindowTest
         PictureOf(size, "discord-wrong-link", a => { a.Turn(2); a.link.Text = "https://example.com/hook"; });
         PictureOf(size, "discord-trouble", a => { a.Turn(0); a.link.Text = Link1; a.F.Rule = (m, n) => new Answer { Code = 404 }; Play(a); a.P.See.Pills = made; a.After(.1); Until(() => a.courier.Trouble != ""); a.After(5); });
         PictureOf(size, "discord-trouble-page", a => { a.Turn(2); a.link.Text = Link1; a.F.Rule = (m, n) => new Answer(); a.trial.PerformClick(); Until(() => Note(a).Contains("reached")); a.Tick(); });
+        PictureOf(size, "still-qi", a => { a.calm.Checked = true; a.Go(App.Cultivate); Train(a, new State { Seen = true, View = View.Gain, Kind = "Qi", Gain = "+137.8Sx Qi", LastGain = Ago(0), Text = "Cultivating: +137.8Sx Qi" }); });
+        PictureOf(size, "still-watching", a => { a.calm.Checked = true; Play(a); a.After(1.3); }); PictureOf(size, "still-fire", a => { a.calm.Checked = true; Play(a); Fire(a, .45); });
+        PictureOf(size, "still-macro", a => { a.calm.Checked = true; a.M.With("Farm Loop"); a.Go(App.Mimic); a.rounds.Number = 10; a.start.PerformClick(); a.M.See = Turn(3, 10, 15000); a.After(1); });
+        PictureOf(size, "settings-key", a => { a.Gear(true); a.chips[2].PerformClick(); });
         PictureOf(size, "settings", a => a.Gear(true)); PictureOf(size, "settings-alerts-off", a => { a.alerts.Checked = false; a.Gear(true); a.calm.Checked = true; });
         PictureOf(size, "key-waiting", a => Chip(a, 0));
         PictureOf(size, "key-changed", a => Choose(a, 0, Keys.F8));

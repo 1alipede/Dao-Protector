@@ -171,6 +171,15 @@ static class EmblemTest
             if (eye == EyeMood.Asleep && pot == SignMood.Cold) Check(changes == 0, "switched off it still moves: " + changes);
             if (eye == EyeMood.Watching) Check(changes > 5, "the watching eye does not live: " + changes);
         }
+        // Performance Mode: one picture for each mood, there at once, and it is one that the living emblem shows too.
+        foreach (EyeMood eye in Eyes) foreach (SignMood pot in Pots)
+        {
+            Emblem live = In(eye, pot, 1.6), still = In(EyeMood.Watching, SignMood.Hot, 2.7); still.Tick(1, eye, pot, true); int[] first = Points(still, 32); int moved = 0;
+            for (int n = 0; n < 200; n++) if (still.Tick(.07, eye, pot, true) || still.Busy) moved++;
+            Check(moved == 0 && Points(still, 32).SequenceEqual(first), eye + " and " + pot + ": still, but it moves " + moved + " times");
+            bool known = false; for (int n = 0; n < 200 && !known; n++) { live.Tick(.05, eye, pot); known = Points(live, 32).SequenceEqual(first); }
+            Check(known, eye + " and " + pot + ": the still picture is another one than usual");
+        }
         Emblem quiet = In(EyeMood.Asleep, SignMood.Cold);
         Check(!quiet.Busy, "busy while asleep");
         quiet.Tick(.02, EyeMood.Alarm, SignMood.Cold);
