@@ -57,7 +57,10 @@ static class Ink
     public static void Smooth(Graphics g) { g.SmoothingMode = SmoothingMode.AntiAlias; g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit; g.PixelOffsetMode = PixelOffsetMode.HighQuality; }
 }
 
-/// <summary>A button with cut corners that lights up. It is always 44 high, times the scale of the window.</summary>
+/// <summary>What a button of the small window shows instead of its word.</summary>
+enum Sign { None, Play, Dot, Stop }
+
+/// <summary>A button with cut corners that lights up. It is always 44 high, times the scale of the window, or 34 with a sign.</summary>
 class GlowButton : Button
 {
     Color glow = Ink.Jade;
@@ -66,6 +69,9 @@ class GlowButton : Button
     /// <summary>The hotkey that does the same, in small letters, or "".</summary>
     public string Key { get { return key; } set { if (key != value) { key = value; Invalidate(); } } }
     string key = "";
+    /// <summary>A sign instead of the word.</summary>
+    public Sign Sign { get { return sign; } set { if (sign != value) { sign = value; Invalidate(); } } }
+    Sign sign;
     protected bool over, down;
     public GlowButton()
     {
@@ -79,14 +85,23 @@ class GlowButton : Button
     protected override void OnPaint(PaintEventArgs e)
     {
         Graphics g = e.Graphics; Ink.Smooth(g); g.Clear(Ink.Back);
-        float k = Height / 44f; Color glow = Enabled ? Glow : Ink.Dim;
-        using (GraphicsPath p = Ink.Cut(new RectangleF(1.5f * k, 1.5f * k, Width - 3 * k, Height - 3 * k), 10 * k))
+        float k = Height / (sign == Sign.None ? 44f : 34f); Color glow = Enabled ? Glow : Ink.Dim;
+        using (GraphicsPath p = Ink.Cut(new RectangleF(1.5f * k, 1.5f * k, Width - 3 * k, Height - 3 * k), (sign == Sign.None ? 10 : 7) * k))
         using (LinearGradientBrush fill = new LinearGradientBrush(ClientRectangle, Ink.Fade(glow, Strong ? (down ? .55 : over ? .95 : .82) : over ? .22 : .07), Ink.Fade(glow, Strong ? (over ? .7 : .5) : .03), 20f))
         using (Pen line = new Pen(Ink.Fade(glow, !Enabled ? .25 : over || Focused ? 1 : .55), (Focused ? 2 : 1.2f) * k))
         {
             g.FillPath(fill, p); g.DrawPath(line, p);
         }
         Color word = !Enabled ? Ink.Fade(Ink.Dim, .6) : Strong && Glow != Ink.Bad ? Color.FromArgb(6, 12, 10) : Ink.Text, small = Ink.Fade(word, !Enabled ? .4 : Strong ? .85 : .6);
+        if (sign != Sign.None)
+        {
+            float x = Width / 2f, y = Height / 2f;
+            using (SolidBrush b = new SolidBrush(sign == Sign.Dot && Enabled && !Strong ? Ink.Bad : word))
+                if (sign == Sign.Play) g.FillPolygon(b, new[] { new PointF(x - 4.5f * k, y - 6.5f * k), new PointF(x + 7 * k, y), new PointF(x - 4.5f * k, y + 6.5f * k) });
+                else if (sign == Sign.Dot) g.FillEllipse(b, x - 5.5f * k, y - 5.5f * k, 11 * k, 11 * k);
+                else g.FillRectangle(b, x - 5 * k, y - 5 * k, 10 * k, 10 * k);
+            return;
+        }
         string name = Text.ToUpperInvariant(), hot = Key.ToUpperInvariant();
         using (Font f = Ink.Font(15 * k, true)) using (Font s = Ink.Font(12 * k, true))
         {
@@ -112,10 +127,20 @@ class SmallButton : GlowButton
     }
 }
 
-/// <summary>One of the signs at the top right: settings, pin, minimize, close. Always 32 high, times the scale.</summary>
+/// <summary>The ring at the left end of the small window. The window draws it, because it knows what to show.</summary>
+class RingButton : GlowButton
+{
+    public Action<Graphics> Picture;
+    /// <summary>The mouse or the keyboard is on it.</summary>
+    public bool Lit { get { return over || Focused; } }
+    protected override void OnPaint(PaintEventArgs e) { Picture(e.Graphics); }
+}
+
+/// <summary>One of the signs at the top right: settings, pin, small window, minimize, close. Always 32 high, times the scale.</summary>
 class BarButton : GlowButton
 {
-    readonly int kind;
+    int kind;
+    public int Kind { set { if (kind != value) { kind = value; Invalidate(); } } }
     /// <summary>The pin: bright and upright. The gear: its page is open.</summary>
     public bool Lit;
     public BarButton(int kind) { this.kind = kind; }
@@ -129,6 +154,12 @@ class BarButton : GlowButton
         using (SolidBrush b = new SolidBrush(c)) using (Pen p = new Pen(c, 1.5f))
             if (kind == 1) g.DrawLine(p, -6, 1, 6, 1);
             else if (kind == 2) { g.DrawLine(p, -6, -6, 6, 6); g.DrawLine(p, 6, -6, -6, 6); }
+            else if (kind > 3) foreach (int n in new[] { 1, -1 })
+            {
+                // Two arrows on one slanted line: to the middle, or away from it.
+                float tip = kind == 4 ? 2 * n : 6.5f * n, tail = kind == 4 ? 7 * n : 2 * n, back = kind == 4 ? 4.5f * n : -4.5f * n;
+                g.DrawLine(p, tail, -tail, tip, -tip); g.DrawLines(p, new[] { new PointF(tip, -tip - back), new PointF(tip, -tip), new PointF(tip + back, -tip) });
+            }
             else if (kind == 3) using (GraphicsPath wheel = new GraphicsPath(FillMode.Alternate))
             {
                 // Eight teeth. The hole shows what is behind.
@@ -216,6 +247,22 @@ class KeyChip : GlowButton
     }
 }
 
+/// <summary>A few words in a box, and at its right end what a click does with them. Always 36 high, times the scale.</summary>
+class LinkChip : GlowButton
+{
+    string hint = "";
+    public string Hint { get { return hint; } set { if (hint != value) { hint = value; Invalidate(); } } }
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        Graphics g = e.Graphics; Ink.Smooth(g); g.Clear(Ink.Back); float k = Height / 36f;
+        using (GraphicsPath p = Ink.Cut(new RectangleF(1.5f * k, 1.5f * k, Width - 3 * k, Height - 3 * k), 8 * k))
+        using (SolidBrush f = new SolidBrush(Ink.Panel)) using (SolidBrush on = new SolidBrush(Ink.Fade(Glow, over ? .1 : 0)))
+        using (Pen l = new Pen(Focused ? Glow : over ? Ink.Dim : Ink.Line, (Focused ? 2 : 1.2f) * k)) { g.FillPath(f, p); g.FillPath(on, p); g.DrawPath(l, p); }
+        using (Font f = Ink.Font(14.5f * k, true)) Ink.Spaced(g, Text, f, Ink.Text, 13 * k, (Height - f.Height) / 2f + k, .3f * k, 0);
+        using (Font f = Ink.Font(10.5f * k)) Ink.Spaced(g, Hint.ToUpperInvariant(), f, over || Focused ? Ink.Text : Ink.Dim, Width - 13 * k, (Height - f.Height) / 2f + k, .8f * k, 1);
+    }
+}
+
 /// <summary>The name of a page. The open page is underlined. Always 30 high, times the scale.</summary>
 class TabButton : GlowButton
 {
@@ -268,7 +315,7 @@ class ModeTab : GlowButton
     }
 
     /// <summary>The sign with its glow, as high as the tab. Each one is made once and kept, because a soft glow is slow to draw.</summary>
-    Bitmap Sign()
+    Bitmap Picture()
     {
         if (size != Height) { Drop(); size = Height; }
         int n = light == Light.Off ? 0 : light == Light.On ? 1 : bright ? 2 : 3;
@@ -300,7 +347,7 @@ class ModeTab : GlowButton
         using (GraphicsPath p = Ink.Cut(new RectangleF(1.5f * k, 1.5f * k, Width - 3 * k, Height - 3 * k), 8 * k))
         using (SolidBrush f = new SolidBrush(Ink.Panel)) using (SolidBrush on = new SolidBrush(Ink.Fade(Glow, lit ? .16 : over ? .07 : 0)))
         using (Pen l = new Pen(lit ? Ink.Fade(Glow, Focused ? 1 : .7) : over || Focused ? Ink.Dim : Ink.Line, (Focused ? 2 : 1.2f) * k)) { g.FillPath(f, p); g.FillPath(on, p); g.DrawPath(l, p); }
-        Bitmap b = Sign(); GraphicsState was = g.Save(); g.PixelOffsetMode = PixelOffsetMode.None; g.InterpolationMode = InterpolationMode.NearestNeighbor;
+        Bitmap b = Picture(); GraphicsState was = g.Save(); g.PixelOffsetMode = PixelOffsetMode.None; g.InterpolationMode = InterpolationMode.NearestNeighbor;
         g.DrawImage(b, new Rectangle((int)Math.Round(2 * k), 0, b.Width, b.Height), 0, 0, b.Width, b.Height, GraphicsUnit.Pixel); g.Restore(was);
         using (Font f = Ink.Font(13 * k, true)) Ink.Spaced(g, Text.ToUpperInvariant(), f, lit || over ? Ink.Text : Ink.Dim, (Width + 33 * k) / 2f, (Height - f.Height) / 2f + k, 1.1f * k, .5f);
     }

@@ -14,6 +14,9 @@ using System.Windows.Forms;
 using Cultivation;
 using View = Cultivation.View;
 
+// As the real program, whose version stands in Main.cs.
+[assembly: System.Reflection.AssemblyVersion("1.1.0.0")]
+
 /// <summary>Stands in for Discord. Each new card gets the next number.</summary>
 class Fake
 {
@@ -142,6 +145,8 @@ class Hidden : App
     public List<string> Did { get { return did ?? (did = new List<string>()); } }
     /// <summary>What Copy has taken. The clipboard of the user is never touched.</summary>
     public string Copied = "";
+    /// <summary>What it would have opened in the browser.</summary>
+    public string Opened = "";
     public string Keys0() { return HotKey.Name(keys[0]) + " " + HotKey.Name(keys[1]); }
     public string Keys4() { return string.Join(" ", keys.Select(HotKey.Name)); }
     /// <summary>Windows never draws a window that is off the screen. This one is on it, but fully see-through, also for clicks.</summary>
@@ -158,8 +163,8 @@ class Hidden : App
     public static readonly DateTime Day = new DateTime(2026, 1, 5, 12, 0, 0);
     public Hidden(Pretend p, Gaze gaze, Echo m, Fake f, string file, float scale) : base(p, gaze, m, file, scale, f.Send)
     {
-        P = p; G = gaze; M = m; F = f; Today = () => Day.AddSeconds(Time); StartPosition = FormStartPosition.Manual; Location = Ghost ? Point.Empty : Far; if (Ghost) Opacity = 0;
-        Seconds = () => Time; ToClipboard = text => Copied = text;
+        P = p; G = gaze; M = m; F = f; Desk = Wide; Today = () => Day.AddSeconds(Time); StartPosition = FormStartPosition.Manual; Location = Ghost ? Point.Empty : Far; if (Ghost) Opacity = 0;
+        Seconds = () => Time; ToClipboard = text => Copied = text; Browse = url => Opened += url;
     }
     protected override CreateParams CreateParams { get { CreateParams p = base.CreateParams; p.ExStyle |= 0x8040000; if (Ghost) { p.ExStyle |= 0x80020; p.Style |= 0x8000000; } return p; } }
     protected override bool ShowWithoutActivation { get { return true; } }
@@ -172,6 +177,18 @@ class Hidden : App
     internal override void DropKey(int id) { if (Held.ContainsKey(id)) Did.Add("drop " + HotKey.Name(Held[id])); Held.Remove(id); if (RealKeys) base.DropKey(id); }
     internal override bool Down(Keys key) { return Holding; }
     internal override void Front() { Fronts++; }
+    /// <summary>The free part of a made-up screen around the place of the window.</summary>
+    public Rectangle Desk { get; set; }
+    public static readonly Rectangle Wide = new Rectangle(Far.X - 1000, Far.Y - 1000, 4000, 4000);
+    /// <summary>Most tests want the new shape at once. `Seams`: how much of the window could be seen, step by step.</summary>
+    public bool Smooth;
+    public readonly List<int> Seams = new List<int>();
+    internal override bool Glides { get { return Smooth && !settingsStill; } }
+    bool settingsStill { get { return calm.Checked; } }
+    /// <summary>For a real look at the fade.</summary>
+    public bool Real;
+    internal override void Veil(int alpha) { Seams.Add(alpha); if (Real) base.Veil(alpha); }
+    internal override Rectangle Free(Rectangle near) { return Desk; }
     /// <summary>As if the user worked in this window. The real one never gets the focus here.</summary>
     public bool InFront;
     internal override bool Active { get { return InFront; } }
@@ -191,6 +208,10 @@ class Hidden : App
         // Windows allows no window larger than the screen. For a picture at 200 % it must.
         if (m.Msg == 0x24) { Marshal.WriteInt32(m.LParam, 32, 4000); Marshal.WriteInt32(m.LParam, 36, 4000); }
     }
+    /// <summary>The explanation of a part, and a key of the keyboard as the window gets it.</summary>
+    public string Tip(Control c) { return tip.GetToolTip(c); }
+    public bool Command(Keys key) { Message m = new Message(); return ProcessCmdKey(ref m, key); }
+    public void OnWheel(int by) { OnMouseWheel(new MouseEventArgs(MouseButtons.None, 0, 0, 0, by)); }
     public void After(double seconds) { Time += seconds; Tick(); }
 }
 
@@ -254,14 +275,15 @@ static class WindowTest
             // Single parts, because all of it can take the focus: test\WindowTest.exe only Story LinkRow
             if (args.Length > 1 && args[0] == "only")
             {
-                foreach (string name in args.Skip(1)) { Hidden.Ghost = name == "Minimized" || name == "Parts" || name == "Cost" || name == "MacroCost" || name == "PerformanceCost"; typeof(WindowTest).GetMethod(name, System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic).Invoke(null, null); }
+                foreach (string name in args.Skip(1)) { Hidden.Ghost = name == "Minimized" || name == "Parts" || name == "Cost" || name == "MacroCost" || name == "PerformanceCost" || name == "SmallCost"; typeof(WindowTest).GetMethod(name, System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic).Invoke(null, null); }
                 Console.WriteLine(good + " good, " + bad + " bad"); return bad + errors;
             }
-            if (args.Length > 3 && args[0] == "measure") { Measure(int.Parse(args[1]), args[2] == "runs", args[3] == "on"); return errors; }
+            if (args.Length > 3 && args[0] == "measure") { Measure(int.Parse(args[1]), args[2] == "runs", args[3] == "on", args.Length > 4); return errors; }
+            if (args.Length > 1 && args[0] == "fade") { FadeFilm(Path.GetFullPath(args[1])); return errors; }
             // Only the pictures.
             if (args.Length > 0 && args[0] == "dots") { WholeDots(); Console.WriteLine(good + " good, " + bad + " bad"); return bad; }
             if (args.Length > 0 && args[0] == "pictures") { foreach (int size in args.Length > 1 ? args.Skip(1).Select(int.Parse) : new[] { 100, 150, 200 }) Pictures(size); Console.WriteLine(good + " good, " + bad + " bad"); return bad + errors; }
-            SettingsSurvive(); Buttons(); Modes(); Badges(); Cultivate(); KeepAwake(); Together(); Left(); Alerts(); LinkRow(); Story(); Allowed(); HotKeys(); Rebind(); Macros(); Recorder(); Rounds(); OneAtATime(); LongWait(); StopKeys(); MacroKeys(); MacroSettings(); Settings0(); Performance(); Shelf(); CheckView(); Notes(); Counts(); Hidden.Ghost = true; Minimized(); Parts(); StoryCost(); Cost(); MacroCost(); PerformanceCost(); Hidden.Ghost = false; Closing(); Covered(); OnlyOne(); Sizes(); Controls();
+            SettingsSurvive(); Buttons(); Modes(); Badges(); Cultivate(); KeepAwake(); Together(); Left(); Alerts(); LinkRow(); Story(); Allowed(); HotKeys(); Rebind(); Macros(); Recorder(); Rounds(); OneAtATime(); LongWait(); StopKeys(); MacroKeys(); MacroSettings(); Settings0(); Performance(); About(); SmallShape(); SmallWords(); SmallKeys(); SmallPlace(); SmallFade(); Shelf(); CheckView(); Notes(); Counts(); Hidden.Ghost = true; Minimized(); Parts(); StoryCost(); Cost(); MacroCost(); SmallCost(); PerformanceCost(); Hidden.Ghost = false; Closing(); Covered(); OnlyOne(); Sizes(); Controls();
             Links(); Cards(); Sending(); Internet(); WholeDots(); PillsInWindow();
             foreach (int size in new[] { 100, 150, 200 }) Pictures(size);
         }
@@ -709,7 +731,7 @@ static class WindowTest
         {
             a.Go(mode); a.gear.PerformClick(); Is(a.Setup, "the gear opens the settings");
             Control[] all = a.Controls.Cast<Control>().Where(c => c.Visible).ToArray(); string names = string.Join(", ", new Control[] { a.back, a.calm, a.chips[0], a.chips[1], a.chips[2], a.chips[3], a.minutes, a.record, a.gear }.Where(c => !all.Contains(c)).Select(c => c.AccessibleName));
-            Same(names, "", "everything of the page is there"); Same(all.Length, 12, "and nothing of the pages below: " + string.Join(", ", all.Select(c => c.AccessibleName)));
+            Same(names, "", "everything of the page is there"); Same(all.Length, 15, "and nothing of the pages below: " + string.Join(", ", all.Select(c => c.AccessibleName)));
             foreach (Control c in all) { Is(a.ClientRectangle.Contains(c.Bounds), "is inside the window: " + c.AccessibleName); foreach (Control d in all) if (c != d) Is(!c.Bounds.IntersectsWith(d.Bounds), c.AccessibleName + " does not touch " + d.AccessibleName); }
             HashSet<Control> seen = new HashSet<Control>(); Control at = a.back; for (int n = 0; n < 70; n++) { if (at.Visible) seen.Add(at); at = a.GetNextControl(at, true) ?? a.GetNextControl(null, true); } Same(seen.Count, all.Length, "the keyboard reaches everything in the settings");
             a.back.PerformClick(); Is(!a.Setup && a.start.Visible && a.modes[2].Visible && !a.calm.Visible && a.mode == mode, "Back closes them, and the page before is there again");
@@ -775,14 +797,14 @@ static class WindowTest
         }
     }
 
-    /// <summary>What one state costs in ten seconds, for a window that is seen and in front: test\WindowTest.exe measure <mode> <idle or runs> <on or off>. On means Performance Mode.
+    /// <summary>What one state costs in ten seconds, for a window that is seen and in front: test\WindowTest.exe measure <mode> <idle or runs> <on or off> [small]. On means Performance Mode.
     /// Each state needs its own start, because the memory of another one would count too.</summary>
-    static void Measure(int mode, bool runs, bool on)
+    static void Measure(int mode, bool runs, bool on, bool small = false)
     {
         Hidden.Ghost = true; File.WriteAllText(file, (on ? "performance on\r\n" : "") + "discord link x"); Process me = Process.GetCurrentProcess(); Stopwatch w = Stopwatch.StartNew();
         using (Hidden a = Open(1, file, new Echo().With("Farm Loop")))
         {
-            a.InFront = true; a.Seconds = () => w.Elapsed.TotalSeconds; a.Today = () => DateTime.Now; a.Go(mode); int seen = -1;
+            a.InFront = true; a.Seconds = () => w.Elapsed.TotalSeconds; a.Today = () => DateTime.Now; a.Go(mode); a.Shrink(small); int seen = -1;
             if (runs) a.start.PerformClick();
             // As often as the real parts have news.
             using (System.Threading.Timer news = new System.Threading.Timer(_ =>
@@ -801,7 +823,11 @@ static class WindowTest
                     me.Refresh();
                     if (at == 0) { at = w.Elapsed.TotalSeconds; from = me.TotalProcessorTime; drawn = a.Drawn; end.Interval = 10000; return; }
                     double cpu = (me.TotalProcessorTime - from).TotalSeconds / (w.Elapsed.TotalSeconds - at);
-                    Console.WriteLine(a.modes[mode].Text + (runs ? ", runs" : ", idle") + ", Performance Mode " + (on ? "on" : "off") + ": " + (100 * cpu).ToString("0.00") + " % of one core, " + (a.Drawn - drawn) + " pictures, " + me.WorkingSet64 / 1048576 + " MB in use, " + me.PrivateMemorySize64 / 1048576 + " MB its own");
+                    Console.WriteLine(a.modes[mode].Text + (small ? ", small" : "") + (runs ? ", runs" : ", idle") + ", Performance Mode " + (on ? "on" : "off") + ": " + (100 * cpu).ToString("0.00") + " % of one core, " + (a.Drawn - drawn) + " pictures, " + me.WorkingSet64 / 1048576 + " MB in use, " + me.PrivateMemorySize64 / 1048576 + " MB its own");
+                    // One shrink and one growth, each with its fade. What runs meanwhile is part of it.
+                    a.Smooth = !on; Application.DoEvents(); me.Refresh(); from = me.TotalProcessorTime; double begin = w.Elapsed.TotalSeconds; const int Times = 20;
+                    for (int n = 0; n < Times; n++) { a.Shrink(!a.Mini); Stopwatch one = Stopwatch.StartNew(); while (one.ElapsedMilliseconds < 250) { Application.DoEvents(); Thread.Sleep(1); } }
+                    me.Refresh(); Console.WriteLine("  one change of the shape: " + ((me.TotalProcessorTime - from).TotalMilliseconds / Times - 250 * cpu).ToString("0") + " ms of processor time");
                     Application.ExitThread();
                 };
                 end.Start(); Application.Run();
@@ -823,6 +849,157 @@ static class WindowTest
             a.Go(App.Refine); a.start.PerformClick(); a.P.See = Some(Step.Ring); a.Tick(); drawn = count(() => { Status s = Some(Step.Ring); s.Closing = 1 - v.ElapsedMilliseconds % 1500 / 1500.0; a.P.See = s; }); Is(drawn >= 9 && drawn <= 14, "the ring: about four times a second: " + drawn);
             a.P.See = Some(Step.None); Pump(1500); Same(count(null), 0, "nothing while it only looks for a brew"); a.Close();
         }
+    }
+
+    // ---- The small window
+
+    /// <summary>The names of what can be pressed now, in the order of Tab.</summary>
+    static string Shown(Hidden a) { return string.Join(" ", a.Controls.Cast<Control>().Where(c => c.Visible).OrderBy(c => c.TabIndex).Select(c => (c.AccessibleName ?? c.Text).Split(',')[0])); }
+    static string Bar(Hidden a) { return a.Big + " | " + a.Line; }
+
+    /// <summary>The page on GitHub and the name of the maker. Nothing real is opened or copied here.</summary>
+    static void About()
+    {
+        using (Hidden a = OpenWatch())
+        {
+            a.After(1); Is(!a.web.Visible && !a.maker.Visible, "not on the other pages"); a.Gear(true); Is(a.web.Visible && a.maker.Visible, "on the page of the settings"); Same(a.Opened + a.Copied, "", "nothing opens by itself");
+            a.web.PerformClick(); Same(a.Opened, "https://github.com/1alipede/Dao-Protector", "the page"); Same(a.Note, "", "nothing to say"); Same(a.maker.Text + " " + a.maker.Hint, "loaf Copy", "the name that people see"); Is(a.Tip(a.maker).Contains("Copies the username alipede"), "says before what it copies"); a.maker.PerformClick(); Same(a.Copied, "alipede", "exactly the username"); Same(a.maker.Text + " " + a.maker.Hint, "alipede Copied", "shows what was copied"); a.After(3); Same(a.maker.Text + " " + a.maker.Hint, "loaf Copy", "and not for ever");
+            a.Browse = url => { throw new System.ComponentModel.Win32Exception(1155); }; a.web.PerformClick(); Same(a.Note, "The browser could not be opened. The page is github.com/1alipede/Dao-Protector", "without a browser"); a.After(9); Same(a.Note, "", "for some seconds");
+            a.ToClipboard = text => { throw new ExternalException(); }; a.maker.PerformClick(); Same(a.maker.Text + " " + a.maker.Hint, "loaf Busy", "another program holds the clipboard"); a.After(3); Same(a.maker.Hint, "Copy", "again");
+            Is(a.web.AccessibleName.Contains("GitHub") && a.maker.AccessibleName.Contains("Discord") && a.maker.AccessibleName.Contains("loaf") && a.maker.AccessibleName.Contains("alipede"), "for a screen reader: " + a.web.AccessibleName + ", " + a.maker.AccessibleName); Same(App.Release, "Version 1.1.0", "the version");
+            foreach (Control c in new Control[] { a.web, a.maker }) Is(c.TabStop && c.Bottom < a.Height - 60, "in the window, and Tab finds it"); a.Close();
+        }
+    }
+
+    static void SmallShape()
+    {
+        using (Hidden a = OpenWatch())
+        {
+            Is(!a.Mini && !new Settings(file).Small, "large at first, and with an old file"); Size large = a.Size; a.Location = new Point(a.Desk.X + 1500, a.Desk.Y + 700); int right = a.Right, top = a.Top;
+            Is(a.shape.Visible && a.shape.Left < a.Width - 80 && a.shape.Right <= a.Width - 80, "left of Minimize"); Same(a.shape.AccessibleName, "Small Window", "its name"); Is(a.Tip(a.shape).Contains("Shrinks the window to a small bar"), "its explanation: " + a.Tip(a.shape));
+            a.shape.PerformClick(); Is(a.Mini && a.Height == 56 && a.Width >= 310 && a.Width <= 344, "a small bar: " + a.Size); Same(a.Right + " " + a.Top, right + " " + top, "the top right corner stays"); Is(new Settings(file).Small, "saved at once"); Is(!a.TopMost && !new Settings(file).OnTop, "not put on top by itself");
+            Same(Shown(a), "Cultivation Start Large Window Close", "what is in it"); Is(a.Tip(a.shape).Contains("large again"), "the same button leads back: " + a.Tip(a.shape));
+            a.shape.PerformClick(); Is(!a.Mini && a.Size == large, "large again: " + a.Size); Same(a.Right + " " + a.Top, right + " " + top, "the corner stays again"); Is(!new Settings(file).Small && a.start.Visible && a.seconds.Visible && a.modes[2].Visible && a.gear.Visible && !a.wheel.Visible, "all is back"); a.Close();
+        }
+        File.WriteAllText(file, "small on\r\ntop on\r\nmode macro"); using (Hidden a = Open(1, file, new Echo().With("Farm Loop"))) { Is(a.Mini && a.TopMost && a.Height == 56, "opens as it was closed"); Same(Shown(a), "Macro Record Start Large Window Close", "with the two buttons of the macros"); a.Shrink(false); Is(a.TopMost && a.Height == App.High, "on top stays as chosen"); a.Close(); }
+        // Every mode and what runs in it goes on, in both directions.
+        using (Hidden a = OpenWatch()) { a.M.With("Farm Loop"); a.start.PerformClick(); a.Go(App.Mimic); a.start.PerformClick(); a.M.See = Turn(3, 10, 9000); a.After(1); int clicks = a.M.Asked.Count; a.Shrink(true); a.After(1); a.Shrink(false); a.After(1); a.Shrink(true); Is(a.G.On && a.G.Starts == 1 && a.M.See.Mode == MacroMode.Playing && a.M.Asked.Count == clicks, "nothing stops and nothing starts"); Same(a.G.Disposed + a.M.Disposed + a.P.Disposed, 0, "the same engines"); a.Close(); }
+        // What is open is closed first.
+        using (Hidden a = OpenWatch()) { a.Gear(true); a.Shrink(true); Is(!a.Setup && a.Mini, "the settings close"); a.Shrink(false); Is(!a.Setup && a.seconds.Visible, "and stay closed"); Chip(a, 0); a.Shrink(true); Is(!a.chips[0].Waiting && !a.Setup, "no key is asked for any more"); Hit(a, Keys.F6); Is(a.P.On && a.Mini, "F6 is a hotkey again"); a.Gear(true); Is(a.Setup && !a.Mini, "the settings need the large window"); a.Close(); }
+        using (Hidden a = OpenMacro("Farm Loop", "Herb Run")) { a.Turn(App.Shelf); a.rename.PerformClick(); a.title.Text = "Sect Run"; a.Shrink(true); Is(!a.title.Visible && a.M.Kept.Any(m => m.Name == "Sect Run"), "a new name counts"); a.Shrink(false); a.remove.PerformClick(); a.Shrink(true); a.After(1); Is(!a.Note.Contains("Recycle"), "Delete asks no more: " + a.Note); a.Close(); }
+        // A file that cannot be written: it shrinks anyway.
+        Write("top off"); File.SetAttributes(file, FileAttributes.ReadOnly); using (Hidden a = Open(1, file)) { a.Shrink(true); Is(a.Mini && a.Note.StartsWith("Could not save"), "a read-only file: shrinks and says it: " + a.Note); a.Close(); } File.SetAttributes(file, FileAttributes.Normal);
+    }
+
+    static void SmallWords()
+    {
+        using (Hidden a = OpenWatch())
+        {
+            a.Shrink(true); Same(Bar(a), "IDLE | Not watching", "cultivation, off"); a.start.PerformClick(); Same(Bar(a), "LINKING | Finding the game", "at first"); Look(a, Gain(a)); Same(a.Line, "Qi, now", "of what, and when"); Is(a.Big.StartsWith("+") && !a.LineBad, "how much: " + a.Big);
+            a.G.See = new State { Kind = "Physique", Gain = "+229.9Sx Physique", LastGain = a.Today().AddSeconds(-12), Text = "No gain seen for 12 seconds." }; a.Tick(); Same(Bar(a), "+229.9Sx | Physique, 12 s ago", "without a gain");
+            Look(a, new State { Alerted = true, Alerts = 1, Kind = "Qi", Gain = "+1 Qi", LastGain = a.Today().AddSeconds(-84), Text = "Not cultivating. Alert sent." }); Same(Bar(a), "STOPPED | Not cultivating. Alert sent.", "the alert"); Is(a.LineBad && a.Tip(a).Contains("Not cultivating. Alert sent."), "as a warning, and all of it as a tooltip: " + a.Tip(a)); Same(a.BigColor.ToArgb(), Ink.Bad.ToArgb(), "in red");
+            Same(a.Other, Light.Off, "nothing else is to see"); a.Go(App.Mimic); Same(a.Other, Light.Look, "the alert is seen in the other modes too"); Is(a.Tip(a.wheel).Contains("Cultivation needs a look"), "and named: " + a.Tip(a.wheel)); a.Shrink(false); Same(a.Tip(a), "", "the large window has no tooltip"); a.Close();
+        }
+        using (Hidden a = OpenMacro("Farm Loop"))
+        {
+            a.Shrink(true); Same(Bar(a), "IDLE | Farm Loop, 24.0 s", "what Start would play, and how long"); a.start.PerformClick(); Same(Bar(a), "WAITING | Click on Roblox", "waits"); Is(a.LineBad && a.Tip(a).Contains("Now click on Roblox"), "the whole sentence");
+            a.M.See = Turn(3, 10, 12000); a.rounds.Number = 10; a.After(1); Same(Bar(a), "3 / 10 | Farm Loop, 3:00 left", "a round"); a.M.See = Turn(38, 0, 6000); a.rounds.Number = 101; a.After(1); Same(Bar(a), "38 | Farm Loop, no end", "without an end"); a.start.PerformClick(); Same(a.Line, "Farm Loop, no end", "stopped by hand");
+            a.rec.PerformClick(); a.M.See = Tape(24300, 57); a.After(1); Same(Bar(a), "0:24 | Recording", "a recording"); a.rec.PerformClick(); Same(a.Line, "Saved as Macro 1.", "its name"); a.rec.PerformClick(); a.M.End("Roblox was closed."); a.After(1); Same(Bar(a), "STOPPED | Roblox was closed.", "by itself"); Is(a.LineBad, "as a warning");
+            a.M.See = new MacroStatus(); Hit(a, Keys.F6); Hit(a, a.keys[3]); Is(a.LineBad && a.Line.StartsWith("Alchemy is running."), "refused: says why: " + a.Line); a.Close();
+        }
+        using (Hidden a = OpenMacro()) { a.Shrink(true); Same(Bar(a), "IDLE | No macros yet", "without macros"); a.start.PerformClick(); Is(a.Line.StartsWith("Record a macro first"), "and Start says so: " + a.Line); a.Close(); }
+        using (Hidden a = Open())
+        {
+            a.Shrink(true); Same(Bar(a), "IDLE | Minigame Only", "alchemy, off"); a.start.PerformClick(); Same(Bar(a), "WAITING | Click on Roblox", "waits"); a.P.See = Some(Step.None); a.After(3); a.After(2); Same(Bar(a), "WATCHING | For a brew", "watches"); Status s = Some(Step.Ring); s.Closing = .5; a.P.See = s; a.After(.1); a.After(2); Same(Bar(a), "RING | Closing in", "a ring");
+            s = Some(Step.Ring); s.Perfect = 42; a.P.See = s; a.After(.1); Same(a.Big, "PERFECT", "the grade"); Same(a.BigColor.ToArgb(), Ink.Gold.ToArgb(), "in its color"); a.After(2); Fire(a, .9); a.After(2); Same(Bar(a), "FIRE | Out of the jade", "the fire"); Is(a.LineBad, "too hot"); Fire(a, .45); a.After(2); Same(Bar(a) + a.LineBad, "FIRE | In the jadeFalse", "good");
+            s = Some(Step.Continue); s.Pills = new[] { P(910) }; a.P.See = s; a.After(.1); a.After(1.5); Same(Bar(a), "x9.10 | Refined Lightning Pill", "a pill"); a.P.StopItself("The herbs ran out."); a.After(1); Same(Bar(a), "STOPPED | The herbs ran out.", "by itself"); a.repeat.Checked = true; Hit(a, Keys.F6); Hit(a, Keys.F6); Same(Bar(a), "IDLE | Repeat", "what Start does"); a.Close();
+        }
+    }
+
+    static void SmallKeys()
+    {
+        using (Hidden a = OpenMacro("Farm Loop"))
+        {
+            a.Shrink(true); Same(a.start.Sign + " " + a.rec.Sign, "Play Dot", "the signs"); Same(a.Tip(a.start) + " | " + a.Tip(a.rec), "Start, F9 | Record, F8", "what they do, and their keys"); Same(a.start.AccessibleName, "Start, F9", "for a screen reader too");
+            a.start.PerformClick(); Same(a.start.Sign + " " + a.rec.Sign + " " + a.rec.Enabled, "Stop Dot False", "while it plays"); Same(a.Tip(a.start), "Stop, F9", "it stops"); a.start.PerformClick(); a.rec.PerformClick(); Same(a.start.Sign + " " + a.rec.Sign + " " + a.start.Enabled, "Play Stop False", "while it records"); Same(a.Tip(a.rec), "Stop Recording, F8", "it stops too"); a.rec.PerformClick();
+            // The hotkeys show what they belong to, as always.
+            Hit(a, Keys.F6); Is(a.Mini && a.mode == App.Refine && a.P.On, "F6 turns alchemy on, in the small window"); Same(Shown(a), "Alchemy Stop Large Window Close", "only one button for alchemy"); Hit(a, Keys.F6); Hit(a, Keys.F7); Is(a.P.LookOnly && a.Big != "IDLE", "F7 looks: " + Bar(a)); Hit(a, Keys.F7); Hit(a, a.keys[2]); Is(a.mode == App.Mimic && a.M.See.Mode == MacroMode.Recording, "Record"); Hit(a, a.keys[2]);
+            Same(a.Tip(a.wheel).Split('\n').Last(), "Click for Cultivation.", "where the ring leads"); a.wheel.PerformClick(); Is(a.mode == App.Cultivate && a.wheel.AccessibleName.StartsWith("Cultivation"), "the next tab: " + a.wheel.AccessibleName); a.wheel.PerformClick(); a.wheel.PerformClick(); Is(a.mode == App.Mimic && a.Mini, "and around"); Same(new Settings(file).Mode, App.Mimic, "it is kept");
+            // Keys inside of the bar.
+            Is(a.Command(Keys.Escape) && !a.Mini && !a.IsDisposed, "Escape makes it large and closes nothing"); Is(!a.Command(Keys.Escape) && !a.IsDisposed, "and once more does nothing"); a.shape.PerformClick();
+            Is(a.ActiveControl == a.shape, "the keyboard stays on the button"); Same(string.Join(" ", Steps(a, a.wheel, 5)), "Macro Record Start Large Window Close", "the way of Tab");
+            foreach (Control c in new Control[] { a.wheel, a.rec, a.start, a.shape }) Is(c.TabStop && c.CanSelect, "Tab reaches " + c.AccessibleName);
+            a.Shrink(false); Is(a.Tip(a.start).Contains("Plays the macro") && a.start.Sign == Sign.None && a.rec.Sign == Sign.None, "the large buttons have their words again: " + a.Tip(a.start)); a.Close();
+        }
+        using (Hidden a = OpenMacro()) { a.Shrink(true); a.OnWheel(120); a.OnWheel(-120); Is(a.Mini, "the mouse wheel does nothing"); a.Close(); }
+    }
+    static IEnumerable<string> Steps(Hidden a, Control c, int most) { while (c != null && most-- > 0) { yield return c.AccessibleName.Split(',')[0]; do c = a.GetNextControl(c, true); while (c != null && !(c.Visible && c.CanSelect)); } }
+
+    static void SmallPlace()
+    {
+        using (Hidden a = OpenWatch())
+        {
+            Rectangle d = a.Desk; a.Shrink(true); a.Location = new Point(d.Left + 40, d.Bottom - 60); Point low = a.Location; a.Shrink(false); Is(d.Contains(a.Bounds), "large at the edge: all of it can be seen: " + a.Bounds + " in " + d); a.Shrink(true); Same(a.Location, low, "the bar goes back to where it was"); a.Shrink(false); a.Left += 700; int right = a.Right, top = a.Top; a.Shrink(true); Same(a.Right + " " + a.Top, right + " " + top, "unless the window was moved meanwhile"); a.Close();
+        }
+        foreach (Point corner in new[] { new Point(0, 0), new Point(1, 0), new Point(0, 1), new Point(1, 1) }) using (Hidden a = OpenWatch()) { Rectangle d = a.Desk; a.Shrink(true); a.Location = new Point(corner.X == 0 ? d.Left - 100 : d.Right - 100, corner.Y == 0 ? d.Top - 20 : d.Bottom - 20); a.Shrink(false); Is(d.Contains(a.Bounds), "from the corner " + corner); a.Shrink(true); Is(d.Contains(a.Bounds), "and back"); a.Close(); }
+        // A screen that is too low for the large window: the top can be reached.
+        using (Hidden a = OpenWatch()) { a.Shrink(true); a.Desk = new Rectangle(a.Left - 500, a.Top - 100, 1366, 500); a.Shrink(false); Same(a.Top, a.Desk.Top, "on a low screen the title bar is seen"); a.Close(); }
+        // Another scale, while it is small. Then everything is as sharp as if it had been opened there.
+        foreach (int dpi in new[] { 144, 192 }) using (Hidden a = OpenWatch())
+        {
+            a.Shrink(true); IntPtr r = Marshal.AllocHGlobal(16); foreach (int n in new[] { 0, 1, 2, 3 }) Marshal.WriteInt32(r, 4 * n, n % 2 == 0 ? a.Left : a.Top); SendMessage(a.Handle, 0x2E0, (IntPtr)(dpi | dpi << 16), r); Marshal.FreeHGlobal(r);
+            using (Hidden b = OpenWatch(dpi / 96f, "small on")) { Same(a.Size, b.Size, "the size at " + dpi); a.Go(App.Refine); b.Go(App.Refine); a.Go(App.Cultivate); b.Go(App.Cultivate); a.ActiveControl = a.start; Same(Print(a), Print(b), "the same picture"); b.Close(); } a.Close();
+        }
+    }
+
+    /// <summary>The short fade when the shape changes.</summary>
+    static void SmallFade()
+    {
+        using (Hidden a = OpenWatch())
+        {
+            a.Smooth = true; a.start.PerformClick(); Look(a, Gain(a)); Size large = a.Size; a.shape.PerformClick(); Is(!a.Mini && a.Pace == 15, "first it fades out: " + a.Pace); a.shape.PerformClick(); double from = a.Time; a.After(.03); Is(!a.Mini && a.Size == large && a.Seams.Last() > 60 && a.Seams.Last() < 200, "half way out: " + a.Seams.Last());
+            Hit(a, Keys.F6); Is(a.P.On && a.mode == App.Refine, "a hotkey works meanwhile"); while (a.Pace == 15 && a.Time < from + 1) a.After(.015); Is(a.Mini && a.Height == 56 && a.Time - from <= .22, "small after " + (a.Time - from).ToString("0.000") + " s"); Same(a.Seams.Last(), 255, "all of it can be seen"); Is(a.Seams.Contains(0), "it changed while nobody saw it"); Is(a.G.On && a.G.Starts == 1, "what runs goes on");
+            int steps = a.Seams.Count; for (int n = 0; n < 50; n++) a.After(.066); Same(a.Seams.Count, steps, "nothing of it goes on afterwards"); Is(a.Pace > 15, "and the clock is calm again: " + a.Pace);
+            // The other way in the middle, and what needs the large window at once.
+            a.Shrink(false); a.After(.03); a.Shrink(true); for (int n = 0; n < 30; n++) a.After(.015); Is(a.Mini && a.Seams.Last() == 255, "changed his mind"); a.Shrink(false); a.After(.03); a.Gear(true); Is(a.Setup && !a.Mini && a.Seams.Last() == 255, "the settings do not wait"); a.Gear(false); for (int n = 0; n < 30; n++) a.After(.015); Is(!a.Mini && a.Pace > 15, "and nothing comes later");
+            a.Seams.Clear(); a.calm.Checked = true; a.Shrink(true); Is(a.Mini && a.Seams.Count == 0 && a.Pace >= 250, "Performance Mode: at once, without a fade: " + a.Pace); a.calm.Checked = false; a.Shrink(false); a.After(.03); a.Close(); Same(errors, 0, "closing in the middle");
+        }
+    }
+
+    /// <summary>Films a real fade from the screen, so that a flicker can be seen: test\WindowTest.exe fade <folder>. It shows the window for a moment in the corner of the screen.</summary>
+    static void FadeFilm(string folder)
+    {
+        Directory.CreateDirectory(folder); Stopwatch w = Stopwatch.StartNew(); List<Bitmap> all = new List<Bitmap>(); List<string> at = new List<string>();
+        using (Hidden a = OpenWatch())
+        {
+            Rectangle d = Screen.PrimaryScreen.WorkingArea; a.Desk = d; a.Time = 0; a.Seconds = () => w.Elapsed.TotalSeconds; a.start.PerformClick(); Look(a, Gain(a)); a.Location = new Point(d.Right - a.Width, d.Bottom - a.Height); SetWindowPos(a.Handle, (IntPtr)(-1), 0, 0, 0, 0, 0x13); a.Smooth = a.Real = true; Pump(400);
+            foreach (bool on in new[] { true, false })
+            {
+                Rectangle r = new Rectangle(d.Right - 440, d.Bottom - App.High, 440, App.High); a.Shrink(on); double from = w.Elapsed.TotalMilliseconds;
+                while (w.Elapsed.TotalMilliseconds < from + 330) { Application.DoEvents(); Bitmap b = new Bitmap(r.Width / 2, r.Height / 2); using (Bitmap one = new Bitmap(r.Width, r.Height)) using (Graphics g = Graphics.FromImage(one)) using (Graphics h = Graphics.FromImage(b)) { at.Add((on ? "small " : "large ") + (w.Elapsed.TotalMilliseconds - from).ToString("000")); g.CopyFromScreen(r.Location, Point.Empty, r.Size); h.DrawImage(one, 0, 0, b.Width, b.Height); } all.Add(b); }
+                Pump(150);
+            }
+            a.Close();
+        }
+        for (int n = 0; n < all.Count; n++) all[n].Save(Path.Combine(folder, n.ToString("000") + " " + at[n] + ".png"), ImageFormat.Png); Console.WriteLine(all.Count + " pictures, focus " + focus);
+    }
+
+    /// <summary>The small window draws less than the large one, and nothing at all while nothing happens.</summary>
+    static void SmallCost()
+    {
+        foreach (bool still in new[] { false, true }) States((name, moves, show) =>
+        {
+            int[] looks = new int[2]; for (int n = 0; n < 2; n++)
+            {
+                File.WriteAllText(file, still ? "performance on" : ""); using (Hidden a = Open(1, file, new Echo().With("Farm Loop")))
+                {
+                    a.InFront = true; a.Time = 1000; a.Tick(); if (n == 1) a.Shrink(true); show(a); a.After(0);
+                    if (n == 1) { string one = Print(a); int other = 0; foreach (double step in new[] { .13, .21, .17, .29 }) { a.After(step); if (Print(a) != one) other++; } if (still) Same(other, 0, "small, one still picture: " + name); else Same(other > 0, moves, "small, it moves only when something runs: " + name); }
+                    double until = a.Time + 10; while (a.Time < until) { a.After(a.Pace / 1000.0); looks[n]++; } a.Close();
+                }
+            }
+            Is(looks[1] <= looks[0], name + (still ? ", Performance Mode" : "") + ": looks no more often than the large one: " + looks[1] + " and " + looks[0]); if (!still && moves) Is(looks[1] < looks[0] * .7, name + ": fewer pictures: " + looks[1] + " and " + looks[0]);
+        });
     }
 
     static void MacroSettings()
@@ -1386,6 +1563,14 @@ static class WindowTest
             if (size >= 150) SetWindowPos(a.Handle, IntPtr.Zero, 0, 0, 440 * size / 100, App.High * size / 100, 0x16);
             using (Bitmap b = new Bitmap(a.Width, a.Height)) { a.DrawToBitmap(b, new Rectangle(0, 0, b.Width, b.Height)); b.Save(Path.Combine(dir, name + "-" + size + ".png"), ImageFormat.Png); }
             Same(a.Width, (int)Math.Round(440 * size / 100f), "width of " + name); Same(a.ClientSize.Height, (int)Math.Round(App.High * size / 100f), "height of " + name + " at " + size);
+            // The same moment in the small window. No word may come near a button.
+            a.Shrink(true); int wide = (int)Math.Round(App.BarWide * size / 100f), high = (int)Math.Round(App.BarHigh * size / 100f); Same(a.Size, new Size(wide, high), "size of small " + name + " at " + size);
+            using (Bitmap b = new Bitmap(a.Width, a.Height))
+            {
+                a.DrawToBitmap(b, new Rectangle(0, 0, b.Width, b.Height)); b.Save(Path.Combine(dir, "small-" + name + "-" + size + ".png"), ImageFormat.Png);
+                int from = (int)((a.TextEnd + 2) * size / 100), to = (a.mode == App.Mimic ? a.rec : a.start).Left - 1, most = 0; for (int x = from; x < to; x++) for (int y = 5 * size / 100; y < 50 * size / 100; y++) most = Math.Max(most, b.GetPixel(x, y).G);
+                Is(most < 70, "free room before the buttons, small " + name + " at " + size + ": " + most);
+            }
             a.Close();
         }
     }
@@ -1425,6 +1610,7 @@ static class WindowTest
         of("no-link", a => { a.start.PerformClick(); Look(a, new State { LastGain = a.Today(), Text = "No gain seen for 3 seconds." }); a.After(.1); });
         of("qi", a => Train(a, qi));
         of("physique", a => { a.afk.Checked = true; a.G.Next = Hidden.Day.AddSeconds(5400); Train(a, new State { Seen = true, View = View.Gain, Kind = "Physique", Gain = "+104.6Sx Physique", LastGain = Ago(0), Text = "Cultivating: +104.6Sx Physique" }); a.G.Next = a.Today().AddSeconds(512); a.Tick(); });
+        of("long-gain", a => Train(a, new State { Seen = true, View = View.Gain, Kind = "Physique", Gain = "+1,234.56NoSpDc Physique", LastGain = Ago(0), Text = "Cultivating: +1,234.56NoSpDc Physique" }));
         of("draining", a => Train(a, new State { Kind = "Qi", Gain = "+137.8Sx Qi", LastGain = Ago(31), Text = "No gain seen for 31 seconds." }));
         of("training", a => Train(a, new State { Seen = true, Kind = "Physique", LastGain = Ago(0), Text = "Cultivating." }));
         of("paused", a => { Hit(a, Keys.F6); a.Go(App.Cultivate); Train(a, new State { Held = true, Kind = "Qi", Gain = "+137.8Sx Qi", LastGain = Ago(0), Text = "Paused while alchemy is on." }); });
@@ -1460,7 +1646,7 @@ static class WindowTest
         // A made-up recording: some busy moments and some quiet ones.
         Action<Hidden, int> tape = (a, ms) => { a.rec.PerformClick(); int inputs = 0; for (int at = 500; at <= ms; at += 500) { inputs += Math.Max(0, (int)(5 + 5 * Math.Sin(at / 900.0) + 3 * Math.Sin(at / 370.0))); a.M.See = Tape(at, inputs); a.After(.5); } run(a, a.M.See); };
         of("empty", a => { }, 0); of("empty-list", a => a.Turn(App.Shelf), 0); of("idle", a => { }, 1); of("idle-many", a => { a.rounds.Number = 10; a.speed.Number = 150; }, 7); of("until-stopped", a => a.rounds.Number = 101, 3); of("long-name", a => { a.picker.Go(-1); a.rounds.Number = 100; a.speed.Number = 75; }, 8);
-        of("rec-waiting", a => { a.rec.PerformClick(); run(a, a.M.See); }, 3); of("rec", a => tape(a, 24500), 3); of("rec-long", a => tape(a, 95000), 0); of("rec-away", a => { tape(a, 24500); MacroStatus s = a.M.See; run(a, Tape(s.Milliseconds, s.Inputs, true)); }, 3); of("rec-saved", a => { tape(a, 24500); a.rec.PerformClick(); a.After(.1); }, 3); of("rec-list", a => { a.Turn(App.Shelf); tape(a, 9000); }, 3);
+        of("rec-hour", a => { a.rec.PerformClick(); run(a, Tape(4512000, 20311)); }, 0); of("rec-waiting", a => { a.rec.PerformClick(); run(a, a.M.See); }, 3); of("rec", a => tape(a, 24500), 3); of("rec-long", a => tape(a, 95000), 0); of("rec-away", a => { tape(a, 24500); MacroStatus s = a.M.See; run(a, Tape(s.Milliseconds, s.Inputs, true)); }, 3); of("rec-saved", a => { tape(a, 24500); a.rec.PerformClick(); a.After(.1); }, 3); of("rec-list", a => { a.Turn(App.Shelf); tape(a, 9000); }, 3);
         of("play", a => { a.rounds.Number = 10; a.start.PerformClick(); run(a, Turn(3, 10, 15000)); }, 3); of("play-endless", a => { a.rounds.Number = 101; a.start.PerformClick(); run(a, Turn(38, 0, 6000)); }, 3); of("play-hundred", a => { a.rounds.Number = 100; a.start.PerformClick(); run(a, Turn(100, 100, 21000)); }, 3); of("play-waiting", a => { a.start.PerformClick(); run(a, a.M.See); }, 3); of("play-away", a => { a.rounds.Number = 10; a.start.PerformClick(); run(a, Turn(3, 10, 15000, 24000, true)); }, 3); of("play-list", a => { a.Turn(App.Shelf); a.start.PerformClick(); run(a, Turn(1, 1, 9000)); }, 6);
         of("done", a => { a.rounds.Number = 10; a.start.PerformClick(); run(a, Turn(10, 10, 23900)); a.M.End(""); a.After(.1); a.After(2); }, 3); of("stopped", a => { a.start.PerformClick(); a.M.End("Roblox was closed, so the macro stopped."); a.After(.1); a.Time = Math.Floor(a.Time) + 2; }, 3); of("refused", a => { a.P.On = true; a.start.PerformClick(); }, 3);
         of("list-few", a => a.Turn(App.Shelf), 3); of("list", a => a.Turn(App.Shelf), 8); of("list-end", a => { a.Turn(App.Shelf); Key(a.shelf, Keys.End); }, 8); of("covered", a => { a.start.PerformClick(); MacroStatus s = Turn(1, 1, 9000, 24000, true); s.Text = "Waiting. Something covers the game where the next click belongs."; run(a, s); }, 3); of("rename", a => { a.Turn(App.Shelf); a.rename.PerformClick(); }, 5); of("delete", a => { a.Turn(App.Shelf); a.remove.PerformClick(); }, 5);

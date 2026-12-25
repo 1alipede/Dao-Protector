@@ -63,6 +63,8 @@ public class Settings
     public int Rounds = 1, Speed = 100;
     /// <summary>No animations, so that the app uses as little power as possible.</summary>
     public bool Performance;
+    /// <summary>The window is the small bar.</summary>
+    public bool Small;
     public const int MostRounds = 100, LeastSpeed = 50, MostSpeed = 300;
     /// <summary>The hotkeys: Start / Stop and Check View of alchemy, then Record and Play of the macros.</summary>
     public readonly Keys[] Hot = { Keys.F6, Keys.F7, Keys.F8, Keys.F9 };
@@ -74,7 +76,7 @@ public class Settings
         this.file = file; bool[] saved = new bool[4];
         try
         {
-            string[] l = File.ReadAllLines(file); Repeat = l.Contains("repeat on"); Performance = l.Contains("performance on"); OnTop = l.Contains("top on");
+            string[] l = File.ReadAllLines(file); Repeat = l.Contains("repeat on"); Performance = l.Contains("performance on"); Small = l.Contains("small on"); OnTop = l.Contains("top on");
             Mode = Math.Max(0, Array.FindIndex(ModeLines, l.Contains)); Afk = l.Contains("afk on"); Alerts = !l.Contains("alerts off"); Cards = !l.Contains("cards off"); Log = !l.Contains("log off");
             Seconds = Number(l, SecondsLine, LeastSeconds, MostSeconds, Seconds); Minutes = Number(l, MinutesLine, AntiAfk.Least, AntiAfk.Most, Minutes);
             Rounds = Number(l, RoundsLine, 0, MostRounds, Rounds); Speed = Number(l, SpeedLine, LeastSpeed, MostSpeed, Speed); Macro = (l.FirstOrDefault(s => s.StartsWith(MacroLine)) ?? MacroLine).Substring(MacroLine.Length);
@@ -105,7 +107,7 @@ public class Settings
     {
         List<string> l = new List<string> {
             ModeLines[Mode], SecondsLine + Seconds, Afk ? "afk on" : "afk off", MinutesLine + Minutes, Repeat ? "repeat on" : "repeat off", Lines[0] + Hot[0], Lines[1] + Hot[1], Lines[2] + Hot[2], Lines[3] + Hot[3], RoundsLine + Rounds, SpeedLine + Speed,
-            OnTop ? "top on" : "top off", Alerts ? "alerts on" : "alerts off", Cards ? "cards on" : "cards off", Log ? "log on" : "log off", Performance ? "performance on" : "performance off" };
+            OnTop ? "top on" : "top off", Alerts ? "alerts on" : "alerts off", Cards ? "cards on" : "cards off", Log ? "log on" : "log off", Performance ? "performance on" : "performance off", Small ? "small on" : "small off" };
         if (Macro != "") l.Add(MacroLine + Macro);
         if (Ping != "") l.Add(PingLine + Ping);
         if (Link != "") l.Add(LinkLine + Convert.ToBase64String(ProtectedData.Protect(Encoding.UTF8.GetBytes(Link), null, DataProtectionScope.CurrentUser)));
@@ -219,13 +221,19 @@ public partial class App : Form
     internal readonly BarButton gear = new BarButton(3) { AccessibleName = "Settings" };
     internal readonly SmallButton back = new SmallButton { Text = "Back", AccessibleName = "Back" };
     internal readonly Toggle calm = new Toggle { AccessibleName = "Performance Mode" };
+    /// <summary>The home of the app, and its maker in Discord: the name that people see there, and the username that finds the person. The only place where they stand.</summary>
+    internal const string Home = "https://github.com/1alipede/Dao-Protector", Maker = "loaf", MakerId = "alipede";
+    internal static string Release { get { return "Version " + typeof(App).Assembly.GetName().Version.ToString(3); } }
+    internal readonly LinkChip web = new LinkChip { Text = "Dao-Protector", Hint = "Open", AccessibleName = "GitHub: open the page of the app" }, maker = new LinkChip { Text = Maker, Hint = "Copy", AccessibleName = "Discord: " + Maker + ", copy the username " + MakerId };
+    internal Action<string> Browse = url => { using (Process.Start(new ProcessStartInfo(url) { UseShellExecute = true })) { } };
+    double nameAt = -99, lostAt = -99;
     /// <summary>The page of the settings is open, over everything else.</summary>
     internal bool Setup { get; private set; }
     /// <summary>Milliseconds until the window looks again.</summary>
     internal int Pace { get { return clock.Interval; } }
     internal virtual bool Active { get { return ActiveForm == this; } }
     readonly System.Windows.Forms.Timer clock = new System.Windows.Forms.Timer { Interval = 50 };
-    readonly ToolTip tip = new ToolTip { AutoPopDelay = 25000 };
+    internal readonly ToolTip tip = new ToolTip { AutoPopDelay = 25000 };
     readonly Emblem emblem = new Emblem();
     readonly OpenBrew brew = new OpenBrew();
     readonly OpenMacro hold = new OpenMacro();
@@ -343,7 +351,7 @@ public partial class App : Form
         this.sender = sender ?? Webhook.Send; courier = new Courier(this.sender);
         pages = new[] { new Control[] { game, repeat }, new Control[0], new Control[] { link, change, ping, alerts, cards }, new Control[] { seconds, afk }, new Control[] { story, copy },
             new Control[] { picker, rounds, speed }, new Control[] { shelf, rename, remove } };
-        rows = new Control[] { back, calm, minutes, chips[0], chips[1], record, chips[2], chips[3] };
+        rows = new Control[] { back, calm, minutes, chips[0], chips[1], record, chips[2], chips[3], web, maker };
         this.player = player; this.watcher = watcher; this.macro = macro;
         settings = new Settings(file ?? Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "settings.txt"));
         keys = settings.Hot; mode = settings.Mode;
@@ -351,12 +359,12 @@ public partial class App : Form
         Text = "Dao Protector"; AutoScaleMode = AutoScaleMode.None; FormBorderStyle = FormBorderStyle.None; StartPosition = FormStartPosition.CenterScreen;
         BackColor = Ink.Back; DoubleBuffered = true;
         using (Stream s = typeof(App).Assembly.GetManifestResourceStream("icon.ico")) if (s != null) Icon = new Icon(s);
-        Controls.AddRange(new Control[] { start, check, trial, rec, modes[0], modes[1], modes[2], tabs[3], tabs[0], tabs[1], tabs[4], tabs[2], tabs[5], tabs[6] });
+        Controls.AddRange(new Control[] { wheel, start, check, trial, rec, modes[0], modes[1], modes[2], tabs[3], tabs[0], tabs[1], tabs[4], tabs[2], tabs[5], tabs[6] });
         title.Visible = false; shelf.Controls.Add(title);
         foreach (Control[] all in pages) Controls.AddRange(all);
-        Controls.AddRange(rows); Controls.AddRange(new Control[] { gear, pin, hide, close });
-        ShowMode();
-        k = scale > 0 ? scale : Fit(Dpi(Handle) / 96f, Screen.FromHandle(Handle).WorkingArea.Height);
+        Controls.AddRange(rows); Controls.AddRange(new Control[] { gear, pin, shape, hide, close });
+        wheel.Picture = BarRing; Mini = settings.Small; ShowMode();
+        given = scale > 0; full = given ? scale : Dpi(Handle) / 96f; k = Suit();
         Lay();
         (settings.Repeat ? repeat : game).Checked = true; player.Repeat = settings.Repeat;
         seconds.Number = settings.Seconds; minutes.Number = settings.Minutes; afk.Checked = settings.Afk;
@@ -379,7 +387,7 @@ public partial class App : Form
         Hint(seconds, "So long without a gain, then the alert goes out. To change it, press Stop first.");
         Hint(minutes, "How often Anti AFK right-clicks in the game. Roblox closes it after 20 minutes without any input.");
         Hint(afk, "Right-clicks in the game before Roblox closes it for being idle.\nWhen a click is due, it waits until the mouse and the keyboard rest for 2 seconds, or until the time shown here is over.\nA minimized Roblox is opened for the click and minimized again.\nThe countdown starts over while you play, and it does not click while you are in a brew or while a macro records or plays.\nHow often it clicks is in the settings.\nA brew or a macro that waits for the game for more than a minute does not hold it back.");
-        Hint(alerts, "A message with a picture of the game when the gains stop, or get smaller."); Hint(cards, "One card for each run of alchemy, with its pills.");
+        Hint(alerts, "A message with a picture of the game when the gains stop."); Hint(cards, "One card for each run of alchemy, with its pills.");
         Hint(ping, "The alerts ping this Discord user. Leave it empty for no ping."); Hint(record, "Keeps what alchemy does until the app closes."); Hint(copy, "Puts all lines on the clipboard.");
         Hint(rec, "Records your keys and your mouse, only while Roblox is in front.\nChat that you type in Roblox is recorded too.");
         Hint(picker, "The macro that Start plays. Click its name to see all of them."); Hint(shelf, "Click a macro to choose it.");
@@ -419,6 +427,8 @@ public partial class App : Form
         ping.TextChanged += (s, e) => { string text = ping.Text.Trim(); Typed(ref settings.Ping, Settings.IsId(text) ? text : ""); };
         alerts.CheckedChanged += (s, e) => { settings.Alerts = alerts.Checked; Reach(); testNote = ""; Save(); Tick(); };
         cards.CheckedChanged += (s, e) => { settings.Cards = cards.Checked; Reach(); testNote = ""; Save(); Tick(); };
+        web.Click += (s, e) => Visit(); maker.Click += (s, e) => CopyName(); Hint(web, "Opens the page of the app in your browser."); Hint(maker, "Copies the username " + MakerId + ".");
+        shape.Click += (s, e) => Shrink(!Mini); wheel.Click += (s, e) => Go((mode + 1) % 3);
         gear.Click += (s, e) => Gear(!Setup); back.Click += (s, e) => Gear(false);
         calm.CheckedChanged += (s, e) => { settings.Performance = calm.Checked; Perform(); Save(); Tick(); };
         pin.Click += (s, e) => Pin();
@@ -435,6 +445,7 @@ public partial class App : Form
     internal void Gear(bool on)
     {
         if (on == Setup) return;
+        if (on) Reshape(false);                          // the page needs the large window now
         Leave1(); if (waiting >= 0) Quiet();
         ActiveControl = null; Setup = gear.Lit = on; gear.Invalidate();
         ShowPage(); Invalidate(); ActiveControl = on ? (Control)back : start; Tick();
@@ -448,6 +459,7 @@ public partial class App : Form
     protected override bool ProcessCmdKey(ref Message m, Keys key)
     {
         if (key == Keys.Escape && Setup) { Gear(false); return true; }
+        if (key == Keys.Escape && Mini) { Shrink(false); return true; }
         return base.ProcessCmdKey(ref m, key);
     }
     /// <summary>What the page of the settings has to say: about the keys, or that nothing can be saved.</summary>
@@ -456,7 +468,15 @@ public partial class App : Form
         Note = ""; noteBad = false;
         if (taken.Contains(true)) { Note = string.Join(" and ", keys.Where((k, i) => taken[i]).Select(HotKey.Name)) + (taken.Count(b => b) == 1 ? " is" : " are") + " used by another program. Choose another key."; noteBad = true; }
         if (saveTold != "") { Note = saveTold; noteBad = true; }
+        if (t < lostAt + 8) { Note = "The browser could not be opened. The page is " + Home.Substring(8); noteBad = true; }
         SayMore(t);
+        if (maker.Hint != "Copy" && t > nameAt + 2) { maker.Text = Maker; maker.Hint = "Copy"; }
+    }
+    void Visit() { lostAt = -99; try { Browse(Home); } catch (Exception) { lostAt = Seconds(); } Tick(); }
+    void CopyName()
+    {
+        try { ToClipboard(MakerId); maker.Text = MakerId; maker.Hint = "Copied"; } catch (ExternalException) { maker.Hint = "Busy"; /* Another program holds the clipboard. */ }
+        nameAt = Seconds();
     }
 
     // ---- The modes and the pages
@@ -480,6 +500,7 @@ public partial class App : Form
     {
         SuspendLayout();
         Hint(start, mode == Mimic ? "Plays the macro while Roblox is in front, and waits while it is not." : mode == Refine ? "While it is on, it moves the mouse and presses Space in the game." : "It only looks at the game. Only Anti AFK ever clicks in it.");
+        Hint(shape, Mini ? "Makes the window large again. Esc does the same." : "Shrinks the window to a small bar"); shape.AccessibleName = Mini ? "Large Window" : "Small Window"; shape.Kind = Mini ? 5 : 4;
         Hint(trial, mode == Refine ? "Sends a small pill card to Discord." : "Sends a test alert with a picture of the game."); trial.AccessibleName = mode == Refine ? "Send a Test Card" : "Send a Test Alert";
         ShowPage();
         ResumeLayout();
@@ -499,11 +520,15 @@ public partial class App : Form
     {
         field = !Linked; if (!field) before = "";
         foreach (Control c in rows) c.Visible = Setup;
-        foreach (Control c in modes) c.Visible = !Setup;
-        start.Visible = !Setup; for (int n = 0; n < tabs.Length; n++) tabs[n].Visible = !Setup && PagesOf[mode].Contains(n);
-        for (int i = 0; i < pages.Length; i++) foreach (Control c in pages[i]) c.Visible = !Setup && i == page && (c == link ? field : c == change ? !field : true);
+        bool full = !Setup && !Mini;
+        foreach (Control c in modes) c.Visible = full;
+        foreach (Control c in new Control[] { gear, pin, hide }) c.Visible = !Mini;
+        // In the small window Record is on the left of Start, and Tab goes from left to right.
+        wheel.Visible = Mini; start.TabIndex = Mini ? modes[0].TabIndex : wheel.TabIndex + 1;
+        start.Visible = !Setup; for (int n = 0; n < tabs.Length; n++) tabs[n].Visible = full && PagesOf[mode].Contains(n);
+        for (int i = 0; i < pages.Length; i++) foreach (Control c in pages[i]) c.Visible = full && i == page && (c == link ? field : c == change ? !field : true);
         // In alchemy the test belongs only to the page of Discord.
-        trial.Visible = !Setup && (mode == Cultivate || page == Discord); check.Visible = !Setup && mode == Refine && page != Discord; rec.Visible = !Setup && mode == Mimic;
+        trial.Visible = full && (mode == Cultivate || page == Discord); check.Visible = full && mode == Refine && page != Discord; rec.Visible = !Setup && mode == Mimic;
     }
     /// <summary>There is a good link, and nobody is about to change it.</summary>
     bool Linked { get { return settings.Link != "" && ActiveControl != link; } }
@@ -986,6 +1011,7 @@ public partial class App : Form
     internal void Tick()
     {
         if (gone) return;
+        Fade();
         double t = Seconds(), past = Math.Max(0, Math.Min(1, t - last)); last = t; turn += Still ? 0 : past;
         now = player.Now;
         if (fresh >= 0 && !Down(keys[fresh])) fresh = -1;
@@ -1015,6 +1041,7 @@ public partial class App : Form
         Decide(on, look, t);
         if (mode == Cultivate) DecideWatch(watch, t); else if (mode == Mimic) DecideMacro(t);
         if (Setup) DecideSetup(t);
+        if (Mini) DecideLine(t);
 
         bool stuck = face == Face.Stopped || face == Face.NoEnglish, alarm = watch && state != null && state.Alarm;
         bool runs = doing.Mode != MacroMode.Idle, live = mode == Refine ? on || look || t - gradeAt < 1.2 : mode == Mimic ? runs || t - roundAt < 1 : watch;
@@ -1035,13 +1062,16 @@ public partial class App : Form
             SendMessage(Handle, 0x80, IntPtr.Zero, emblem.ToIcon(SystemInformation.SmallIconSize.Width));
             emblemOld = true;
         }
-        bool top = !hidden && (active || Seen(100, 340)), low = top || !hidden && Seen(16, High - 16);
+        bool top = !hidden && (active || (Mini ? Seen(12, 44) : Seen(100, 340))), low = top || !hidden && !Mini && Seen(16, High - 16);
 
         bool on = mode == Refine ? player.On : mode == Mimic ? doing.Mode == MacroMode.Playing : watcher.On, tape = doing.Mode == MacroMode.Recording, idle = doing.Mode == MacroMode.Idle, strong = mode != Mimic || on || idle && saved.Length > 0; string words = on ? "Stop" : "Start";
         Color accent = mode == Refine ? Ink.Jade : mode == Mimic ? Ink.Violet : state != null && state.Kind == "Physique" ? Ink.Physique : Ink.Qi;
         if (start.Text != words) start.Text = words;
+        start.Sign = !Mini ? Sign.None : on ? Sign.Stop : Sign.Play; rec.Sign = !Mini ? Sign.None : tape ? Sign.Stop : Sign.Dot;
         start.Key = mode == Refine ? KeyOf(0) : mode == Mimic ? KeyOf(3) : ""; check.Key = KeyOf(1); rec.Key = KeyOf(2);
         foreach (GlowButton b in new[] { start, check, rec }) { string name = (b == rec && tape ? "Stop Recording" : b.Text) + (b.Key == "" ? "" : ", " + b.Key); if (b.AccessibleName != name) b.AccessibleName = name; }
+        foreach (GlowButton b in new[] { start, rec }) Say1(b, Mini ? b.AccessibleName : b.AccessibleDescription);
+        Say1(this, Mini ? Note : "");
         start.Glow = on ? Ink.Bad : accent;
         if (start.Strong != strong) { start.Strong = strong; start.Invalidate(); }
         bool can = mode != Mimic || !tape; if (start.Enabled != can) start.Enabled = can;
@@ -1050,7 +1080,7 @@ public partial class App : Form
         if (check.Strong != player.LookOnly) { check.Strong = player.LookOnly; check.Invalidate(); }
         if (seconds.Enabled == watcher.On) seconds.Enabled = !watcher.On;
         foreach (TabButton b in tabs) b.Glow = accent;
-        trial.Glow = change.Glow = pin.Glow = gear.Glow = back.Glow = accent;
+        trial.Glow = change.Glow = pin.Glow = gear.Glow = back.Glow = shape.Glow = accent;
         if (copy.Enabled != story.Lines.Count > 0) copy.Enabled = story.Lines.Count > 0;
         alerts.Glow = cards.Glow = afk.Glow = seconds.Glow = accent;
         bool bad; string discord = DiscordNote(out bad);
@@ -1065,10 +1095,10 @@ public partial class App : Form
             modes[2].Set(mode == 2, hand, hand != Light.Look || bright, hand == Light.Look ? "needs a look" : hand == Light.On ? "running" : "off");
             Countdown();
             // At once, because Windows draws everything between two changed parts too.
-            if (emblemOld) { emblemOld = false; Invalidate(Area(6, 4, 38, 38)); Update(); }
+            if (emblemOld && !Mini) { emblemOld = false; Invalidate(Area(6, 4, 38, 38)); Update(); }
             if (Setup) New(1, "settings" + Note + noteBad, SayArea);
         }
-        if (low && !Setup)
+        if (low && !Setup && !Mini)
         {
             string[] facts = Facts();
             New(1, Note + noteBad, NoteArea);
@@ -1078,12 +1108,14 @@ public partial class App : Form
             if (page == Logbook && story.Old) story.Invalidate();
         }
         bool moves = top && !Setup && !Still && (active || live);
-        if (top && !Setup && New(0, mode + Big + "|" + Small + "|" + Third + (Still ? Now0() : ""), RingArea) || moves) Invalidate(RingArea);
+        if (Mini) moves = ShowBar(top, live, new[] { eye, pot, hand });
+        else if (top && !Setup && New(0, mode + Big + "|" + Small + "|" + Third + (Still ? Now0() : ""), RingArea) || moves) Invalidate(RingArea);
 
         // About 30 pictures a second while something happens, and few looks while nobody sees it.
-        int next = moves ? (live ? 30 : 50) : emblem.Busy ? 50 : 250;
+        int next = moves ? (Mini ? 66 : live ? 30 : 50) : emblem.Busy ? 50 : 250;
         // Without animations one look a second is enough. Only a brew changes faster, and a new key waits until it is let go.
         if (Still && !(mode == Refine && live) && fresh < 0) next = 1000;
+        if (fadeAt >= 0) next = 15;
         if (clock.Interval != next) clock.Interval = next;
     }
     /// <summary>The hotkey for a button, or "" while another program has it.</summary>
@@ -1190,10 +1222,13 @@ public partial class App : Form
         base.OnHandleCreated(e);
         // Round corners, on Windows 11.
         try { int round = 2; DwmSetWindowAttribute(Handle, 33, ref round, 4); } catch (Exception) { }
+        Edge();
         macro.Own = keys.ToArray();
         for (int n = 0; n < 4; n++) if (taken[n] = !TakeKey(ids[n] = ++lastId, keys[n])) Put("Error", HotKey.Name(keys[n]) + " is used by another program.", LogKind.Error);
         ShowKeys();
     }
+    /// <summary>On Windows 11 the thin line follows the round corners, but only when Windows draws it. The large window keeps the usual one.</summary>
+    void Edge() { if (IsHandleCreated) try { int color = Mini ? ColorTranslator.ToWin32(Ink.Line) : -1; DwmSetWindowAttribute(Handle, 34, ref color, 4); } catch (Exception) { } }
     protected override void OnHandleDestroyed(EventArgs e) { Spare(MacroMode.Idle); for (int n = 0; n < 4; n++) if (!taken[n]) DropKey(ids[n]); base.OnHandleDestroyed(e); }
     /// <summary>A hotkey in every program. 0x4000: only once while it is held down.</summary>
     internal virtual bool TakeKey(int id, Keys key)
@@ -1224,7 +1259,7 @@ public partial class App : Form
         {
             // Moved to a screen with another scale. Windows says where the window should be.
             int x = Marshal.ReadInt32(m.LParam), y = Marshal.ReadInt32(m.LParam, 4);
-            k = Fit(((int)m.WParam & 0xFFFF) / 96f, Screen.FromHandle(Handle).WorkingArea.Height);
+            full = ((int)m.WParam & 0xFFFF) / 96f; given = false; k = Suit();
             Location = new Point(x, y); Lay(); return;
         }
         base.WndProc(ref m);
@@ -1238,7 +1273,7 @@ public partial class App : Form
         base.OnMouseDown(e);
     }
     /// <summary>The wheel turns the log or the list of the macros, wherever the mouse is on its page.</summary>
-    protected override void OnMouseWheel(MouseEventArgs e) { if (Setup) { base.OnMouseWheel(e); return; } if (page == Logbook) story.Wheel(e.Delta); if (page == Shelf) { Leave1(); shelf.Wheel(e.Delta); } base.OnMouseWheel(e); }
+    protected override void OnMouseWheel(MouseEventArgs e) { if (Setup || Mini) { base.OnMouseWheel(e); return; } if (page == Logbook) story.Wheel(e.Delta); if (page == Shelf) { Leave1(); shelf.Wheel(e.Delta); } base.OnMouseWheel(e); }
     protected override void OnFormClosed(FormClosedEventArgs e) { Leave0(); base.OnFormClosed(e); }
     protected override void Dispose(bool all)
     {
