@@ -335,7 +335,7 @@ powershell -ExecutionPolicy Bypass -File build.ps1
 | `src/Window.cs` | The window: what happens |
 | `src/Window.Draw.cs`, `src/Ink.cs` | The window: how it looks |
 | `src/Swirl.cs`, `src/swirl.png` | The energy that turns in the ring of Cultivation |
-| `src/modes.png` | The badges on the buttons **Cultivation** and **Alchemy** |
+| `src/Glyph.cs` | The signs on the buttons **Cultivation**, **Alchemy** and **Macro** |
 | `src/Emblem.cs`, `src/watch/Eye.cs` | The living emblem and the icon |
 | `src/emblem.png`, `src/icon.ico` | The layers of the emblem, and the icon made from them |
 | `src/Discord.cs` | The pill card |
