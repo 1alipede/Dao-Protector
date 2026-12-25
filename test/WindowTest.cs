@@ -394,7 +394,7 @@ static class WindowTest
         }
         Write("start key nonsense\r\ncheck key F9");
         using (Hidden a = Open(1, file)) { Same(a.Keys0(), "F6 F9", "one broken key does not spoil the other"); a.Close(); }
-        Write(""); File.SetAttributes(file, FileAttributes.ReadOnly);
+        Write("record key F3\r\nplay key F4"); File.SetAttributes(file, FileAttributes.ReadOnly);
         using (Hidden a = Open(1, file)) { Choose(a, 0, Keys.F8); Same(a.Keys0(), "F8 F7", "a read-only file: the key works"); Is(a.Note.Contains("not be saved"), "a read-only file: says so: " + a.Note); a.Close(); }
         File.SetAttributes(file, FileAttributes.Normal);
     }
