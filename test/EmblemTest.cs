@@ -66,16 +66,16 @@ static class EmblemTest
         Check(Apart(Points(In(EyeMood.Watching, SignMood.Hot, 1.6), 48), Points(In(EyeMood.Watching, SignMood.Warm, 1.6), 48)) > .01, "the flame Hot looks like Warm");
     }
 
-    /// <summary>It is the picture of the user, and the shield stands still whatever happens in it.</summary>
+    /// <summary>It looks like the large picture of docs/emblem.py, and the shield stands still whatever happens in it.</summary>
     static void Art()
     {
-        string file = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, @"..\docs\art\main.png");
-        foreach (int size in new[] { 64, 128, 256 })
+        string file = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, @"..\docs\art\emblem.png");
+        foreach (int size in new[] { 96, 128, 256 })
             using (Bitmap art = new Bitmap(file)) using (Bitmap b = new Bitmap(size, size, PixelFormat.Format32bppArgb))
             {
-                using (Graphics g = Graphics.FromImage(b)) { g.InterpolationMode = InterpolationMode.HighQualityBicubic; g.PixelOffsetMode = PixelOffsetMode.HighQuality; g.DrawImage(art, new Rectangle(0, 0, size, size), new Rectangle(53, 39, 918, 918), GraphicsUnit.Pixel); }
-                double off = Apart(Points(In(EyeMood.Watching, SignMood.Hot, .8), size), Points(b));
-                Check(off < .06, size + " px: differs from the art in " + (100 * off).ToString("0.0") + "% of the pixels");
+                using (Graphics g = Graphics.FromImage(b)) { g.InterpolationMode = InterpolationMode.HighQualityBicubic; g.PixelOffsetMode = PixelOffsetMode.HighQuality; g.DrawImage(art, new Rectangle(0, 0, size, size)); }
+                double off = Apart(Points(In(EyeMood.Watching, SignMood.Hot, .9), size), Points(b));
+                Check(off < .02, size + " px: differs from the art in " + (100 * off).ToString("0.0") + "% of the pixels");
             }
         int[] first = Points(In(EyeMood.Watching, SignMood.Hot), 128);
         foreach (EyeMood eye in Eyes) foreach (SignMood pot in Pots) if (eye != EyeMood.Asleep || pot != SignMood.Cold)
@@ -85,13 +85,53 @@ static class EmblemTest
             {
                 bool changes = y < 36 && x > 40 && x < 88 || y > 32 && y < 96 && x > 16 && x < 112;
                 if (!changes && p[y * 128 + x] != first[y * 128 + x]) moved++;
-                if (x > 20 && x < 108 && y > 34 && y < 100 && Color.FromArgb(p[y * 128 + x]).A < 255) holes++;
+                if (x > 23 && x < 105 && y > 34 && y < 100 && Color.FromArgb(p[y * 128 + x]).A < 255) holes++;
             }
             Check(moved == 0, eye + " and " + pot + ": the shield moved in " + moved + " pixels"); Check(holes == 0, eye + " and " + pot + ": " + holes + " pixels shine through");
+        }
+        // Wherever the eye looks, it stays behind the gold.
+        foreach (int size in new[] { 16, 20, 24, 30, 32, 40, 48, 64, 128, 256 }) foreach (EyeMood eye in Eyes) foreach (double after in new[] { .1, 1.6, 4.5, 5.5 })
+        {
+            int[] p = Points(In(eye, SignMood.Cold, after), size), still = Points(In(EyeMood.Asleep, SignMood.Cold), size); int off = 0;
+            for (int i = size * size * 2 / 5; i < p.Length; i++) if (Color.FromArgb(p[i]).A != Color.FromArgb(still[i]).A) off++;
+            Check(off == 0, size + " px, " + eye + " after " + after + " s: the edge of the shield differs in " + off + " pixels");
         }
         foreach (int size in Sizes) foreach (EyeMood eye in Eyes)
             Check(!Points(In(eye, SignMood.Warm), size).Any(c => { Color x = Color.FromArgb(c); return x.A > 10 && x.A < 220 && Math.Min(x.R, Math.Min(x.G, x.B)) > 150; }), size + " px: a white fringe at " + eye);
     }
+
+    /// <summary>What makes a small picture look rough: hard steps at its edge, a wrong color in the soft pixels there, and single pixels that stand out.</summary>
+    static void Smooth()
+    {
+        int single = 0, worst = 0;
+        foreach (int size in new[] { 16, 20, 24, 30, 32, 38, 40, 45, 48, 60, 64, 75, 80, 90, 128, 256 }) foreach (EyeMood eye in Eyes) foreach (SignMood pot in Pots)
+        {
+            string name = size + " px, " + eye + " and " + pot; int[] p = Points(In(eye, pot), size);
+            Func<int, int, Color> at = (x, y) => x < 0 || y < 0 || x >= size || y >= size ? Color.Empty : Color.FromArgb(p[y * size + x]);
+            int hard = 0, soft = 0, edge = 0, fringe = 0, corner = 0, alone = 0, n = Math.Max(2, size / 8);
+            for (int y = 0; y < size; y++) for (int x = 0; x < size; x++)
+            {
+                Color c = at(x, y); Color[] next = { at(x - 1, y), at(x + 1, y), at(x, y - 1), at(x, y + 1) };
+                if ((x < n || x >= size - n) && (y < n || y >= size - n) && c.A > 0) corner++;
+                if (c.A > 0 && next.Any(o => o.A == 0)) { edge++; if (c.A > 245) hard++; }
+                // Only below the flame: that has a dark edge of its own.
+                if (c.A > 9 && c.A < 246)
+                {
+                    soft++;
+                    List<Color> full = new List<Color>();
+                    for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) if (at(x + i, y + j).A > 245) full.Add(at(x + i, y + j));
+                    if (y > size * .4 && full.Count > 0 && c.A > 25 && (Out(c.R, full.Select(o => (int)o.R)) || Out(c.G, full.Select(o => (int)o.G)) || Out(c.B, full.Select(o => (int)o.B)))) fringe++;
+                }
+                double own = c.GetBrightness(); double[] light = next.Where(o => o.A == 255).Select(o => (double)o.GetBrightness()).ToArray();
+                if (c.A == 255 && light.Length == 4 && (light.All(v => v > own + .16) || light.All(v => v < own - .16))) alone++;
+            }
+            Check(corner == 0, name + ": " + corner + " pixels in the corners"); Check(hard <= edge * .12, name + ": the edge is hard in " + hard + " of " + edge + " pixels");
+            Check(soft >= size * 2, name + ": only " + soft + " soft pixels"); Check(fringe <= soft * .03, name + ": a fringe in " + fringe + " of " + soft + " soft pixels");
+            if (size < 100) { single += alone; worst = Math.Max(worst, alone); }
+        }
+        Console.WriteLine("single pixels that stand out: " + single + ", at most " + worst + " in one picture"); Check(worst <= 2, "it looks rough: " + worst + " single pixels stand out in one picture");
+    }
+    static bool Out(int v, IEnumerable<int> near) { return v < near.Min() - 40 || v > near.Max() + 40; }
 
     /// <summary>The window draws it many times a second. A picture that was made before costs next to nothing.</summary>
     static void Cheap()
@@ -104,6 +144,14 @@ static class EmblemTest
             for (int n = 0; n < 500; n++) { e.Draw(g, new RectangleF(0, 0, 33, 33)); e.Draw(g, new RectangleF(0, 0, 64, 64)); }
             Console.WriteLine("one drawing: " + (w.Elapsed.TotalMilliseconds / 1000).ToString("0.000") + " ms"); Check(w.ElapsedMilliseconds < 300, "drawing again takes " + w.ElapsedMilliseconds / 1000.0 + " ms each");
         }
+        // And one that is new must not hold up the window.
+        foreach (int size in new[] { 16, 32, 60, 256 })
+        {
+            double best = 99;
+            for (int n = 0; n < 20; n++) { e.Free(); System.Diagnostics.Stopwatch w = System.Diagnostics.Stopwatch.StartNew(); e.ToIcon(size); best = Math.Min(best, w.Elapsed.TotalMilliseconds); }
+            Console.WriteLine("a new picture of " + size + " px: " + best.ToString("0.0") + " ms"); Check(best < (size < 48 ? 5 : size < 100 ? 9 : 30), "a new picture of " + size + " px takes " + best + " ms");
+        }
+        e.Free();
     }
 
     /// <summary>Tick says true exactly when the picture is another one.</summary>
@@ -178,17 +226,26 @@ static class EmblemTest
     {
         string file = Path.Combine(Path.GetTempPath(), "dao-emblem-test.ico");
         Emblem.SaveIcon(file);
-        byte[] b = File.ReadAllBytes(file);
+        byte[] b = File.ReadAllBytes(file); int[] sizes = { 256, 128, 64, 48, 40, 32, 24, 20, 16 };
         Check(b.Length > 6 && BitConverter.ToInt16(b, 4) == 9, "the file does not have 9 pictures");
-        if (b.Length > 6) foreach (int size in new[] { 16, 20, 24, 32, 40, 48, 64, 128 })
+        for (int n = 0; n < sizes.Length; n++)
+        {
+            int size = sizes[n], at = BitConverter.ToInt32(b, 6 + 16 * n + 12); Check(b[6 + 16 * n] == size % 256, "picture " + n + " is not " + size + " px");
+            if (size == 256) { using (Bitmap p = new Bitmap(new MemoryStream(b, at, BitConverter.ToInt32(b, 6 + 16 * n + 8)))) Check(p.Width == 256, "the largest picture is wrong"); continue; }
             using (Icon i = new Icon(file, size, size)) using (Bitmap p = i.ToBitmap()) Check(i.Width == size && Points(p).Count(c => Color.FromArgb(c).A > 128) > size * size * .4, "the picture of " + size + " px in the file is wrong");
+            // Drawn for this size, not made smaller by Windows.
+            int[] own = Points(In(EyeMood.Watching, SignMood.Hot, .9), size); int off = 0;
+            for (int y = 0; y < size; y++) for (int x = 0; x < size; x++) { Color c = Color.FromArgb(BitConverter.ToInt32(b, at + 40 + ((size - 1 - y) * size + x) * 4)); if (Math.Abs(c.A - Color.FromArgb(own[y * size + x]).A) > 2 || c.A > 128 && Math.Abs(c.G - Color.FromArgb(own[y * size + x]).G) > 4) off++; }
+            Check(off == 0, "the picture of " + size + " px in the file differs in " + off + " pixels");
+        }
+        Check(b.SequenceEqual(File.ReadAllBytes(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, @"..\src\icon.ico"))), "src/icon.ico is old. Run: test\\EmblemTest.exe icon src\\icon.ico");
         File.Delete(file);
     }
 
     /// <summary>Every mood and size on a dark and on a light taskbar, enlarged, and once in the real size.</summary>
     static void Sheet(string file)
     {
-        int[] sizes = { 16, 20, 24, 32, 48, 96 }; int cell = 104, left = 10;
+        int[] sizes = { 16, 20, 24, 32, 40, 48, 64, 128 }; int cell = 136, left = 10;
         List<Tuple<string, Emblem>> rows = new List<Tuple<string, Emblem>>();
         foreach (EyeMood eye in Eyes) rows.Add(Tuple.Create(eye + ", Cold", In(eye, SignMood.Cold, 1.2)));
         foreach (SignMood pot in Pots.Skip(1)) rows.Add(Tuple.Create("Watching, " + pot, In(EyeMood.Watching, pot)));
@@ -196,7 +253,7 @@ static class EmblemTest
         rows.Add(Tuple.Create("Alarm, Gold", In(EyeMood.Alarm, SignMood.Gold)));
         rows.Add(Tuple.Create("Looks left", In(EyeMood.Watching, SignMood.Warm, 4.5)));
         rows.Add(Tuple.Create("Looks right", In(EyeMood.Watching, SignMood.Warm, 5.5)));
-        int half = sizes.Length * cell + 160;
+        int half = sizes.Length * cell + 310;
         using (Bitmap b = new Bitmap(half * 2, rows.Count * cell + 20 + 270)) using (Graphics g = Graphics.FromImage(b)) using (Font f = new Font("Segoe UI", 9))
         {
             g.Clear(Color.FromArgb(28, 32, 36));
@@ -210,13 +267,13 @@ static class EmblemTest
                 foreach (int size in sizes)
                     using (Bitmap one = Picture(rows[r].Item2, size))
                     {
-                        int k = 96 / size; g.DrawImage(one, x, y, size * k, size * k); x += cell;
-                        if (size < 48) { g.DrawImage(one, real, y + 20, size, size); real += size + 8; }
+                        int k = 128 / size; g.DrawImage(one, x, y, size * k, size * k); x += cell;
+                        if (size < 100) { g.DrawImage(one, real, y + 34, size, size); real += size + 8; }
                     }
             }
             int big = 0;
             foreach (Emblem e in new[] { rows[0].Item2, rows[4].Item2, rows[2].Item2, rows[3].Item2, rows[6].Item2, rows[7].Item2 })
-                using (Bitmap one = Picture(e, 256)) { g.DrawImage(one, 8 + big * 262, b.Height - 264, 256, 256); big++; }
+                using (Bitmap one = Picture(e, 256)) { g.DrawImage(one, (big / 3 * half) + 100 + big % 3 * 380, b.Height - 264, 256, 256); big++; }
             b.Save(file, ImageFormat.Png);
         }
     }
@@ -274,7 +331,7 @@ static class EmblemTest
         if (a.Length > 1 && a[0] == "messages") { Messages(a[1]); return 0; }
         if (a.Length > 1 && a[0] == "sheet") { Sheet(a[1]); return 0; }
         if (a.Length > 1 && a[0] == "icon") { Emblem.SaveIcon(a[1]); return 0; }
-        EverySize(); Art(); Moods(); Changes(); Icons(); Cheap(); Energy(); File_();
+        EverySize(); Art(); Smooth(); Moods(); Changes(); Icons(); Cheap(); Energy(); File_();
         Console.WriteLine(all - bad + " of " + all + " passed");
         return bad == 0 ? 0 : 1;
     }
