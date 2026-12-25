@@ -2,15 +2,16 @@
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
-using System.Drawing.Drawing2D;
-using System.Drawing.Imaging;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Windows.Forms;
+using Cultivation;
+using View = Cultivation.View;
 
 /// <summary>Which keys may be a hotkey, and what they are called.</summary>
 public static class HotKey
@@ -45,20 +46,29 @@ public static class HotKey
 /// <summary>What the user chose, in settings.txt next to the program. A broken file counts as an empty one.</summary>
 public class Settings
 {
-    public bool Repeat, OnTop, Send = true;
+    /// <summary>`Alchemy`: this mode was chosen last. `Alerts`, `Cards`: what goes to Discord.</summary>
+    public bool Alchemy, Repeat, OnTop, Afk, Alerts = true, Cards = true;
+    /// <summary>Seconds without a gain before the alert, and minutes between two clicks against the idle kick.</summary>
+    public int Seconds = 60, Minutes = AntiAfk.Usual;
+    public const int LeastSeconds = 15, MostSeconds = 300;
     /// <summary>The webhook link of Discord, or "". Saved so that only this Windows user can read it.</summary>
     public string Link = "";
+    /// <summary>The Discord ID that an alert pings, or "".</summary>
+    public string Ping = "";
     /// <summary>The hotkeys: Start / Stop, and Check View.</summary>
     public readonly Keys[] Hot = { Keys.F6, Keys.F7 };
     static readonly string[] Lines = { "start key ", "check key " };
-    const string LinkLine = "discord link ";
+    const string LinkLine = "discord link ", PingLine = "discord id ", SecondsLine = "alert after ", MinutesLine = "click every ";
     readonly string file;
     public Settings(string file)
     {
         this.file = file;
         try
         {
-            string[] l = File.ReadAllLines(file); Repeat = l.Contains("repeat on"); OnTop = l.Contains("top on"); Send = !l.Contains("discord off");
+            string[] l = File.ReadAllLines(file); Repeat = l.Contains("repeat on"); OnTop = l.Contains("top on");
+            Alchemy = l.Contains("mode alchemy"); Afk = l.Contains("afk on"); Alerts = !l.Contains("alerts off"); Cards = !l.Contains("cards off");
+            Seconds = Number(l, SecondsLine, LeastSeconds, MostSeconds, Seconds); Minutes = Number(l, MinutesLine, AntiAfk.Least, AntiAfk.Most, Minutes);
+            string id = l.FirstOrDefault(s => s.StartsWith(PingLine)); if (id != null && IsId(id.Substring(PingLine.Length))) Ping = id.Substring(PingLine.Length);
             for (int n = 0; n < 2; n++)
             {
                 string line = l.FirstOrDefault(s => s.StartsWith(Lines[n])); Keys k;
@@ -71,41 +81,94 @@ public class Settings
         catch (Exception) { /* Not there yet, or it cannot be read. */ }
         if (Hot[0] == Hot[1]) { Hot[0] = Keys.F6; Hot[1] = Keys.F7; }
     }
+    static int Number(string[] all, string line, int least, int most, int usual)
+    {
+        string s = all.FirstOrDefault(a => a.StartsWith(line)); int n;
+        return s != null && int.TryParse(s.Substring(line.Length), out n) ? Math.Max(least, Math.Min(most, n)) : usual;
+    }
+    public static bool IsId(string text) { return Regex.IsMatch(text, @"\A[0-9]{17,20}\z"); }
+
     public void Save()
     {
-        List<string> l = new List<string> { Repeat ? "repeat on" : "repeat off", OnTop ? "top on" : "top off", Lines[0] + Hot[0], Lines[1] + Hot[1], Send ? "discord on" : "discord off" };
+        List<string> l = new List<string> {
+            Alchemy ? "mode alchemy" : "mode cultivation", SecondsLine + Seconds, Afk ? "afk on" : "afk off", MinutesLine + Minutes, Repeat ? "repeat on" : "repeat off", Lines[0] + Hot[0], Lines[1] + Hot[1],
+            OnTop ? "top on" : "top off", Alerts ? "alerts on" : "alerts off", Cards ? "cards on" : "cards off" };
+        if (Ping != "") l.Add(PingLine + Ping);
         if (Link != "") l.Add(LinkLine + Convert.ToBase64String(ProtectedData.Protect(Encoding.UTF8.GetBytes(Link), null, DataProtectionScope.CurrentUser)));
         File.WriteAllLines(file, l);
     }
 }
 
-/// <summary>The window. It only shows what the player says, and turns the player on and off.</summary>
+/// <summary>
+/// Tells if a brew is open, so that no click against the idle kick hurts it. The player does not look while Roblox is not in front, so its last step can be hours old:
+/// after a minute away the brew is given up. It counts again when the game was in front for two seconds, because the click itself brings it there for a moment.
+/// The watcher asks about once a second, from its own thread.
+/// </summary>
+class OpenBrew
+{
+    const double Away = 60, Back = 2, Silence = 10;
+    readonly object gate = new object();
+    /// <summary>When it was asked last, and since when the game is in front, or is not.</summary>
+    double asked = double.NegativeInfinity, since;
+    bool front, left;
+
+    public bool Look(Status s, double t)
+    {
+        lock (gate)
+        {
+            // Nobody asked for a while, so nobody knows where the game was: begin anew, on the careful side.
+            if (t - asked > Silence) { left = false; front = s.GameInFront; since = t; }
+            asked = t;
+            if (front != s.GameInFront) { front = s.GameInFront; since = t; }
+            if (front && t - since >= Back) left = false;
+            if (!front && t - since > Away) left = true;
+            // From the first ring until the pill is read.
+            return !left && (s.Step != Step.None || s.Text.StartsWith("Pill Tribulation") || s.Text == "Reading the pill.");
+        }
+    }
+}
+
+/// <summary>The window. It only shows what the watcher and the player say, and turns them on and off. This part holds what happens, Window.Draw.cs how it looks.</summary>
 public partial class App : Form
 {
     enum Face { Idle, Stopped, NoEnglish, Waiting, Watching, Ring, Fire, Skip, Result }
 
     const int W = 440;
-    internal const int High = 722;
+    internal const int High = 752;
     const int CheckSeconds = 15;
-    static readonly PointF Core = new PointF(220, 184);
     static readonly string[] KeyWords = { "Start / Stop", "Check View" };
+    /// <summary>The two modes, and the pages: Alchemy has Play, Pills and Discord, Cultivation has Watch and Discord.</summary>
+    internal const int Cultivate = 0, Refine = 1, Play = 0, Pills = 1, Discord = 2, Watching = 3;
+    static readonly int[][] PagesOf = { new[] { Watching, Discord }, new[] { Play, Pills, Discord } };
 
     readonly IPlayer player;
+    readonly IWatcher watcher;
     readonly Settings settings;
-    internal readonly GlowButton start = new GlowButton { Text = "Start", AccessibleName = "Start", Strong = true }, check = new GlowButton { Text = "Check View", AccessibleName = "Check View", Glow = Ink.Gold };
+    /// <summary>The mode that is shown, and the open page of each one.</summary>
+    internal int mode;
+    readonly int[] open = { Watching, Play };
+    internal int page { get { return open[mode]; } }
+
+    internal readonly ModeTab[] modes = { new ModeTab { Text = "Cultivation", Glow = Ink.Qi }, new ModeTab { Text = "Alchemy" } };
+    internal readonly TabButton[] tabs = { new TabButton { Text = "Play" }, new TabButton { Text = "Pills" }, new TabButton { Text = "Discord" }, new TabButton { Text = "Watch" } };
+    internal readonly GlowButton start = new GlowButton { Text = "Start", AccessibleName = "Start", Strong = true }, check = new GlowButton { Text = "Check View", AccessibleName = "Check View", Glow = Ink.Gold },
+        trial = new GlowButton { Text = "Send a Test", AccessibleName = "Send a Test Alert" };
     internal readonly Choice game = new Choice { Text = "Minigame Only", AccessibleName = "Minigame Only: you start each brew" }, repeat = new Choice { Text = "Repeat", AccessibleName = "Repeat: refines again until the herbs run out" };
-    internal readonly TabButton[] tabs = { new TabButton { Text = "Play" }, new TabButton { Text = "Pills" }, new TabButton { Text = "Discord" } };
-    internal readonly TextBox link = new TextBox { UseSystemPasswordChar = true, AccessibleName = "Discord webhook link", BorderStyle = BorderStyle.None, BackColor = Ink.Panel, ForeColor = Ink.Text, MaxLength = 1000 };
-    internal readonly Toggle send = new Toggle { Text = "Send Cards", AccessibleName = "Send Cards to Discord" };
-    internal readonly GlowButton test = new GlowButton { Text = "Send a Test", AccessibleName = "Send a Test" };
-    /// <summary>What is only there on one page: Play, Pills, Discord.</summary>
+    internal readonly KeyChip[] chips = { new KeyChip(), new KeyChip() };
+    internal readonly Slider seconds = new Slider(Settings.LeastSeconds, Settings.MostSeconds, 5, " s") { AccessibleName = "Alert After: seconds without a gain" }, minutes = new Slider(AntiAfk.Least, AntiAfk.Most, 1, " min") { AccessibleName = "Right-Click Every: minutes between two clicks" };
+    internal readonly Toggle afk = new Toggle { Text = "Off", AccessibleName = "Anti AFK" }, alerts = new Toggle { Text = "Alerts", AccessibleName = "Alerts to Discord when the gains stop" }, cards = new Toggle { Text = "Pill Cards", AccessibleName = "Pill Cards to Discord, one for each run" };
+    internal readonly TextBox link = Field("Discord webhook link", 1000), ping = Field("Discord ID to Ping", 40);
+    internal readonly GlowButton test = new GlowButton { Text = "Send a Test", AccessibleName = "Send a Test Card" };
+    /// <summary>What is only there on one page, in the order of `tabs`.</summary>
     readonly Control[][] pages;
-    internal int page;
     readonly BarButton pin = new BarButton(0), hide = new BarButton(1) { AccessibleName = "Minimize" }, close = new BarButton(2) { AccessibleName = "Close" };
     readonly System.Windows.Forms.Timer clock = new System.Windows.Forms.Timer { Interval = 50 };
     readonly ToolTip tip = new ToolTip();
-    readonly Sign sign = new Sign();
-    internal readonly KeyChip[] chips = { new KeyChip(), new KeyChip() };
+    readonly Emblem emblem = new Emblem();
+    readonly OpenBrew brew = new OpenBrew();
+    bool gone;
+    RegisteredWaitHandle listening;
+
     /// <summary>The hotkeys now, the numbers that Windows knows them by, and which ones another program has.</summary>
     internal readonly Keys[] keys;
     readonly int[] ids = new int[2];
@@ -117,24 +180,37 @@ public partial class App : Form
     string keyNote = "";
     bool keyBad;
     double keyUntil = -99;
-    /// <summary>The scale of the screen that the window is on.</summary>
-    float k;
-    Bitmap ground;
-    readonly Dictionary<float, Bitmap> shades = new Dictionary<float, Bitmap>();
-    bool gone;
-    RegisteredWaitHandle listening;
 
-    // What is shown now.
+    // What is shown now, in either mode. `Third`: a small line below the other two.
+    internal string Big = "", Small = "", Third = "", Note = "";
+    /// <summary>The note is a warning.</summary>
+    bool noteBad;
+    double last, turn;
+
+    // Alchemy.
     Status now = new Status();
     Face face;
-    internal string Big = "", Small = "", Note = "", Grades = "";
-    /// <summary>What the window itself has to say while nothing runs.</summary>
+    internal string Grades = "";
+    /// <summary>What the window itself has to say while alchemy is off.</summary>
     string said = "";
-    string shown = "", facts = "";
     bool wasOn, wasInFront, sawGame, sawBrew;
     int[] counted = new int[3];
     char grade;
-    double last, turn, gradeAt = -99, lookEnd;
+    double gradeAt = -99, lookEnd;
+
+    // Cultivation. `state`: the newest look, or null.
+    State state;
+    /// <summary>The newest looks, and if each one showed a gain. Only looks that could show one count.</summary>
+    internal readonly List<bool> Looks = new List<bool>();
+    int lookCount, seenCount, alertCount;
+    /// <summary>When the session began, or -1 before its first look, and how long it is or was.</summary>
+    double began = -1, session, gainAt = -99;
+    /// <summary>How full the ring is. It follows the time without a gain softly.</summary>
+    double level;
+    /// <summary>What the window itself has to say about cultivation. While it is on, only for some seconds.</summary>
+    string told = "";
+    bool toldBad;
+    double toldUntil = -99;
 
     // The pills of this run, and their card in Discord.
     internal readonly Courier courier;
@@ -149,46 +225,67 @@ public partial class App : Form
     const double LatePill = 2;
     int pillsSeen;
     double runFrom, runTo, pillAt = -99;
+    /// <summary>What came out of a test, for a while.</summary>
     string testNote = "";
     bool testBad;
-    /// <summary>The time in seconds. The test has its own.</summary>
+    double testUntil;
+    /// <summary>The time in seconds, and the time of day. The test has its own.</summary>
     internal Func<double> Seconds;
+    internal Func<DateTime> Today = () => DateTime.Now;
+
+    static TextBox Field(string name, int most) { return new TextBox { UseSystemPasswordChar = most > 100, AccessibleName = name, BorderStyle = BorderStyle.None, BackColor = Ink.Panel, ForeColor = Ink.Text, MaxLength = most }; }
 
     /// <summary>`file`, `scale` and `sender` are only for the test.</summary>
-    public App(IPlayer player, string file = null, float scale = 0, Func<string, string, string, Answer> sender = null)
+    public App(IPlayer player, IWatcher watcher, string file = null, float scale = 0, Func<string, string, string, Answer> sender = null)
     {
         this.sender = sender ?? Webhook.Send; courier = new Courier(this.sender);
-        pages = new[] { new Control[] { game, repeat, chips[0], chips[1] }, new Control[0], new Control[] { link, send, test } };
-        this.player = player;
+        pages = new[] { new Control[] { game, repeat, chips[0], chips[1] }, new Control[0], new Control[] { link, ping, test, alerts, cards }, new Control[] { seconds, afk, minutes } };
+        this.player = player; this.watcher = watcher;
         settings = new Settings(file ?? Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "settings.txt"));
-        keys = settings.Hot;
+        keys = settings.Hot; mode = settings.Alchemy ? Refine : Cultivate;
         Stopwatch w = Stopwatch.StartNew(); Seconds = () => w.Elapsed.TotalSeconds;
-        Text = "Cauldron Keeper"; AutoScaleMode = AutoScaleMode.None; FormBorderStyle = FormBorderStyle.None; StartPosition = FormStartPosition.CenterScreen;
+        Text = "Dao Protector"; AutoScaleMode = AutoScaleMode.None; FormBorderStyle = FormBorderStyle.None; StartPosition = FormStartPosition.CenterScreen;
         BackColor = Ink.Back; DoubleBuffered = true;
         using (Stream s = typeof(App).Assembly.GetManifestResourceStream("icon.ico")) if (s != null) Icon = new Icon(s);
-        Controls.AddRange(new Control[] { start, check, tabs[0], tabs[1], tabs[2], game, repeat, chips[0], chips[1], link, send, test, pin, hide, close });
-        Turn(0);
+        Controls.AddRange(new Control[] { start, check, trial, modes[0], modes[1], tabs[3], tabs[0], tabs[1], tabs[2] });
+        foreach (Control[] all in pages) Controls.AddRange(all);
+        Controls.AddRange(new Control[] { pin, hide, close });
+        ShowMode();
         k = scale > 0 ? scale : Fit(Dpi(Handle) / 96f, Screen.FromHandle(Handle).WorkingArea.Height);
         Lay();
         (settings.Repeat ? repeat : game).Checked = true; player.Repeat = settings.Repeat;
+        seconds.Number = settings.Seconds; minutes.Number = settings.Minutes; afk.Checked = settings.Afk;
+        link.Text = settings.Link; ping.Text = settings.Ping; alerts.Checked = settings.Alerts; cards.Checked = settings.Cards;
+        // Both are asked from the thread of the watcher.
+        watcher.Alchemy = () => player.On;
+        watcher.Brewing = () => (player.On || player.LookOnly) && brew.Look(player.Now, Seconds());
+        Reach(); Awake();
         TopMost = pin.Lit = settings.OnTop; PinWords();
         tip.SetToolTip(hide, "Minimize"); tip.SetToolTip(close, "Close");
         tip.SetToolTip(check, "Shows for 15 seconds what it sees. It presses nothing.");
-        repeat.CheckedChanged += (s, e) => { player.Repeat = settings.Repeat = repeat.Checked; Save(); Invalidate(); };
-        start.Click += (s, e) => StartStop();
+        tip.SetToolTip(trial, "Sends a test alert with a picture of the game.");
+        start.Click += (s, e) => { if (mode == Refine) StartStop(); else Watch(!watcher.On); };
         check.Click += (s, e) => Check();
+        trial.Click += (s, e) => TryOut();
+        test.Click += (s, e) => TryOut();
         for (int i = 0; i < 2; i++)
         {
             int n = i;
+            modes[n].Click += (s, e) => Go(n);
             chips[n].Click += (s, e) => Ask(waiting == n ? -1 : n);
             chips[n].LostFocus += (s, e) => { if (waiting == n) Ask(-1); };
             chips[n].Pressed = Press;
         }
-        for (int i = 0; i < 3; i++) { int n = i; tabs[n].Click += (s, e) => Turn(n); }
-        link.Text = settings.Link; send.Checked = settings.Send; courier.Link = Goal;
-        link.TextChanged += (s, e) => LinkChanged();
-        send.CheckedChanged += (s, e) => { settings.Send = send.Checked; courier.Link = Goal; testNote = ""; Save(); Tick(); };
-        test.Click += (s, e) => TryOut();
+        for (int i = 0; i < tabs.Length; i++) { int n = i; tabs[n].Click += (s, e) => Turn(n); }
+        repeat.CheckedChanged += (s, e) => { player.Repeat = settings.Repeat = repeat.Checked; Save(); Tick(); };
+        seconds.Moved += () => { settings.Seconds = seconds.Number; Tick(); };
+        minutes.Moved += () => { settings.Minutes = minutes.Number; Awake(); Tick(); };
+        seconds.Chosen += () => Save(); minutes.Chosen += () => Save();
+        afk.CheckedChanged += (s, e) => { settings.Afk = afk.Checked; Awake(); Save(); Tick(); };
+        link.TextChanged += (s, e) => { string text = link.Text.Trim(); Typed(ref settings.Link, Webhook.IsLink(text) ? text : ""); };
+        ping.TextChanged += (s, e) => { string text = ping.Text.Trim(); Typed(ref settings.Ping, Settings.IsId(text) ? text : ""); };
+        alerts.CheckedChanged += (s, e) => { settings.Alerts = alerts.Checked; Reach(); testNote = ""; Save(); Tick(); };
+        cards.CheckedChanged += (s, e) => { settings.Cards = cards.Checked; Reach(); testNote = ""; Save(); Tick(); };
         pin.Click += (s, e) => Pin();
         hide.Click += (s, e) => WindowState = FormWindowState.Minimized;
         close.Click += (s, e) => Close();
@@ -197,7 +294,100 @@ public partial class App : Form
         ActiveControl = start;
     }
 
-    // ---- What the buttons and hotkeys do
+    // ---- The modes and the pages
+
+    /// <summary>Shows this mode, also the next time.</summary>
+    internal void Go(int n)
+    {
+        if (mode != n)
+        {
+            if (waiting >= 0) Quiet();
+            mode = n; settings.Alchemy = n == Refine; Save();
+            if (n == Cultivate) level = 0;      // the ring fills up before the eyes of the user
+            ShowMode(); PlaceMode();
+        }
+        Tick();
+    }
+    void ShowMode()
+    {
+        SuspendLayout();
+        for (int n = 0; n < tabs.Length; n++) tabs[n].Visible = PagesOf[mode].Contains(n);
+        check.Visible = mode == Refine; trial.Visible = mode == Cultivate;
+        ShowPage();
+        ResumeLayout();
+        Invalidate();
+    }
+    internal void Turn(int n)
+    {
+        open[mode] = n;
+        if (waiting >= 0) Quiet();
+        ShowPage(); Tick();
+    }
+    /// <summary>Cultivation has its button for a test at the bottom of every page, so there it needs no second one.</summary>
+    void ShowPage() { for (int i = 0; i < pages.Length; i++) foreach (Control c in pages[i]) c.Visible = i == page && !(c == test && mode == Cultivate); }
+
+    // ---- Cultivation
+
+    internal void Watch(bool on)
+    {
+        if (on == watcher.On) return;
+        if (on)
+        {
+            Looks.Clear(); lookCount = seenCount = alertCount = 0; began = -1; session = 0; told = ""; level = 0;
+            watcher.Seconds = seconds.Number;
+        }
+        else Tell("Stopped.", false);
+        state = null;
+        watcher.On = on;
+        Tick();
+    }
+    void Awake() { watcher.KeepAwake(afk.Checked, minutes.Number); }
+    void Tell(string text, bool bad) { told = text; toldBad = bad; toldUntil = Seconds == null ? 0 : Seconds() + 8; }
+
+    /// <summary>Takes in a new look of the watcher. There is about one a second.</summary>
+    void Learn(double t)
+    {
+        bool on = watcher.On; State s = on ? watcher.Now : null;
+        if (began >= 0 && on) session = t - began;
+        if (s == null || ReferenceEquals(s, state)) return;
+        state = s; alertCount = s.Alerts;
+        if (began < 0) began = t;
+        // During alchemy nobody could see a gain, so these looks say nothing.
+        if (s.Held) return;
+        lookCount++; if (s.Seen) { seenCount++; gainAt = t; }
+        Looks.Add(s.Seen); if (Looks.Count > 100) Looks.RemoveAt(0);
+    }
+
+    double QuietFor { get { return state == null ? 0 : Math.Max(0, (Today() - state.LastGain).TotalSeconds); } }
+    static string Long(double s) { return s < 60 ? (int)s + " S" : s < 3600 ? (int)(s / 60) + " MIN" : (int)(s / 3600) + " H " + (int)(s / 60) % 60 + " MIN"; }
+
+    /// <summary>What cultivation has to say.</summary>
+    void DecideWatch(bool on, double t)
+    {
+        State s = state; double quiet = QuietFor; Third = ""; noteBad = false;
+        if (!on) Say("IDLE", "NOT WATCHING", "Press Start when you begin to train.");
+        else if (s == null) Say("LINKING", "FINDING THE GAME", "Looking for the game...");
+        else if (s.Alarm) { Say(s.View == View.Closed ? "NO GAME" : s.View == View.Minimized ? "NO VIEW" : "STOPPED", "FOR " + Long(quiet), s.Text); noteBad = true; }
+        else if (s.Held) Say("PAUSED", "DURING ALCHEMY", s.Text);
+        else
+        {
+            Say(s.Gain != null ? s.Gain.Split(' ')[0] : s.Seen || s.Kind != null ? "TRAINING" : "WAITING", s.Kind != null ? s.Kind.ToUpperInvariant() : s.Seen ? "GAIN SEEN" : "FOR A GAIN", s.Text);
+            if (s.Gain != null) Third = quiet < 3 ? "NOW" : Long(quiet) + " AGO";
+            noteBad = s.Text.StartsWith("Could not");
+        }
+        bool alarm = on && s != null && s.Alarm;
+        if (told != "" && (!on || t < toldUntil)) { Note = told; noteBad = toldBad; }
+        // It works without Discord, but nobody should wait for a message that never comes.
+        if (!alarm && Note.Length < 60 && AlertGoal == "") Note += "\n" + (settings.Link == "" ? "There is no webhook link, so no alert is sent." : "Alerts are switched off, so no alert is sent.");
+        if (testNote != "" && page != Discord) { Note = testNote; noteBad = testBad; }
+    }
+    internal string[] WatchFacts()
+    {
+        TimeSpan ran = TimeSpan.FromSeconds(session);
+        return new[] { (int)ran.TotalHours + ":" + ran.Minutes.ToString("00") + ":" + ran.Seconds.ToString("00"), Share(seenCount, lookCount - seenCount), alertCount.ToString() };
+    }
+
+    // ---- Alchemy: what the buttons and hotkeys do
 
     void StartStop() { if (player.On) End(); else Begin(); }
 
@@ -238,25 +428,21 @@ public partial class App : Form
     /// <summary>After an error that nobody expected: stop, and say it.</summary>
     internal void Fail(Exception e)
     {
+        // The watcher goes on, because an alert too much is better than none.
         try { player.On = player.LookOnly = wasOn = false; byUser = true; } catch (Exception) { }
-        said = "Something went wrong, so it stopped: " + e.Message;
+        said = "Something went wrong, so it stopped: " + e.Message; Tell("Something went wrong: " + e.Message, true);
         Tick();
     }
 
     internal void Pin() { TopMost = settings.OnTop = pin.Lit = !pin.Lit; PinWords(); pin.Invalidate(); Save(); }
     void PinWords() { pin.AccessibleName = "Stay on Top: " + (pin.Lit ? "On" : "Off"); tip.SetToolTip(pin, pin.Lit ? "Stays on top. Click to stop that." : "Stay on top of other windows"); }
-    bool Save() { try { settings.Save(); return true; } catch (Exception e) { said = "Could not save your choice: " + e.Message; return false; } }
-
-    // ---- The pages, the pills and Discord
-
-    internal void Turn(int n)
+    bool Save()
     {
-        page = n;
-        if (waiting >= 0) Quiet();
-        for (int i = 0; i < pages.Length; i++) foreach (Control c in pages[i]) c.Visible = i == n;
-        ShowTabs(); Invalidate();
+        try { settings.Save(); return true; }
+        catch (Exception e) { string text = "Could not save your choice: " + e.Message; if (mode == Refine) said = text; else Tell(text, true); return false; }
     }
-    void ShowTabs() { bool bad; DiscordNote(out bad); for (int n = 0; n < 3; n++) tabs[n].Set(page == n, n == 1 ? Made.Length : 0, n == 2 && bad); }
+
+    // ---- The pills and Discord
 
     /// <summary>The pills of this run, oldest first.</summary>
     internal Pill[] Made { get { return ReferenceEquals(now.Pills, old) ? new Pill[0] : now.Pills; } }
@@ -286,31 +472,37 @@ public partial class App : Form
     }
     string Card(bool done, string why) { return Webhook.Card(Made, Share(now.Perfect, now.Good + now.Miss), TimeSpan.FromSeconds(Math.Max(0, runTo - runFrom)), done, why); }
 
-    /// <summary>Where the cards go, or "" for nowhere.</summary>
-    string Goal { get { return settings.Send ? settings.Link : ""; } }
+    /// <summary>Where the pill cards and the alerts go, or "" for nowhere.</summary>
+    string CardGoal { get { return settings.Cards ? settings.Link : ""; } }
+    string AlertGoal { get { return settings.Alerts ? settings.Link : ""; } }
+    void Reach() { courier.Link = CardGoal; watcher.Link = AlertGoal; watcher.Ping = settings.Ping; }
 
-    void LinkChanged()
+    /// <summary>The link or the ID was typed. "" when it is wrong, and then it is not used.</summary>
+    void Typed(ref string saved, string good)
     {
-        string text = link.Text.Trim(), good = Webhook.IsLink(text) ? text : "";
         testNote = "";
-        if (good != settings.Link) { settings.Link = good; courier.Link = Goal; Save(); }
+        if (good != saved) { saved = good; Reach(); Save(); }
         Tick();
     }
 
+    /// <summary>A test of what the open mode sends: an alert with a picture of the game, or a small pill card.</summary>
     void TryOut()
     {
         if (testing) return;
-        if (settings.Link == "") { testNote = "Paste a webhook link first."; testBad = true; Tick(); return; }
-        testing = true; testBad = false; testNote = "Sending a test...";
-        string to = settings.Link;
+        bool alert = mode == Cultivate; string to = settings.Link;
+        if (to == "") { Tried(page == Discord ? "Paste a webhook link first." : "Paste a webhook link on the Discord page first.", true); return; }
+        if (alert && !settings.Alerts) { Tried(page == Discord ? "Turn on Alerts first." : "Turn on Alerts on the Discord page first.", true); return; }
+        testing = true; Tried("Sending a test...", false);
         ThreadPool.QueueUserWorkItem(_ =>
         {
-            Answer a; try { a = sender("POST", to + "?wait=true", Webhook.Named(Webhook.Test())); } catch (Exception) { a = new Answer(); }
-            try { BeginInvoke((Action)(() => { testing = false; if (to != settings.Link) return; testBad = !a.Good; testNote = a.Good ? "Test sent. Look in Discord." : Webhook.Words(a.Code); Tick(); })); }
+            string wrong;
+            try { if (alert) wrong = watcher.Test(); else { Answer a = sender("POST", to + "?wait=true", Webhook.Named(Webhook.Test())); wrong = a.Good ? "" : Webhook.Words(a.Code); } }
+            catch (Exception) { wrong = "The test could not be sent."; }
+            try { BeginInvoke((Action)(() => { testing = false; if (to == settings.Link) Tried(wrong == "" ? "Test sent. Look in Discord." : wrong, wrong != ""); })); }
             catch (InvalidOperationException) { /* The window is closing. */ }
         });
-        Tick();
     }
+    void Tried(string note, bool bad) { testNote = note; testBad = bad; testUntil = Seconds() + 20; Tick(); }
 
     /// <summary>One sentence about Discord. Never the link.</summary>
     internal string DiscordNote(out bool bad)
@@ -318,10 +510,12 @@ public partial class App : Form
         string trouble = courier.Trouble; bad = true;
         if (testBad && testNote != "") return testNote;
         if (link.Text.Trim() != "" && settings.Link == "") return "This is not a Discord webhook link, so nothing is sent.";
-        if (settings.Send && trouble != "") return trouble;
+        if (ping.Text.Trim() != "" && settings.Ping == "") return "A Discord ID has only numbers, 17 to 20 of them. Nobody is pinged.";
+        if (settings.Cards && trouble != "") return trouble;
         bad = false;
-        return testNote != "" ? testNote : settings.Link == "" ? "In Discord: Edit Channel > Integrations > Webhooks > Copy Webhook URL. Then paste it here." : !settings.Send ? "Switched off. Nothing is sent."
-            : courier.Sent ? "The card of this run is in Discord." : "Each run gets one card. It changes after every pill.";
+        return testNote != "" ? testNote : settings.Link == "" ? "Nothing is sent yet. In Discord: Edit Channel > Integrations > Webhooks > Copy Webhook URL. Then paste it here."
+            : !settings.Alerts && !settings.Cards ? "Both are switched off. Nothing is sent." : !settings.Cards ? "Alerts bring a picture of the game. Pill cards are switched off." : courier.Sent ? "The card of this run is in Discord."
+            : !settings.Alerts ? "Each alchemy run gets one card. Alerts are switched off." : "Alerts bring a picture of the game. Each alchemy run gets one card.";
     }
 
     // ---- Choosing another hotkey
@@ -364,7 +558,7 @@ public partial class App : Form
         double t = Seconds(), past = Math.Max(0, Math.Min(1, t - last)); last = t; turn += past;
         now = player.Now;
         if (fresh >= 0 && !Down(keys[fresh])) fresh = -1;
-        bool on = player.On, look = !on && player.LookOnly;
+        bool on = player.On, look = !on && player.LookOnly, watch = watcher.On;
         if (look)
         {
             if (now.LookOnly) { sawGame |= now.GameInFront; sawBrew |= now.Step != Step.None; }
@@ -377,34 +571,79 @@ public partial class App : Form
         // It stopped by itself, so its reason counts, and not an older sentence.
         if (wasOn && !on) said = "";
         wasOn = on;
+        if (testNote != "" && !testing && t > testUntil) { testNote = ""; testBad = false; }
         Count(t);
         Report(on, t);
+        Learn(t);
         wasInFront |= (on || look) && now.GameInFront;
         Decide(on, look, t);
+        if (mode == Cultivate) DecideWatch(watch, t);
 
-        bool hidden = WindowState == FormWindowState.Minimized, active = ActiveForm == this, live = on || look || t - gradeAt < 1.2;
-        if (sign.Tick(hidden ? 0 : past, face == Face.Idle ? SignMood.Cold : face == Face.Stopped || face == Face.NoEnglish || face == Face.Waiting ? SignMood.Halted : face == Face.Ring ? SignMood.Gold : face == Face.Fire ? SignMood.Hot : SignMood.Warm))
+        bool stuck = face == Face.Stopped || face == Face.NoEnglish, alarm = watch && state != null && state.Alarm;
+        bool live = mode == Refine ? on || look || t - gradeAt < 1.2 : watch;
+        Spin(past, live && !(mode == Refine && stuck));
+        Show(t, live, emblem.Tick(past, alarm ? (state.View == View.Minimized ? EyeMood.Blind : EyeMood.Alarm) : watch ? EyeMood.Watching : EyeMood.Asleep,
+            face == Face.Idle ? SignMood.Cold : stuck || face == Face.Waiting ? SignMood.Halted : face == Face.Ring ? SignMood.Gold : face == Face.Fire ? SignMood.Hot : SignMood.Warm),
+            alarm ? Light.Look : watch ? Light.On : Light.Off, stuck ? Light.Look : on || look ? Light.On : Light.Off);
+    }
+
+    /// <summary>Brings the news to the window, the buttons and the taskbar. Only what changed is drawn, and nothing while nobody can see it.</summary>
+    void Show(double t, bool live, bool blink, Light eye, Light pot)
+    {
+        bool hidden = WindowState == FormWindowState.Minimized, active = ActiveForm == this;
+        if (blink)
         {
-            // On the taskbar too: 1 is the large icon, 0 the small one.
-            SendMessage(Handle, 0x80, (IntPtr)1, sign.ToIcon(SystemInformation.IconSize.Width));
-            SendMessage(Handle, 0x80, IntPtr.Zero, sign.ToIcon(SystemInformation.SmallIconSize.Width));
-            if (!hidden) Invalidate(Area(6, 4, 38, 38));
+            // On the taskbar too, also for a hidden window: 1 is the large icon, 0 the small one.
+            SendMessage(Handle, 0x80, (IntPtr)1, emblem.ToIcon(SystemInformation.IconSize.Width));
+            SendMessage(Handle, 0x80, IntPtr.Zero, emblem.ToIcon(SystemInformation.SmallIconSize.Width));
+            emblemOld = true;
         }
+        bool top = !hidden && (active || Seen(100, 340)), low = top || !hidden && Seen(16, 736);
 
-        string words = on ? "Stop" : "Start";
-        if (start.Text != words) { start.Text = start.AccessibleName = words; start.Glow = on ? Ink.Bad : Ink.Jade; }
-        if (check.Enabled == on) check.Enabled = !on;
-        if (check.Strong != look) { check.Strong = look; check.Invalidate(); }
+        bool on = mode == Refine ? player.On : watcher.On; string words = on ? "Stop" : "Start";
+        Color accent = mode == Refine ? Ink.Jade : state != null && state.Kind == "Physique" ? Ink.Physique : Ink.Qi;
+        if (start.Text != words) start.Text = start.AccessibleName = words;
+        start.Glow = on ? Ink.Bad : accent;
+        if (check.Enabled == player.On) check.Enabled = !player.On;
+        if (check.Strong != player.LookOnly) { check.Strong = player.LookOnly; check.Invalidate(); }
+        if (seconds.Enabled == watcher.On) seconds.Enabled = !watcher.On;
+        foreach (GlowButton b in new[] { tabs[0], tabs[1], tabs[2], tabs[3], trial, test, pin }) b.Glow = accent;
+        alerts.Glow = cards.Glow = afk.Glow = seconds.Glow = minutes.Glow = accent;
+        bool bad; string discord = DiscordNote(out bad);
+        for (int n = 0; n < tabs.Length; n++) tabs[n].Set(page == n, n == Pills ? Made.Length : 0, n == Discord && bad);
+        if (AccessibleDescription != Note) AccessibleDescription = Note;
 
-        ShowTabs(); bool bad;
-        string title = Big + "|" + Small, rest = Note + Grades + string.Join(" ", Facts()) + Made.Length + DiscordNote(out bad) + face + bad + (waiting >= 0);
-        bool moves = !hidden && (active || live && Seen());
-        if (!hidden && rest != facts) { facts = rest; AccessibleDescription = Note; Invalidate(Area(0, 321, W, High - 321)); }
-        if (moves || !hidden && title != shown) { shown = title; Invalidate(Area(60, 50, 320, 270)); }
+        if (low)
+        {
+            bool bright = t % 1 < .5;
+            modes[0].Set(mode == 0, eye, eye != Light.Look || bright, eye == Light.Look ? "needs a look" : eye == Light.On ? "running" : "off");
+            modes[1].Set(mode == 1, pot, pot != Light.Look || bright, pot == Light.Look ? "needs a look" : pot == Light.On ? "running" : "off");
+            Countdown();
+            // At once, because Windows draws everything between two changed parts too.
+            if (emblemOld) { emblemOld = false; Invalidate(Area(6, 4, 38, 38)); Update(); }
+            string[] facts = Facts();
+            New(1, Note + noteBad, NoteArea);
+            New(2, mode + (mode == Refine ? Grades : lookCount + " " + accent), BarArea);
+            for (int n = 0; n < 3; n++) New(3 + n, mode + facts[n], FactArea(n));
+            New(6, mode + " " + page + repeat.Checked + afk.Checked + discord + bad + Made.Length, PageArea);
+        }
+        bool moves = top && (active || live);
+        if (top && New(0, mode + Big + "|" + Small + "|" + Third, RingArea) || moves) Invalidate(RingArea);
 
         // About 30 pictures a second while something happens, and few looks while nobody sees it.
-        int next = !moves ? 250 : live ? 30 : 50;
+        int next = moves ? (live ? 30 : 50) : emblem.Busy ? 50 : 250;
         if (clock.Interval != next) clock.Interval = next;
+    }
+    /// <summary>What each part of the window showed when it was drawn last, and if the emblem has changed since then.</summary>
+    readonly string[] drawn = new string[7];
+    bool emblemOld;
+    bool New(int part, string what, Rectangle where) { if (drawn[part] == what) return false; drawn[part] = what; Invalidate(where); return true; }
+
+    void Countdown()
+    {
+        DateTime? next = watcher.NextClick; TimeSpan left = next == null ? TimeSpan.Zero : next.Value - Today();
+        string words = afk.Checked ? "On" : "Off"; if (afk.Text != words) afk.Text = words;
+        afk.Words = next == null || !afk.Checked ? "" : state != null && state.ClickFails ? "CANNOT CLICK" : left.Ticks <= 0 ? "WAITING" : "NEXT " + (int)left.TotalMinutes + ":" + left.Seconds.ToString("00");
     }
 
     /// <summary>Finds the new grades. The counts fall when a new round begins.</summary>
@@ -422,7 +661,7 @@ public partial class App : Form
 
     void Decide(bool on, bool look, double t)
     {
-        bool live = on || look;
+        bool live = on || look; Third = "";
         face = now.ReaderMissing && (said == "" || said == "Stopped.") ? Face.NoEnglish : !live ? (said == "" && now.StoppedWhy != "" ? Face.Stopped : Face.Idle) : !now.GameInFront ? Face.Waiting
             : now.Step == Step.Ring ? Face.Ring : now.Step == Step.Fire ? Face.Fire : now.Step == Step.Skip ? Face.Skip : now.Step == Step.Continue ? Face.Result : Face.Watching;
         switch (face)
@@ -445,12 +684,13 @@ public partial class App : Form
             Note = (taken[0] && taken[1] ? HotKey.Name(keys[0]) + " and " + HotKey.Name(keys[1]) + " are" : HotKey.Name(keys[taken[0] ? 0 : 1]) + " is") + " used by another program. Choose another key below, or use the buttons.";
         if (waiting >= 0) Note = "Press the new key for " + KeyWords[waiting] + ". Esc keeps " + HotKey.Name(keys[waiting]) + ".";
         else if (t < keyUntil) Note = keyNote;
+        noteBad = waiting < 0 && (t < keyUntil ? keyBad : face == Face.Stopped || face == Face.NoEnglish || face == Face.Waiting || said.StartsWith("Could not") || said.StartsWith("Something"));
     }
     string StartWords { get { return taken[0] ? "Start" : "Start or " + HotKey.Name(keys[0]); } }
     void Say(string big, string small, string note) { Big = big; Small = small; Note = note; }
     bool InJade { get { return now.Ball >= now.ZoneTop && now.Ball <= now.ZoneBottom; } }
     static string Share(int part, int rest) { return part + rest == 0 ? "–" : 100 * part / (part + rest) + "%"; }
-    internal string[] Facts() { return new[] { now.Brews.ToString(), Share(now.Perfect, now.Good + now.Miss), Share(now.FireIn, now.FireOut) }; }
+    internal string[] Facts() { return mode == Cultivate ? WatchFacts() : new[] { now.Brews.ToString(), Share(now.Perfect, now.Good + now.Miss), Share(now.FireIn, now.FireOut) }; }
 
     // ---- The window itself: no Windows frame, but it moves, minimizes and has a shadow like any other.
 
@@ -500,7 +740,9 @@ public partial class App : Form
             int n = Array.IndexOf(ids, (int)m.WParam);
             // While a chip waits, a hotkey is only a key. And the press that chose a key does not count as its first use.
             if (n < 0 || waiting < 0 && fresh == n) return;
-            if (waiting >= 0) Press(keys[n]); else if (n == 0) StartStop(); else Check();
+            if (waiting >= 0) { Press(keys[n]); return; }
+            Go(Refine);                                  // the keys belong to alchemy
+            if (n == 0) StartStop(); else Check();
             return;
         }
         if (m.Msg == 0x2E0)
@@ -523,14 +765,15 @@ public partial class App : Form
     {
         if (all) Leave0();
         base.Dispose(all);
-        if (all) { sign.Free(); if (ground != null) ground.Dispose(); NoShades(); }
+        if (all) { emblem.Free(); Clean(); }
     }
-    /// <summary>However the window ends, the player ends too, and only once.</summary>
+    /// <summary>However the window ends, the watcher and the player end too, and only once.</summary>
     void Leave0()
     {
         if (gone) return;
         gone = true; clock.Dispose(); tip.Dispose();
         if (listening != null) listening.Unregister(null);
+        watcher.Dispose();                               // first, so that the end of alchemy tells it nothing
         player.Dispose();
         now = player.Now;                                // with the pill that it was still reading
         if (!run) Report(false, Seconds());
@@ -558,241 +801,4 @@ public partial class App : Form
         listening = ThreadPool.RegisterWaitForSingleObject(bell, (s, late) => { try { BeginInvoke((Action)Front); } catch (InvalidOperationException) { /* The window is closing. */ } }, null, -1, false);
     }
     internal virtual void Front() { if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal; Activate(); }
-
-    // ---- Drawing
-
-    [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(Point p);
-    [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr h, int kind);
-    /// <summary>False when other windows cover the whole moving part, so nobody would see it move.</summary>
-    internal virtual bool Seen()
-    {
-        for (int n = 0; n < 9; n++) if (GetAncestor(WindowFromPoint(PointToScreen(new Point(P(70 + 150 * (n % 3)), P(60 + 125 * (n / 3))))), 2) == Handle) return true;
-        return false;
-    }
-
-    int P(float n) { return (int)Math.Round(n * k); }
-    Rectangle Area(float x, float y, float w, float h) { return new Rectangle(P(x), P(y), P(w), P(h)); }
-
-    void Lay()
-    {
-        ClientSize = new Size(P(W), P(High));
-        pin.Bounds = Area(320, 6, 34, 32); hide.Bounds = Area(358, 6, 34, 32); close.Bounds = Area(396, 6, 34, 32);
-        for (int n = 0; n < 3; n++) tabs[n].Bounds = Area(22 + 134 * n, 476, 128, 30);
-        game.Bounds = Area(22, 516, 194, 38); repeat.Bounds = Area(224, 516, 194, 38);
-        chips[0].Bounds = Area(22, 601, 194, 36); chips[1].Bounds = Area(224, 601, 194, 36);
-        Font before = link.Font; link.Font = Ink.Font(15 * k); if (before != Font) before.Dispose();
-        link.Bounds = Area(34, 540, 372, 20); send.Bounds = Area(22, 576, 194, 36); test.Bounds = Area(224, 576, 194, 36);
-        start.Bounds = Area(22, 650, 226, 44); check.Bounds = Area(256, 650, 162, 44);
-        if (ground != null) ground.Dispose(); ground = null; NoShades();
-        // Room for one picture of the whole window, so that Windows does not make a new one each time.
-        BufferedGraphicsManager.Current.MaximumBuffer = new Size(ClientSize.Width + 1, ClientSize.Height + 1);
-        Invalidate(true);
-    }
-
-    /// <summary>What never changes, drawn only once.</summary>
-    Bitmap Ground()
-    {
-        Bitmap b = new Bitmap(ClientSize.Width, ClientSize.Height, PixelFormat.Format32bppPArgb);
-        using (Graphics g = Graphics.FromImage(b))
-        {
-            Ink.Smooth(g); g.Clear(Ink.Back); g.ScaleTransform(k, k);
-            using (GraphicsPath p = new GraphicsPath())
-            {
-                g.SetClip(new RectangleF(0, 44, W, High));
-                p.AddEllipse(Core.X - 260, Core.Y - 230, 520, 460);
-                using (PathGradientBrush light = new PathGradientBrush(p) { CenterColor = Color.FromArgb(255, 22, 42, 40), SurroundColors = new[] { Ink.Back } }) g.FillPath(light, p);
-                g.ResetClip();
-            }
-            using (Pen grid = new Pen(Ink.Fade(Ink.Dim, .05), 1)) { for (int x = 20; x < W; x += 20) g.DrawLine(grid, x, 44, x, 350); for (int y = 44; y < 350; y += 20) g.DrawLine(grid, 0, y, W, y); }
-            using (Font f = new Font("Microsoft YaHei", 128, FontStyle.Bold, GraphicsUnit.Pixel)) using (SolidBrush c = new SolidBrush(Ink.Fade(Ink.Text, .05)))
-            using (StringFormat mid = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center }) g.DrawString("丹", f, c, new RectangleF(Core.X - 110, Core.Y - 110, 220, 220), mid);
-            using (Pen line = new Pen(Ink.Line, 1)) { g.DrawLine(line, 0, 44, W, 44); }
-            using (Font f = Ink.Font(14, true)) Ink.Spaced(g, "CAULDRON KEEPER", f, Ink.Text, 46, 14, 2.6f, 0);
-            using (Font f = Ink.Font(12)) Ink.Spaced(g, "While it is on, it moves the mouse and presses Space in the game.", f, Ink.Dim, Core.X, 701, .1f, .5f);
-        }
-        return b;
-    }
-
-    protected override void OnPaintBackground(PaintEventArgs e) { }
-    protected override void OnPaint(PaintEventArgs e)
-    {
-        Graphics g = e.Graphics;
-        if (ground == null) ground = Ground();
-        g.InterpolationMode = InterpolationMode.NearestNeighbor; g.CompositingMode = CompositingMode.SourceCopy;
-        g.DrawImage(ground, e.ClipRectangle, e.ClipRectangle, GraphicsUnit.Pixel);
-        g.CompositingMode = CompositingMode.SourceOver;
-        Ink.Smooth(g); g.ScaleTransform(k, k);
-        sign.Draw(g, new RectangleF(10, 7, 30, 30));
-        if (e.ClipRectangle.IntersectsWith(Area(60, 50, 320, 270))) Ring(g);
-        if (e.ClipRectangle.Bottom > P(321)) Lower(g);
-    }
-
-    void NoShades() { foreach (Bitmap b in shades.Values) b.Dispose(); shades.Clear(); }
-    /// <summary>Slow to draw, so each size is drawn only once.</summary>
-    Bitmap Shade(float room)
-    {
-        Bitmap b; if (shades.TryGetValue(room, out b)) return b;
-        int half = P(room); b = new Bitmap(2 * half, 2 * half, PixelFormat.Format32bppPArgb);
-        using (Graphics g = Graphics.FromImage(b)) using (GraphicsPath p = new GraphicsPath())
-        {
-            Ink.Smooth(g); p.AddEllipse(0, 0, 2 * half, 2 * half);
-            using (PathGradientBrush f = new PathGradientBrush(p) { CenterColor = Ink.Fade(Ink.Back, .85), SurroundColors = new[] { Ink.Fade(Ink.Back, 0) }, FocusScales = new PointF(.45f, .2f) }) g.FillPath(f, p);
-        }
-        return shades[room] = b;
-    }
-
-    static RectangleF Round(float r) { return new RectangleF(Core.X - r, Core.Y - r, 2 * r, 2 * r); }
-    static Color Of(char c) { return c == 'P' ? Ink.Gold : c == 'G' ? Ink.Good : Ink.Bad; }
-    static void Dot(Graphics g, Color c, float x, float y, float r) { using (SolidBrush b = new SolidBrush(c)) g.FillEllipse(b, x - r, y - r, 2 * r, 2 * r); }
-
-    void Ring(Graphics g)
-    {
-        bool still = face == Face.Idle || face == Face.Stopped || face == Face.NoEnglish, brew = face == Face.Ring || face == Face.Fire;
-        Color mood = face == Face.Idle ? Ink.Dim : face == Face.Ring || face == Face.Result ? Ink.Gold : still || face == Face.Waiting ? Ink.Warn : Ink.Jade;
-        double flash = still ? 0 : Math.Max(0, 1 - (Seconds() - gradeAt) / 1.2), beat = .5 + .5 * Math.Sin(turn * 2);
-
-        using (Pen large = new Pen(Ink.Fade(mood, .7), 2)) using (Pen small = new Pen(Ink.Fade(mood, .28), 1))
-            for (int n = 0; n < 72; n++)
-            {
-                double a = n * Math.PI / 36 + turn * (still ? .03 : .12); float far = n % 6 == 0 ? 134 : 129, x = (float)Math.Cos(a), y = (float)Math.Sin(a);
-                g.DrawLine(n % 6 == 0 ? large : small, Core.X + 124 * x, Core.Y + 124 * y, Core.X + far * x, Core.Y + far * y);
-            }
-        if (face != Face.Ring) using (Pen back = new Pen(Color.FromArgb(27, 38, 40), 11)) g.DrawEllipse(back, Round(108));
-        if (face == Face.Ring) Land(g);
-        else if (face == Face.Fire) Fire(g, beat);
-        else
-        {
-            for (int n = 0; n < 3; n++) using (Pen p = new Pen(Ink.Fade(mood, still ? .25 : .5), 1.5f)) g.DrawArc(p, Round(94), (float)(-turn * 22 + n * 120), 62);
-            if (face == Face.Result || face == Face.Stopped) using (Pen p = new Pen(Ink.Fade(mood, face == Face.Result ? .9 : .5), 11)) g.DrawEllipse(p, Round(108));
-            // A light that goes around while it looks for something to do.
-            else if (!still) for (int n = 0; n < 5; n++) using (Pen p = new Pen(Ink.Fade(mood, .12 + .2 * n), 11)) g.DrawArc(p, Round(108), (float)(turn * 70 + n * 16), 16.5f);
-        }
-        // Sparks that rise from the cauldron.
-        if (!still && face != Face.Waiting && face != Face.Ring) for (int n = 0; n < 16; n++)
-        {
-            double way = (turn * (.2 + n % 3 * .05) + n * .618) % 1; float x = (float)((n * 37 % 120 - 60) * (1 - .3 * way) + 5 * Math.Sin(turn * 2 + n)), y = (float)(72 - 146 * way);
-            Dot(g, Ink.Fade(n % 3 == 0 ? Ink.Gold : mood, .7 * Math.Sin(way * Math.PI)), Core.X + x, Core.Y + y, (float)(2.6 - 1.4 * way));
-        }
-        if (flash > 0)
-        {
-            using (Pen p = new Pen(Ink.Fade(Of(grade), flash * .9), 3)) g.DrawEllipse(p, Round((float)(112 + 22 * (1 - flash))));
-            using (Pen p = new Pen(Ink.Fade(Of(grade), flash * .22), 16)) g.DrawEllipse(p, Round((float)(100 + 22 * (1 - flash))));
-        }
-
-        // A soft shade, so that the letters stand out from the sign and the sparks.
-        float room = face == Face.Ring ? 60 : 88;
-        Bitmap shade = Shade(room); GraphicsState was = g.Save();
-        g.ScaleTransform(1 / k, 1 / k); g.DrawImage(shade, P(Core.X) - shade.Width / 2, P(Core.Y) - shade.Height / 2, shade.Width, shade.Height); g.Restore(was);
-        bool hit = flash > 0;
-        float fit = face == Face.Ring ? (Big.Length > 5 ? 25 : 32) : Big.Length > 8 ? 28 : Big.Length > 7 ? 32 : 35;
-        using (Font f = Ink.Font(fit, true)) Ink.Spaced(g, Big, f, Small == "NEW PILL" ? Ink.Gold : hit ? Of(grade) : face == Face.Idle ? Ink.Dim : still ? mood : Ink.Text, Core.X, Core.Y - 14 - fit / 2, 0, .5f);
-        using (Font f = Ink.Font(brew ? 11 : 12, true)) Ink.Spaced(g, Small, f, face == Face.Fire && Small.StartsWith("OUT") ? Ink.Warn : mood, Core.X, Core.Y + 10, brew ? 1.2f : 2.2f, .5f);
-    }
-
-    /// <summary>The circle in the middle is where the ring has to land.</summary>
-    void Land(Graphics g)
-    {
-        bool any = now.Closing >= 0; double near = any ? 1 - Math.Min(1, now.Closing) : 0; float r = (float)(66 + 50 * (1 - near));
-        using (Pen p = new Pen(Color.FromArgb(27, 38, 40), 50)) g.DrawEllipse(p, Round(92));
-        using (Pen p = new Pen(Ink.Fade(Ink.Gold, .18 + .3 * near), 9)) g.DrawEllipse(p, Round(66));
-        using (Pen p = new Pen(Ink.Text, 2)) g.DrawEllipse(p, Round(66));
-        if (!any) return;
-        foreach (int wide in new[] { 20, 13 }) using (Pen p = new Pen(Ink.Fade(Ink.Gold, .1 + .1 * near), wide)) g.DrawEllipse(p, Round(r));
-        using (Pen p = new Pen(Ink.Gold, 5)) g.DrawEllipse(p, Round(r));
-    }
-
-    /// <summary>The bar of the game, laid over the ring: the same height means the same place.</summary>
-    void Fire(Graphics g, double beat)
-    {
-        bool zone = now.ZoneTop >= 0 && now.ZoneBottom > now.ZoneTop, inside = zone && InJade;
-        if (zone)
-        {
-            float top = Level(now.ZoneTop), bottom = Level(now.ZoneBottom), from = Turn(top), sweep = Turn(bottom) - from;
-            GraphicsState old = g.Save();
-            using (GraphicsPath p = new GraphicsPath()) { p.AddEllipse(Round(101)); g.SetClip(p, CombineMode.Intersect); }
-            using (SolidBrush b = new SolidBrush(Ink.Fade(Ink.Jade, inside ? .2 + .06 * beat : .12))) g.FillRectangle(b, Core.X - 102, Core.Y + top, 204, bottom - top);
-            using (Pen p = new Pen(Ink.Fade(Ink.Jade, .5), 1.2f)) { g.DrawLine(p, Core.X - 102, Core.Y + top, Core.X + 102, Core.Y + top); g.DrawLine(p, Core.X - 102, Core.Y + bottom, Core.X + 102, Core.Y + bottom); }
-            g.Restore(old);
-            foreach (int wide in new[] { 26, 19, 11 }) using (Pen p = new Pen(wide == 11 ? Ink.Jade : Ink.Fade(Ink.Jade, .12), wide)) { g.DrawArc(p, Round(108), from, sweep); g.DrawArc(p, Round(108), 180 - from - sweep, sweep); }
-        }
-        if (now.Ball < 0) return;
-        float y = Level(now.Ball), x = (float)Math.Sqrt(108 * 108 - y * y); Color c = inside ? Ink.Gold : Ink.Warn;
-        using (Pen p = new Pen(Ink.Fade(c, .45), 1.5f)) g.DrawLine(p, Core.X - x, Core.Y + y, Core.X + x, Core.Y + y);
-        foreach (int side in new[] { -1, 1 })
-        {
-            Dot(g, Ink.Fade(c, .22), Core.X + side * x, Core.Y + y, 17); Dot(g, c, Core.X + side * x, Core.Y + y, 10); Dot(g, Color.FromArgb(255, 250, 232), Core.X + side * x, Core.Y + y, 5);
-        }
-    }
-    static float Level(double at) { return (float)(-100 + 200 * Math.Max(0, Math.Min(1, at))); }
-    static float Turn(float y) { return (float)(Math.Asin(y / 108) * 180 / Math.PI); }
-
-    /// <summary>The note, the newest grades, the facts and the line under the choice.</summary>
-    void Lower(Graphics g)
-    {
-        bool wrong = waiting >= 0 ? false : Seconds() < keyUntil ? keyBad : face == Face.Stopped || face == Face.NoEnglish || face == Face.Waiting || said.StartsWith("Could not") || said.StartsWith("Something");
-        using (Font f = Ink.Font(14)) using (SolidBrush b = new SolidBrush(wrong ? Ink.Warn : Ink.Text))
-        using (StringFormat mid = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center, Trimming = StringTrimming.EllipsisWord }) g.DrawString(Note, f, b, new RectangleF(22, 326, W - 44, 40), mid);
-
-        // The newest grade is on the right.
-        const int Bars = 66;
-        for (int n = 0; n < Bars; n++)
-        {
-            int i = Grades.Length - Bars + n; char c = i < 0 ? ' ' : Grades[i]; float h = c == 'P' ? 22 : c == 'G' ? 14 : c == 'M' ? 8 : 4;
-            using (SolidBrush b = new SolidBrush(c == ' ' ? Ink.Fade(Ink.Line, .6) : Ink.Fade(Of(c), .45 + .55 * n / Bars))) g.FillRectangle(b, 22 + n * 6, 396 - h, 4, h);
-        }
-        string[] name = { "BREWS", "PERFECT RINGS", "FIRE IN THE JADE" }, value = Facts();
-        for (int n = 0; n < 3; n++)
-        {
-            RectangleF r = new RectangleF(22 + n * 134, 412, 128, 56);
-            using (GraphicsPath p = Ink.Cut(r, 8)) using (SolidBrush f = new SolidBrush(Ink.Panel)) using (Pen l = new Pen(Ink.Line, 1)) { g.FillPath(f, p); g.DrawPath(l, p); }
-            using (Font f = Ink.Font(10)) Ink.Spaced(g, name[n], f, Ink.Dim, r.X + 10, r.Y + 8, .6f, 0);
-            using (Font f = Ink.Font(21, true)) Ink.Spaced(g, value[n], f, value[n] == "–" ? Ink.Dim : n == 1 ? Ink.Gold : n == 2 ? Ink.Jade : Ink.Text, r.X + 10, r.Y + 24, 0, 0);
-        }
-        if (page == 0) PlayPage(g); else if (page == 1) PillPage(g); else DiscordPage(g);
-    }
-
-    static void Label(Graphics g, string text, float x, float align = 0, float y = 516) { using (Font f = Ink.Font(11)) Ink.Spaced(g, text, f, Ink.Dim, x, y, 1.4f, align); }
-    static void Box(Graphics g, float x, float y, float w, float h) { using (GraphicsPath p = Ink.Cut(new RectangleF(x, y, w, h), 8)) using (SolidBrush f = new SolidBrush(Ink.Panel)) using (Pen l = new Pen(Ink.Line, 1)) { g.FillPath(f, p); g.DrawPath(l, p); } }
-    /// <summary>Text that ends in dots when it is too long.</summary>
-    static void Fit(Graphics g, string text, float size, bool bold, Color c, RectangleF r, bool lines = false)
-    {
-        using (Font f = Ink.Font(size, bold)) using (SolidBrush b = new SolidBrush(c))
-        using (StringFormat s = new StringFormat { Trimming = StringTrimming.EllipsisCharacter, FormatFlags = lines ? 0 : StringFormatFlags.NoWrap }) g.DrawString(text, f, b, r, s);
-    }
-
-    void PlayPage(Graphics g)
-    {
-        using (Font f = Ink.Font(12)) Ink.Spaced(g, repeat.Checked ? "Refines again until the herbs run out." : "You start each brew. It plays the rings and the fire.", f, Ink.Dim, 22, 560, .2f, 0);
-        for (int n = 0; n < 2; n++) Label(g, KeyWords[n].ToUpperInvariant() + " KEY", 22 + 202 * n, 0, 585);
-    }
-
-    /// <summary>The newest pill on the left, and how many of each multiplier on the right.</summary>
-    void PillPage(Graphics g)
-    {
-        Pill[] made = Made;
-        Label(g, "NEWEST PILL", 22); Label(g, "HOW MANY OF EACH", 224); Label(g, made.Length.ToString(), W - 22, 1);
-        Box(g, 22, 533, 194, 106);
-        if (made.Length == 0) { Fit(g, "No pill yet.", 13, false, Ink.Dim, new RectangleF(30, 544, 180, 20)); Fit(g, "Nothing to count.", 13, false, Ink.Dim, new RectangleF(221, 536, 190, 20)); return; }
-        Pill p = made[made.Length - 1];
-        Fit(g, Webhook.Times(p.Times), p.Times > 0 ? 30 : 22, true, p.Times > 0 ? Ink.Gold : Ink.Dim, new RectangleF(28, 539, 184, 38));
-        Fit(g, p.Name == "" ? "Unknown pill" : p.Name, 13, true, Ink.Text, new RectangleF(30, 577, 182, 19));
-        Fit(g, string.Join(", ", new[] { p.Grade, p.Purity < 0 ? "" : p.Purity + "% pure" }.Where(s => s != "")), 12, false, Ink.Dim, new RectangleF(30, 596, 182, 18));
-        if (p.Lasts != "") Fit(g, "Lasts " + p.Lasts, 12, false, Ink.Dim, new RectangleF(30, 614, 182, 18));
-
-        KeyValuePair<int, int>[] all = Webhook.Tally(made); int show = all.Length > 6 ? 5 : all.Length; float most = all.Max(n => n.Value);
-        for (int n = 0; n < show; n++)
-        {
-            float y = 533 + 18 * n; Color c = all[n].Key == 0 ? Ink.Dim : n == 0 ? Ink.Gold : Ink.Jade;
-            using (Font f = Ink.Font(14, true)) { Ink.Spaced(g, Webhook.Times(all[n].Key), f, all[n].Key == 0 ? Ink.Dim : Ink.Text, 224, y, .2f, 0); Ink.Spaced(g, all[n].Value.ToString(), f, Ink.Text, W - 22, y, .2f, 1); }
-            using (SolidBrush back = new SolidBrush(Ink.Line)) using (SolidBrush b = new SolidBrush(Ink.Fade(c, .8))) { g.FillRectangle(back, 288, y + 6, 92, 4); g.FillRectangle(b, 288, y + 6, Math.Max(3, 92 * all[n].Value / most), 4); }
-        }
-        if (show < all.Length) using (Font f = Ink.Font(12)) { Ink.Spaced(g, "+" + (all.Length - show) + " more", f, Ink.Dim, 224, 624, .2f, 0); Ink.Spaced(g, all.Skip(show).Sum(n => n.Value).ToString(), f, Ink.Dim, W - 22, 624, .2f, 1); }
-    }
-
-    void DiscordPage(Graphics g)
-    {
-        Label(g, "WEBHOOK LINK", 22); Box(g, 22, 532, 396, 36);
-        bool bad; string note = DiscordNote(out bad);
-        Fit(g, note, 12, false, bad ? Ink.Warn : Ink.Dim, new RectangleF(20, 615, 400, 32), true);
-    }
 }

@@ -11,6 +11,8 @@ using System.Text;
 using System.Threading;
 using System.Web.Script.Serialization;
 using System.Windows.Forms;
+using Cultivation;
+using View = Cultivation.View;
 
 /// <summary>Stands in for Discord. Each new card gets the next number.</summary>
 class Fake
@@ -48,13 +50,36 @@ class Pretend : IPlayer
     public bool LookOnly { get; set; }
     public bool Repeat { get; set; }
     public Status Now { get { return See; } }
-    public void ClearCounts() { Cleared++; See = new Status { GameInFront = See.GameInFront, Pills = Late ? See.Pills : new Pill[0] }; }
+    public void ClearCounts() { Cleared++; if (Keep) return; See = new Status { GameInFront = See.GameInFront, Pills = Late ? See.Pills : new Pill[0] }; }
     /// <summary>The real player clears its counts a moment later.</summary>
     public bool Late;
+    /// <summary>For the film: a new run goes on with the old counts.</summary>
+    public bool Keep;
     /// <summary>The pills after the real player has ended: the one it was still reading comes last.</summary>
     public Pill[] AtEnd;
     public void Dispose() { Disposed++; if (AtEnd != null) See = new Status { Pills = AtEnd }; }
     public void StopItself(string why) { on = false; Status s = See; See = new Status { StoppedWhy = why, GameInFront = true, Perfect = s.Perfect, Good = s.Good, Miss = s.Miss, Brews = s.Brews, FireIn = s.FireIn, FireOut = s.FireOut }; }
+}
+
+/// <summary>Stands in for the real watcher. It never looks at anything.</summary>
+class Gaze : IWatcher
+{
+    bool on;
+    public State See;
+    public int Disposed, Starts, Tests, Begun;
+    public string Answer = "", Awake = "";
+    public DateTime? Next;
+    public bool On { get { return on; } set { if (value && !on) { Starts++; Begun = Seconds; } if (value != on) See = null; on = value; } }
+    public State Now { get { return See; } }
+    public int Seconds { get; set; }
+    public string Link { get; set; }
+    public string Ping { get; set; }
+    public void KeepAwake(bool on, int minutes) { Awake = on + " " + minutes; }
+    public DateTime? NextClick { get { return on ? Next : null; } }
+    public Func<bool> Alchemy { get; set; }
+    public Func<bool> Brewing { get; set; }
+    public string Test() { Tests++; return Answer; }
+    public void Dispose() { Disposed++; on = false; }
 }
 
 /// <summary>The real window, but off the screen, without real hotkeys, and Windows can never give it the focus.</summary>
@@ -70,15 +95,20 @@ class Hidden : App
     /// <summary>Windows never draws a window that is off the screen. This one is on it, but fully see-through, also for clicks.</summary>
     public static bool Ghost;
     public double Time = 100;
-    public int Fronts, Drawn;
+    /// <summary>Far away from every screen, and another place for each copy of the test that runs.</summary>
+    public static readonly Point Far = new Point(-30000 + Process.GetCurrentProcess().Id / 4 % 12 * 1000, -30000 + Process.GetCurrentProcess().Id / 48 % 8 * 3000);
+    /// <summary>`Drawn`: every picture, `Rings`: without the small ones of the emblem.</summary>
+    public int Fronts, Drawn, Rings;
     public readonly Pretend P;
+    public readonly Gaze G;
     public readonly Fake F;
-    public Hidden(Pretend p, Fake f, string file, float scale) : base(p, file, scale, f.Send)
+    public static readonly DateTime Day = new DateTime(2026, 1, 5, 12, 0, 0);
+    public Hidden(Pretend p, Gaze gaze, Fake f, string file, float scale) : base(p, gaze, file, scale, f.Send)
     {
-        P = p; F = f; StartPosition = FormStartPosition.Manual; Location = Ghost ? Point.Empty : new Point(-20000, -20000); if (Ghost) Opacity = 0;
+        P = p; G = gaze; F = f; Today = () => Day.AddSeconds(Time); StartPosition = FormStartPosition.Manual; Location = Ghost ? Point.Empty : Far; if (Ghost) Opacity = 0;
         Seconds = () => Time;
     }
-    protected override CreateParams CreateParams { get { CreateParams p = base.CreateParams; p.ExStyle |= 0x8040000; if (Ghost) p.ExStyle |= 0x80020; return p; } }
+    protected override CreateParams CreateParams { get { CreateParams p = base.CreateParams; p.ExStyle |= 0x8040000; if (Ghost) { p.ExStyle |= 0x80020; p.Style |= 0x8000000; } return p; } }
     protected override bool ShowWithoutActivation { get { return true; } }
     internal override bool TakeKey(int id, Keys key)
     {
@@ -89,12 +119,19 @@ class Hidden : App
     internal override void DropKey(int id) { if (Held.ContainsKey(id)) Log.Add("drop " + HotKey.Name(Held[id])); Held.Remove(id); if (RealKeys) base.DropKey(id); }
     internal override bool Down(Keys key) { return Holding; }
     internal override void Front() { Fronts++; }
-    public bool Covered;
-    internal override bool Seen() { return !Covered; }
-    protected override void OnPaint(PaintEventArgs e) { Drawn++; base.OnPaint(e); }
+    /// <summary>`TopCovered`: only the lower part can be seen.</summary>
+    public bool Covered, TopCovered;
+    internal override bool Seen(int top, int bottom) { return !Covered && !(TopCovered && bottom < 400); }
+    public bool ReallySeen(int top, int bottom) { return base.Seen(top, bottom); }
+    /// <summary>What was drawn last, at a scale of 1.</summary>
+    public Rectangle Clip { get; private set; }
+    /// <summary>How often the taskbar got another icon.</summary>
+    public int Icons;
+    protected override void OnPaint(PaintEventArgs e) { Drawn++; if (e.ClipRectangle.Bottom > 200) Rings++; Clip = e.ClipRectangle; base.OnPaint(e); }
     protected override void WndProc(ref Message m)
     {
         base.WndProc(ref m);
+        if (m.Msg == 0x80) Icons++;
         // Windows allows no window larger than the screen. For a picture at 200 % it must.
         if (m.Msg == 0x24) { Marshal.WriteInt32(m.LParam, 32, 4000); Marshal.WriteInt32(m.LParam, 36, 4000); }
     }
@@ -129,29 +166,35 @@ static class WindowTest
 
     static Hidden Open(float scale = 1, string settings = null)
     {
-        if (settings == null) { settings = file; File.Delete(file); }
-        Hidden a = new Hidden(new Pretend(), new Fake(), settings, scale);
+        if (settings == null) { settings = file; Write(""); }
+        Hidden a = new Hidden(new Pretend(), new Gaze(), new Fake(), settings, scale);
         a.Show(); Application.DoEvents(); a.Tick(); Look();
         return a;
     }
+
+    /// <summary>A settings file that opens alchemy.</summary>
+    static void Write(string s) { File.WriteAllText(file, "mode alchemy\r\n" + s); }
+    /// <summary>A window that opens cultivation, as at the very first start.</summary>
+    static Hidden OpenWatch(float scale = 1, string lines = "") { File.WriteAllText(file, lines); return Open(scale, file); }
 
     [STAThread]
     static int Main(string[] args)
     {
         string root = Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, ".."));
-        if (args.Length > 0 && args[0] == "icon") { Sign.SaveIcon(Path.Combine(root, @"src\icon.ico")); Console.WriteLine("icon.ico made"); return 0; }
         App.Aware();
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
         Application.ThreadException += (s, e) => { errors++; Console.WriteLine(e.Exception); };
         dir = Path.Combine(root, @"test\pictures"); Directory.CreateDirectory(dir);
-        file = Path.Combine(Path.GetTempPath(), "cauldron-keeper-test-" + Process.GetCurrentProcess().Id + ".txt");
+        file = Path.Combine(Path.GetTempPath(), "dao-protector-test-" + Process.GetCurrentProcess().Id + ".txt");
         try
         {
-            SettingsSurvive(); Buttons(); Allowed(); HotKeys(); Rebind(); CheckView(); Notes(); Counts(); Hidden.Ghost = true; Minimized(); Cost(); Hidden.Ghost = false; Closing(); OnlyOne(); Sizes(); Controls();
+            if (args.Length > 1 && args[0] == "film") { Film(Path.GetFullPath(args[1]), args.Length > 2 ? int.Parse(args[2]) : 150); return errors; }
+            // Only the pictures.
+            if (args.Length > 0 && args[0] == "pictures") { foreach (int size in new[] { 100, 150, 200 }) Pictures(size); Console.WriteLine(good + " good, " + bad + " bad"); return bad + errors; }
+            SettingsSurvive(); Buttons(); Modes(); Cultivate(); KeepAwake(); Together(); Left(); Alerts(); Allowed(); HotKeys(); Rebind(); CheckView(); Notes(); Counts(); Hidden.Ghost = true; Minimized(); Parts(); Cost(); Hidden.Ghost = false; Closing(); Covered(); OnlyOne(); Sizes(); Controls();
             Links(); Cards(); Sending(); Internet(); PillsInWindow();
-            foreach (int size in new[] { 100, 150 }) Pictures(size);
-            PictureOf(200, "fire-in", a => { Play(a); Fire(a, .45); });
+            foreach (int size in new[] { 100, 150, 200 }) Pictures(size);
         }
         finally { if (File.Exists(file)) { File.SetAttributes(file, FileAttributes.Normal); File.Delete(file); } }
         Same(errors, 0, "unhandled errors");
@@ -168,10 +211,11 @@ static class WindowTest
 
         File.WriteAllBytes(file, Enumerable.Range(0, 4000).Select(n => (byte)(n * 7)).ToArray());
         using (Hidden a = Open(1, file)) { Is(!a.repeat.Checked, "a broken file is fine"); a.Close(); }
-        File.WriteAllText(file, "");
+        Write("alert after 9999\r\nclick every -5"); { Settings s = new Settings(file); Is(s.Seconds == Settings.MostSeconds && s.Minutes == AntiAfk.Least, "a number out of its range becomes the nearest one: " + s.Seconds + " " + s.Minutes); }
+        File.WriteAllBytes(file, new byte[0]);
         using (Hidden a = Open(1, file)) { Is(!a.repeat.Checked, "an empty file is fine"); a.Close(); }
 
-        File.WriteAllText(file, "repeat on\r\ntop off"); File.SetAttributes(file, FileAttributes.ReadOnly);
+        Write("repeat on\r\ntop off"); File.SetAttributes(file, FileAttributes.ReadOnly);
         using (Hidden a = Open(1, file))
         {
             Is(a.repeat.Checked, "a read-only file can be read");
@@ -231,7 +275,7 @@ static class WindowTest
         Hidden.RealKeys = true;
         try
         {
-            File.WriteAllText(file, rare);
+            Write(rare);
             using (Hidden a = Open(1, file))
             {
                 Is(!a.chips[0].Taken && !a.chips[1].Taken, "Windows gives the two keys");
@@ -242,7 +286,7 @@ static class WindowTest
                 bool ours = !RegisterHotKey(IntPtr.Zero, 77, 0x4007, 0x79); if (!ours) UnregisterHotKey(IntPtr.Zero, 77); Is(ours, "the new key is really held");
                 a.Close();
             }
-            File.WriteAllText(file, rare);
+            Write(rare);
             using (Hidden a = Open(1, file)) { Is(!a.chips[0].Taken && !a.chips[1].Taken, "free again after closing"); a.Close(); }
         }
         finally { Hidden.RealKeys = false; }
@@ -287,12 +331,12 @@ static class WindowTest
 
         foreach (string s in new[] { "", "start key\r\ncheck key", "start key F12\r\ncheck key W", "start key ??\r\ncheck key 99999999999999", "start key G\r\ncheck key Space", "start key F9\r\ncheck key F9", "start key F7", "check key F6", "start key -1\r\ncheck key 0" })
         {
-            File.WriteAllText(file, s);
+            Write(s);
             using (Hidden a = Open(1, file)) { Same(a.Keys0(), "F6 F7", "falls back: " + s.Replace("\r\n", " | ")); a.Close(); }
         }
-        File.WriteAllText(file, "start key nonsense\r\ncheck key F9");
+        Write("start key nonsense\r\ncheck key F9");
         using (Hidden a = Open(1, file)) { Same(a.Keys0(), "F6 F9", "one broken key does not spoil the other"); a.Close(); }
-        File.WriteAllText(file, ""); File.SetAttributes(file, FileAttributes.ReadOnly);
+        Write(""); File.SetAttributes(file, FileAttributes.ReadOnly);
         using (Hidden a = Open(1, file)) { Choose(a, 0, Keys.F8); Same(a.Keys0(), "F8 F7", "a read-only file: the key works"); Is(a.Note.Contains("not be saved"), "a read-only file: says so: " + a.Note); a.Close(); }
         File.SetAttributes(file, FileAttributes.Normal);
     }
@@ -303,7 +347,7 @@ static class WindowTest
         foreach (Keys k in new[] { Keys.F1, Keys.F6, Keys.F11, c | Keys.F5, Keys.F13, Keys.Insert, Keys.Home, Keys.End, Keys.PageUp, Keys.PageDown, Keys.Pause, Keys.NumPad0, Keys.NumPad9, Keys.Add, Keys.Divide, Keys.Decimal, s | Keys.Home, c | Keys.G, l | Keys.D1, c | s | Keys.P, c | l | Keys.Z })
         {
             Same(HotKey.Refuse(k), null, "allowed: " + HotKey.Name(k));
-            File.WriteAllText(file, ""); Settings a = new Settings(file); a.Hot[0] = k; a.Save(); Same(new Settings(file).Hot[0], k, "survives: " + HotKey.Name(k));
+            Write(""); Settings a = new Settings(file); a.Hot[0] = k; a.Save(); Same(new Settings(file).Hot[0], k, "survives: " + HotKey.Name(k));
         }
         foreach (Keys k in new[] { Keys.F12, c | Keys.F12, l | Keys.F4, Keys.Space, c | Keys.Space, Keys.Enter, l | Keys.Enter, Keys.Tab, l | Keys.Tab, Keys.Escape, c | Keys.Escape, Keys.W, c | Keys.W, l | Keys.A, c | Keys.S, c | l | Keys.D, Keys.Up, c | Keys.Left, s | Keys.Right, Keys.Down, Keys.G, s | Keys.G, Keys.D1, s | Keys.D5, Keys.Back, Keys.Delete, Keys.OemPeriod, c | Keys.OemPeriod, Keys.LWin, Keys.VolumeUp, Keys.CapsLock, Keys.LButton, Keys.None, c })
             Is(!string.IsNullOrEmpty(HotKey.Refuse(k)), "refused: " + k);
@@ -363,8 +407,8 @@ static class WindowTest
         {
             a.Seconds = () => Environment.TickCount / 1000.0;
             a.start.PerformClick(); a.P.See = new Status { On = true, GameInFront = true, Step = Step.Ring, Closing = .5 };
-            a.Drawn = 0; Pump(700); int live = a.Drawn; Is(live >= 17 && live <= 26, "moves smoothly beside the game, but not faster than needed: " + live + " pictures in 0.7 s");
-            a.P.See = new Status { On = true }; Pump(100); a.Drawn = 0; Pump(700); live = a.Drawn; Is(live >= 17 && live <= 26, "also while it waits for the game: " + live + " in 0.7 s");
+            a.Rings = 0; Pump(700); int live = a.Rings; Is(live >= 17 && live <= 26, "moves smoothly beside the game, but not faster than needed: " + live + " pictures in 0.7 s");
+            a.P.See = new Status { On = true }; Pump(100); a.Rings = 0; Pump(700); live = a.Rings; Is(live >= 17 && live <= 26, "also while it waits for the game: " + live + " in 0.7 s");
             a.Covered = true; Pump(300); a.Drawn = 0; Pump(700); Same(a.Drawn, 0, "draws nothing while other windows cover it");
             a.Covered = false; Pump(300); a.Drawn = 0; Pump(700); Is(a.Drawn >= 17, "smooth again when it is seen: " + a.Drawn); a.P.See = new Status { On = true, GameInFront = true, Step = Step.Ring, Closing = .5 };
             ShowWindow(a.Handle, 7); Pump(100); Is(a.WindowState == FormWindowState.Minimized, "is minimized");
@@ -378,14 +422,14 @@ static class WindowTest
 
     static void Closing()
     {
-        Hidden a = Open(); a.start.PerformClick(); a.Close(); Same(a.P.Disposed, 1, "closing disposes the player"); a.Dispose(); Same(a.P.Disposed, 1, "only once");
-        Hidden b = Open(); b.Dispose(); Same(b.P.Disposed, 1, "disposing the window disposes the player");
+        Hidden a = Open(); a.start.PerformClick(); a.Close(); Same(a.P.Disposed, 1, "closing disposes the player"); Same(a.G.Disposed, 1, "and the watcher"); a.Dispose(); Same(a.P.Disposed + " " + a.G.Disposed, "1 1", "only once");
+        Hidden b = Open(); b.Dispose(); Same(b.P.Disposed + " " + b.G.Disposed, "1 1", "disposing the window disposes the player and the watcher");
         Hidden c = Open(); c.check.PerformClick(); SendMessage(c.Handle, 0x10, IntPtr.Zero, IntPtr.Zero); Application.DoEvents(); Same(c.P.Disposed, 1, "Alt+F4 disposes the player"); c.Dispose();
     }
 
     static void OnlyOne()
     {
-        string name = @"Local\Cauldron Keeper Test " + Process.GetCurrentProcess().Id;
+        string name = @"Local\Dao Protector Test " + Process.GetCurrentProcess().Id;
         EventWaitHandle first = App.First(name); Is(first != null, "the first copy runs");
         using (first) using (Hidden a = Open())
         {
@@ -397,12 +441,12 @@ static class WindowTest
 
     static void Sizes()
     {
-        Is(App.Fit(1, 720) * App.High <= 720 && App.Fit(1, 720) >= .95, "fits on a screen of 768 at 100 %");
+        Is(App.Fit(1, 720) * App.High <= 720 && App.Fit(1, 720) >= .94, "fits on a screen of 768 at 100 %");
         Is(App.Fit(1.5f, 720) * App.High <= 720, "fits on a screen of 768 at 150 %");
-        Same(App.Fit(1.5f, 1110), 1.5f, "150 % on a large screen"); Same(App.Fit(2, 2100), 2f, "200 % on a very large screen");
+        Same(App.Fit(1.5f, 1150), 1.5f, "150 % on a large screen"); Same(App.Fit(2, 2100), 2f, "200 % on a very large screen");
         using (Hidden a = Open(1))
         {
-            int[] r = { -20000, -20000, -19000, -19000 }; IntPtr p = Marshal.AllocHGlobal(16); Marshal.Copy(r, 0, p, 4);
+            int[] r = { Hidden.Far.X, Hidden.Far.Y, Hidden.Far.X + 1000, Hidden.Far.Y + 1000 }; IntPtr p = Marshal.AllocHGlobal(16); Marshal.Copy(r, 0, p, 4);
             SendMessage(a.Handle, 0x2E0, (IntPtr)(144 | 144 << 16), p); Marshal.FreeHGlobal(p); Pump(50);
             float want = App.Fit(1.5f, Screen.FromHandle(a.Handle).WorkingArea.Height);
             Same(a.ClientSize.Height, (int)Math.Round(App.High * want), "grows on a screen with another scale"); Is(a.start.Width > a.ClientSize.Width * .5, "its parts grow too");
@@ -415,9 +459,10 @@ static class WindowTest
         using (Hidden a = Open())
         {
             Same(a.ActiveControl, a.start, "the keyboard begins at Start");
-            for (int page = 0; page < 3; page++)
+            foreach (int mode in new[] { App.Refine, App.Cultivate }) foreach (int page in mode == App.Refine ? new[] { App.Play, App.Pills, App.Discord } : new[] { App.Watching, App.Discord })
             {
-                a.tabs[page].PerformClick(); Same(a.page, page, "a tab opens its page"); Control[] all = a.Controls.Cast<Control>().Where(c => c.Visible).ToArray();
+                a.modes[mode].PerformClick(); a.tabs[page].PerformClick(); Same(a.mode + " " + a.page, mode + " " + page, "a tab opens its page"); Control[] all = a.Controls.Cast<Control>().Where(c => c.Visible).ToArray();
+                Same(string.Join(" ", a.tabs.Where(c => c.Visible).Select(c => c.Text)), mode == App.Refine ? "Play Pills Discord" : "Discord Watch", "the pages of this mode");
                 foreach (Control c in all)
                 {
                     Is(!string.IsNullOrEmpty(c.AccessibleName), "has a name: " + c.GetType().Name + " " + c.Text);
@@ -425,11 +470,185 @@ static class WindowTest
                     foreach (Control d in all) if (c != d) Is(!c.Bounds.IntersectsWith(d.Bounds), c.AccessibleName + " does not touch " + d.AccessibleName);
                 }
                 HashSet<Control> seen = new HashSet<Control>(); Control at = a.start;
-                for (int n = 0; n < 20; n++) { if (at.Visible) seen.Add(at); at = a.GetNextControl(at, true) ?? a.GetNextControl(null, true); }
-                Same(seen.Count, all.Length, "the keyboard reaches everything on page " + page);
+                for (int n = 0; n < 40; n++) { if (at.Visible) seen.Add(at); at = a.GetNextControl(at, true) ?? a.GetNextControl(null, true); }
+                Same(seen.Count, all.Length, "the keyboard reaches everything on page " + page + " of mode " + mode);
             }
-            a.Turn(0); a.chips[0].PerformClick(); a.Turn(1); Is(!a.chips[0].Waiting, "another page: no key is waited for");
+            a.Go(App.Refine); a.Turn(App.Play); a.chips[0].PerformClick(); a.Turn(App.Pills); Is(!a.chips[0].Waiting, "another page: no key is waited for");
+            a.Turn(App.Play); a.chips[0].PerformClick(); a.Go(App.Cultivate); Is(!a.chips[0].Waiting, "another mode: no key is waited for either");
             a.Close();
+        }
+    }
+
+    // ---- Cultivation
+
+    /// <summary>A look with a gain. `ago`: seconds since the last one.</summary>
+    static State Gain(Hidden a, string gain = "+137.8Sx Qi", bool seen = true, double ago = 0) { return new State { Seen = seen, Gain = gain, Kind = gain == null ? null : gain.Split(' ')[1], View = seen ? View.Gain : View.NoGain, LastGain = a.Today().AddSeconds(-ago), Text = "Cultivating: " + gain }; }
+    static void Look(Hidden a, State s) { a.G.See = s; a.Tick(); }
+
+    static void Modes()
+    {
+        using (Hidden a = OpenWatch())
+        {
+            Same(a.mode, App.Cultivate, "the first start shows cultivation"); Same(a.Big + ", " + a.Small, "IDLE, NOT WATCHING", "idle"); Is(a.trial.Visible && !a.check.Visible, "its own second button");
+            Is(a.seconds.Visible && !a.game.Visible && !a.link.Visible, "its own page"); a.tabs[App.Discord].PerformClick(); Is(a.link.Visible && a.ping.Visible && !a.seconds.Visible, "the page of Discord");
+            a.modes[1].PerformClick(); Is(a.mode == App.Refine && a.game.Visible && !a.link.Visible && a.check.Visible && !a.trial.Visible, "alchemy has its own page"); Is(a.Note.Contains("Open a brew"), "and its own words: " + a.Note);
+            a.tabs[App.Discord].PerformClick(); Is(a.link.Visible && a.ping.Visible && a.alerts.Visible && a.cards.Visible && a.test.Visible, "the same page of Discord"); a.modes[0].PerformClick(); Same(a.page, App.Discord, "each mode keeps its page");
+            a.modes[1].PerformClick(); a.Close();
+        }
+        using (Hidden a = Open(1, file)) { Same(a.mode, App.Refine, "the last mode is remembered"); a.Go(App.Cultivate); a.Close(); }
+        using (Hidden a = Open(1, file))
+        {
+            Same(a.mode, App.Cultivate, "both ways");
+            Hit(a, Keys.F6); Is(a.P.On && a.mode == App.Refine && a.start.Text == "Stop", "F6 starts alchemy and shows it"); Is(!a.G.On, "and not the watcher");
+            a.Go(App.Cultivate); Same(a.start.Text, "Start", "the button belongs to the chosen mode"); Is(a.P.On, "alchemy goes on"); Hit(a, Keys.F6); Is(!a.P.On && a.mode == App.Refine, "F6 stops it from there too");
+            a.Go(App.Cultivate); Hit(a, Keys.F7); Is(a.P.LookOnly && a.mode == App.Refine, "F7 too"); Hit(a, Keys.F7);
+
+            // The lights.
+            Is(a.modes[0].Light == Light.Off && a.modes[1].Light == Light.Off, "both lights are off"); Is(a.modes[1].AccessibleName == "Alchemy, off, open" && a.modes[0].AccessibleName == "Cultivation, off", "said in words: " + a.modes[1].AccessibleName);
+            a.start.PerformClick(); a.Go(App.Cultivate); a.start.PerformClick(); Is(a.modes[0].Light == Light.On && a.modes[1].Light == Light.On, "both run at the same time"); Is(a.P.On && a.G.On && a.P.Starts == 2, "really");
+            a.P.StopItself("The herbs ran out."); a.After(.1); Is(a.modes[1].Light == Light.Look && a.modes[0].Light == Light.On, "alchemy stopped by itself"); Is(a.modes[1].AccessibleName.Contains("needs a look"), "said in words");
+            Is(!a.Note.Contains("herbs"), "but cultivation keeps its own words"); a.Go(App.Refine); Same(a.Note, "The herbs ran out.", "the reason is there");
+            Look(a, new State { Alerted = true, LastGain = a.Today().AddSeconds(-70), Text = "Not cultivating. Alert sent.", Alerts = 1 }); Is(a.modes[0].Light == Light.Look, "an alert shows on the other mode"); Is(a.Big == "STOPPED" && a.Small == "BY ITSELF", "which keeps its ring");
+            a.start.PerformClick(); Same(a.modes[1].Light, Light.On, "a new start ends the warning"); a.start.PerformClick(); a.Go(App.Cultivate); a.start.PerformClick(); Is(a.modes[0].Light == Light.Off && a.modes[1].Light == Light.Off, "all off again");
+            a.Close();
+        }
+    }
+
+    static void Cultivate()
+    {
+        using (Hidden a = OpenWatch(1, "alert after 45\r\n"))
+        {
+            Same(a.seconds.Number, 45, "the saved time"); Is(a.Note.Contains("no webhook link") && a.Note.Contains("no alert is sent"), "says at once that nothing is sent: " + a.Note);
+            a.start.PerformClick(); Is(a.G.On && a.G.Begun == 45, "Start watches, without a link too, with the chosen time"); Same(a.start.Text, "Stop", "the button turns to Stop"); Is(!a.seconds.Enabled, "the time cannot change now"); Is(!a.P.On, "alchemy stays off");
+            Same(a.Big + ", " + a.Small, "LINKING, FINDING THE GAME", "before the first look"); a.After(3); Same(a.Facts()[0], "0:00:00", "the session has not begun");
+            Look(a, new State { LastGain = a.Today(), Text = "No gain seen for 1 seconds." }); Same(a.Big + ", " + a.Small, "WAITING, FOR A GAIN", "no gain yet");
+            Look(a, new State { LastGain = a.Today(), Seen = true, Text = "Cultivating." }); Same(a.Big + ", " + a.Small, "TRAINING, GAIN SEEN", "a gain without a number");
+            Look(a, new State { LastGain = a.Today(), Seen = true, Kind = "Qi", Text = "Cultivating." }); Same(a.Big + ", " + a.Small, "TRAINING, QI", "only the kind");
+            Look(a, Gain(a)); Same(a.Big + ", " + a.Small + ", " + a.Third, "+137.8Sx, QI, NOW", "the gain"); Same(string.Concat(a.Looks.Select(n => n ? 'x' : '.')), ".xxx", "each look is a bar");
+            a.Tick(); a.Tick(); Same(a.Looks.Count, 4, "the same look counts once"); a.Time += 9; Look(a, Gain(a, "+137.8Sx Qi", false, 9)); Same(a.Third, "9 S AGO", "how long ago"); Same(string.Join(" ", a.Facts()), "0:00:09 60% 0", "the facts");
+            Look(a, Gain(a, "+104.6Sx Physique")); Same(a.Small, "PHYSIQUE", "the other kind"); Same(a.start.Glow, Ink.Bad, "Stop is red"); Same(a.trial.Glow, Ink.Physique, "the colour follows");
+
+            a.Time += 70; Look(a, new State { Alerted = true, Alerts = 1, LastGain = a.Today().AddSeconds(-70), Gain = "+104.6Sx Physique", Kind = "Physique", Text = "Not cultivating. Alert sent." });
+            Same(a.Big + ", " + a.Small + ", " + a.Third, "STOPPED, FOR 1 MIN, ", "the alert"); Same(a.Note, "Not cultivating. Alert sent.", "its words alone"); Same(a.Facts()[2], "1", "is counted"); Same(a.modes[0].Light, Light.Look, "the light warns");
+            Look(a, new State { View = View.Closed, LastGain = a.Today().AddSeconds(-3700), Text = "Roblox is not open." }); Same(a.Big + ", " + a.Small, "NO GAME, FOR 1 H 1 MIN", "the game is closed, before the alert goes out"); Look(a, new State { View = View.Minimized, LastGain = a.Today(), Text = "Roblox is minimized. Open its window." }); Same(a.Big, "NO VIEW", "minimized");
+            int bars = a.Looks.Count; string share = a.Facts()[1]; Look(a, new State { Held = true, LastGain = a.Today(), Text = "Paused while alchemy is on." }); Same(a.Big + ", " + a.Small, "PAUSED, DURING ALCHEMY", "alchemy is on"); Is(a.Looks.Count == bars && a.Facts()[1] == share, "looks during alchemy do not count"); Same(a.modes[0].Light, Light.On, "a pause is no warning");
+            Is(a.G.On, "nothing of this stops it"); a.start.PerformClick(); Is(!a.G.On && a.Big == "IDLE" && a.Note.StartsWith("Stopped."), "Stop stops: " + a.Note); Is(a.seconds.Enabled, "the time can change again"); string end = a.Facts()[0]; a.After(50); Is(a.Facts()[0] == end && end == "0:01:19", "the session stays as it ended: " + end);
+            a.start.PerformClick(); Same(string.Join(" ", a.Facts()) + a.Looks.Count, "0:00:00 – 00", "a new session is empty"); a.Fail(new Exception("test")); Is(a.G.On && a.Note.Contains("test"), "an error of the window is shown, and it watches on"); a.After(10); Is(!a.Note.Contains("test"), "for a while");
+            for (int n = 0; n < 300; n++) Look(a, Gain(a)); Is(a.Looks.Count <= 100, "the bars do not grow for ever"); a.Close(); Is(!a.G.On && a.G.Disposed == 1, "closing ends it");
+        }
+        // The ring follows softly, and never beyond its ends.
+        using (Hidden a = OpenWatch())
+        {
+            Same(a.Full, 0.0, "empty at first"); a.start.PerformClick(); Look(a, Gain(a)); for (int n = 0; n < 40; n++) a.After(.03); Is(a.Full > .95 && a.Full <= 1, "full after a gain: " + a.Full);
+            Look(a, Gain(a, "+1.0Sx Qi", false, 30)); double before = a.Full; a.After(.03); Is(a.Full < before && a.Full > .7, "goes down softly: " + a.Full); for (int n = 0; n < 90; n++) a.After(.03); Is(a.Full > .4 && a.Full < .5, "half empty after half of the time: " + a.Full);
+            Look(a, new State { Alerted = true, LastGain = a.Today().AddSeconds(-61) }); for (int n = 0; n < 60; n++) a.After(.03); Is(a.Full < .02, "empty at the alert: " + a.Full); a.Close();
+        }
+    }
+
+    static void KeepAwake()
+    {
+        using (Hidden a = OpenWatch())
+        {
+            Same(a.G.Awake, "False 10", "off at first, ten minutes"); a.afk.Checked = true; Same(a.G.Awake, "True 10", "the switch works at once"); a.start.PerformClick(); a.minutes.Number = 5; Same(a.G.Awake, "True 5", "in the middle of a session too");
+            a.G.Next = a.Today().AddSeconds(272); a.Tick(); Same(a.afk.Text + " " + a.afk.Words, "On NEXT 4:32", "the countdown"); a.After(273); Same(a.afk.Words, "WAITING", "due, but it waits"); a.G.See = new State { ClickFails = true, LastGain = a.Today() }; a.Tick(); Same(a.afk.Words, "CANNOT CLICK", "it cannot click"); a.afk.Checked = false; Same(a.afk.Text + a.afk.Words + a.G.Awake, "OffFalse 5", "off");
+            a.afk.Checked = true; a.start.PerformClick(); Same(a.afk.Words, "", "no countdown while nothing is watched");
+            // The sliders, with the keyboard, the way Windows brings it.
+            Is(new Settings(file).Minutes == 5 && new Settings(file).Afk, "saved"); Key(a.minutes, Keys.Right); Same(a.minutes.Number + " " + new Settings(file).Minutes, "6 6", "the arrow keys choose and save"); Key(a.minutes, Keys.Down); Same(a.minutes.Number, 5, "down is less");
+            for (int n = 0; n < 9; n++) Key(a.minutes, Keys.Left); Same(a.minutes.Number, AntiAfk.Least, "not below the least"); Key(a.seconds, Keys.Right); Same(a.seconds.Number, 65, "steps of five"); Same(a.seconds.AccessibilityObject.Value, "65 s", "a screen reader hears the number");
+            SendMessage(a.minutes.Handle, 0x201, (IntPtr)1, (IntPtr)(18 << 16 | 400)); int far = new Settings(file).Minutes; Is(a.minutes.Number == AntiAfk.Most && far == AntiAfk.Least, "the mouse moves it, and saves nothing yet"); SendMessage(a.minutes.Handle, 0x202, IntPtr.Zero, (IntPtr)(18 << 16 | 400)); Same(new Settings(file).Minutes, AntiAfk.Most, "letting go saves"); a.Close();
+        }
+        using (Hidden a = Open(1, file)) { Is(a.afk.Checked && a.minutes.Number == AntiAfk.Most && a.seconds.Number == 65 && a.G.Awake == "True 18", "all of it survives: " + a.G.Awake); a.Close(); }
+        foreach (string s in new[] { "alert after 9999\r\nclick every 9999|300 18", "alert after -4\r\nclick every 0|15 1", "alert after x\r\nclick every|60 10", "alert after 99999999999999\r\nclick every 2.5|60 10" })
+            using (Hidden a = OpenWatch(1, s.Split('|')[0])) { Same(a.seconds.Number + " " + a.minutes.Number, s.Split('|')[1], "a strange number in the file: " + s.Replace("\r\n", ", ")); a.Close(); }
+    }
+    static void Key(Control c, Keys k) { SendMessage(c.Handle, 0x100, (IntPtr)(int)k, (IntPtr)1); }
+
+    /// <summary>What the watcher asks about alchemy, from its own thread.</summary>
+    static void Together()
+    {
+        using (Hidden a = OpenWatch())
+        {
+            Func<string> ask = () => { string s = null; Thread t = new Thread(() => s = a.G.Alchemy() + " " + a.G.Brewing()); t.Start(); t.Join(); return s; };
+            Same(ask(), "False False", "alchemy is off"); a.P.See = new Status { Step = Step.Ring }; Same(ask(), "False False", "an old step while it is off says nothing");
+            Hit(a, Keys.F6); Same(ask(), "True False", "alchemy is on, no brew is open"); a.P.See = new Status { On = true, Text = "Watching. Start a brew." }; Same(ask(), "True False", "still none");
+            foreach (Step step in new[] { Step.Ring, Step.Fire, Step.Skip, Step.Continue }) { a.P.See = new Status { On = true, Step = step }; Same(ask(), "True True", "a brew is open: " + step); }
+            foreach (string s in new[] { "Reading the pill.", "Pill Tribulation. Watching." }) { a.P.See = new Status { On = true, Text = s }; Same(ask(), "True True", "a brew is open: " + s); }
+            Hit(a, Keys.F6); a.P.See = new Status { LookOnly = true, Step = Step.Fire }; Hit(a, Keys.F7); Same(ask(), "False True", "Check View sees a brew"); a.Close();
+        }
+    }
+
+    /// <summary>A brew that the user walked away from must not keep the click against the idle kick away for hours.</summary>
+    static void Left()
+    {
+        using (Hidden a = OpenWatch())
+        {
+            Hit(a, Keys.F6);
+            Action<Step, bool> game = (step, front) => a.P.See = new Status { On = true, Step = step, GameInFront = front };
+            // The watcher asks about once a second, and the window can be too slow to help.
+            Func<int, string> wait = n => { int yes = 0, late = 0; for (int i = 0; i < n; i++) { a.Time += 1; if (a.G.Brewing()) yes++; else if (yes == 0) late++; } return yes + " after " + late; };
+            // The same order as in Mouse.Click: it asks, brings the game to the front, asks again, clicks and goes back.
+            Func<bool> click = () => { if (a.G.Brewing()) return false; bool was = a.P.See.GameInFront; game(a.P.See.Step, true); a.Time += .15; bool ok = !a.G.Brewing(); a.Time += .15; game(a.P.See.Step, was); return ok; };
+            foreach (Step step in new[] { Step.Ring, Step.Continue })
+            {
+                game(step, true); Same(wait(200), "200 after 0", "in front, a brew stays open: " + step); game(step, false); Same(wait(60), "60 after 0", "still open when the user looks at something else: " + step);
+                Is(!click(), "so no click yet"); wait(2); Same(wait(300), "0 after 300", "given up after a minute: " + step);
+                for (int n = 0; n < 3; n++) { Is(click(), "the click works, although it shows the game: " + step); Same(wait(600), "0 after 600", "and does not bring the brew back"); }
+                game(step, true); Same(wait(5), "3 after 2", "the user is back: " + step); game(step, false); Same(wait(20), "20 after 0", "and a short look away changes nothing"); game(step, true); wait(3);
+            }
+            game(Step.Ring, false); wait(70); for (int n = 0; n < 5; n++) { game(Step.Ring, true); a.Time += 1; Is(!a.G.Brewing(), "in front"); a.Time += .9; Is(!a.G.Brewing(), "not yet 2 seconds"); game(Step.Ring, false); a.Time += .3; Is(!a.G.Brewing(), "a break starts it again"); }
+            // Cultivation was off for a while, so nobody asked. The game can have been in front all the time.
+            a.Time += 3600; game(Step.Fire, true); Is(a.G.Brewing(), "the first answer after a long time is careful"); a.Time += 3600; game(Step.Fire, false); Is(a.G.Brewing(), "also when the game is not in front"); wait(62); Is(!a.G.Brewing(), "but only for a minute");
+            game(Step.None, true); wait(5); Is(!a.G.Brewing(), "no brew, nothing to wait for"); a.Close();
+        }
+    }
+
+    /// <summary>The one page of Discord, for both modes.</summary>
+    static void Alerts()
+    {
+        const string Id = "123456789012345678";
+        using (Hidden a = OpenWatch())
+        {
+            a.trial.PerformClick(); Is(a.Note.Contains("Paste a webhook link") && a.G.Tests == 0, "a test without a link: " + a.Note); a.Turn(App.Discord);
+            a.link.Text = Link1; Same(a.G.Link, Link1, "the watcher gets the link at once"); a.ping.Text = " " + Id + " "; Same(a.G.Ping, Id, "and the ID"); Is(!a.ping.UseSystemPasswordChar && a.link.UseSystemPasswordChar, "only the link is hidden");
+            bool bad; foreach (string s in new[] { "1234", "12345678901234567890123", "somebody#1234", "<@" + Id + ">", "１２３４５６７８９０１２３４５６７８" }) { a.ping.Text = s; string n = a.DiscordNote(out bad); Is(bad && n.Contains("17 to 20") && a.G.Ping == "", "a wrong ID pings nobody: " + s); Is(a.tabs[App.Discord].AccessibleName.Contains("needs a look"), "and marks the tab"); }
+            Same(a.G.Link, Link1, "but the alerts still go out"); a.ping.Text = ""; a.DiscordNote(out bad); Is(!bad, "no ID is fine"); a.ping.Text = Id;
+            a.alerts.Checked = false; Same(a.G.Link, "", "Alerts off: the watcher has no link"); a.Turn(App.Watching); Is(a.Note.Contains("Alerts are switched off, so no alert is sent"), "said on the other page: " + a.Note); a.trial.PerformClick(); Is(a.G.Tests == 0 && a.Note.Contains("Turn on Alerts"), "nothing to test"); a.alerts.Checked = true; Same(a.G.Link, Link1, "on again");
+            a.cards.Checked = false; Same(a.G.Link, Link1, "Pill Cards off: the alerts stay"); a.Turn(App.Discord); a.alerts.Checked = false; Is(a.DiscordNote(out bad).Contains("Nothing is sent"), "both off"); a.alerts.Checked = a.cards.Checked = true;
+
+            a.trial.PerformClick(); Is(Until(() => a.DiscordNote(out bad).Contains("Test sent")) && a.G.Tests == 1 && a.F.Count == 0, "the test of cultivation is an alert"); Is(!a.test.Visible, "one button for it is enough"); a.After(1); a.trial.PerformClick(); Is(Until(() => a.G.Tests == 2), "and again"); Until(() => a.DiscordNote(out bad).Contains("Test sent"));
+            a.G.Answer = "Discord does not know this webhook link."; a.Turn(App.Watching); a.trial.PerformClick(); Is(Until(() => a.Note.Contains("does not know")), "what went wrong shows in the note: " + a.Note); a.After(30); Is(!a.Note.Contains("does not know"), "for a while");
+            a.Go(App.Refine); a.Turn(App.Discord); a.test.PerformClick(); Is(Until(() => a.F.Count == 1) && a.G.Tests == 3 && a.F.Body(0).Contains("Dao Protector") && !a.F.Body(0).Contains("Cauldron"), "the test of alchemy is a card"); Until(() => a.DiscordNote(out bad).Contains("Test sent"));
+            Is(!File.ReadAllText(file).Contains("secret"), "the link is not readable in the file");
+            a.link.Text = "https://evil.com/api/webhooks/1/a"; Same(a.G.Link, "", "a wrong link is not used"); a.Go(App.Cultivate); a.Turn(App.Watching); a.start.PerformClick(); Is(a.G.On && a.Note.Contains("no alert is sent"), "it watches without a link, and says so: " + a.Note); Hit(a, Keys.F6); Is(a.P.On, "alchemy plays without one too"); a.link.Text = Link1; a.alerts.Checked = false; a.Close();
+        }
+        using (Hidden a = Open(1, file)) { Is(a.link.Text == Link1 && a.ping.Text == Id && !a.alerts.Checked && a.cards.Checked, "all of it survives"); Is(a.G.Link == "" && a.G.Ping == Id, "the watcher knows it at once"); a.Close(); }
+        foreach (string s in new[] { "discord id 12", "discord id", "discord id abc", "discord id <@" + Id + ">" }) using (Hidden a = OpenWatch(1, s)) { Is(a.ping.Text == "" && a.G.Ping == "", "a broken ID in the file: " + s); a.Close(); }
+    }
+
+    /// <summary>What Windows itself says about windows that lie over each other, far away from every screen.</summary>
+    static void Covered()
+    {
+        using (Hidden a = Open()) using (Hidden b = Open())
+        {
+            Action<int, int> at = (y, high) => { SetWindowPos(b.Handle, IntPtr.Zero, Hidden.Far.X, Hidden.Far.Y + y, 440, high, 0x10); Application.DoEvents(); };
+            at(2000, 752); Is(a.ReallySeen(100, 340) && a.ReallySeen(16, 736), "nothing lies over it"); at(0, 752); Is(!a.ReallySeen(100, 340) && !a.ReallySeen(16, 736), "covered");
+            at(0, 400); Is(!a.ReallySeen(100, 340) && a.ReallySeen(16, 736), "only the lower part can be seen"); at(400, 352); Is(a.ReallySeen(100, 340), "only the upper part"); b.Close(); a.Close();
+        }
+    }
+
+    /// <summary>A new look draws only what it changes, nothing is drawn for nobody, and the taskbar still gets its icon.</summary>
+    static void Parts()
+    {
+        using (Hidden a = OpenWatch())
+        {
+            a.Seconds = () => Environment.TickCount / 1000.0; a.Today = () => DateTime.Now;
+            a.start.PerformClick(); Look(a, Gain(a)); Pump(100); a.Rings = 0; Pump(700); Is(a.Rings >= 17 && a.Rings <= 26, "cultivation moves as smoothly as alchemy: " + a.Rings + " pictures in 0.7 s"); Is(a.Clip.Bottom <= 362 && (a.Clip.Top >= 86 || a.Clip.Bottom <= 44), "and only the ring is drawn: " + a.Clip);
+            a.TopCovered = true; Look(a, Gain(a)); Pump(1100); a.Drawn = 0; Pump(300); int calm = a.Drawn; a.Drawn = 0; Look(a, Gain(a, "+137.8Sx Qi", false)); Pump(200);
+            Is(calm <= 1 && a.Drawn >= 1 && a.Drawn <= 2, "a new look draws once: " + calm + " before, " + a.Drawn + " after"); Is(a.Clip.Top >= 403 && a.Clip.Bottom <= 490, "only the bars and the facts: " + a.Clip);
+            a.Covered = true; Pump(300); a.Drawn = 0; for (int n = 0; n < 5; n++) { Look(a, Gain(a, "+" + n + ".8Sx Qi")); Pump(150); } Same(a.Drawn, 0, "nothing for a covered window"); a.Covered = a.TopCovered = false; Pump(400); Is(a.Drawn > 0, "it catches up");
+            a.Drawn = 0; a.Go(App.Refine); Pump(500); a.Drawn = 0; Pump(700); Is(a.Drawn <= 2, "while alchemy is shown and off, the running watch draws next to nothing: " + a.Drawn);
+            a.Go(App.Cultivate); ShowWindow(a.Handle, 7); Pump(100); Is(a.WindowState == FormWindowState.Minimized, "is minimized"); a.G.See = new State { Alerted = true, LastGain = a.Today(), Text = "Not cultivating." }; Pump(500); a.Drawn = a.Icons = 0; Pump(2200); Is(a.Icons >= 4 && a.Drawn == 0, "the alarm still blinks on the taskbar: " + a.Icons + " icons"); a.start.PerformClick();
+            ShowWindow(a.Handle, 4); Pump(600); a.Drawn = 0; a.Icons = 0; Pump(700); Same(a.Drawn + a.Icons, 0, "nothing at all while idle behind another window"); a.Close();
         }
     }
 
@@ -445,6 +664,9 @@ static class WindowTest
             Console.WriteLine("one picture of the fire at 150 %: " + (w.Elapsed.TotalMilliseconds / 40).ToString("0.0") + " ms, the quickest " + best.ToString("0.0") + " ms, processor " + ((Process.GetCurrentProcess().TotalProcessorTime - cpu).TotalMilliseconds / 40).ToString("0.0") + " ms");
             // The quickest one, because other programs slow the rest down.
             Is(best < 4, "a picture is quick to draw");
+            a.Go(App.Cultivate); a.start.PerformClick(); w.Restart(); best = 1e9;
+            for (int n = 0; n < 60; n++) { if (n % 30 == 0) a.G.See = Gain(a); double from = w.Elapsed.TotalMilliseconds; a.After(.033); a.Update(); best = Math.Min(best, w.Elapsed.TotalMilliseconds - from); }
+            Console.WriteLine("one picture of cultivation at 150 %: " + (w.Elapsed.TotalMilliseconds / 60).ToString("0.0") + " ms, the quickest " + best.ToString("0.0") + " ms"); Is(best < 4, "a picture of cultivation too");
             a.Close();
         }
     }
@@ -561,7 +783,7 @@ static class WindowTest
         using (Hidden a = Open())
         {
             f = a.F; a.courier.Pace = .02;
-            a.Turn(2); a.link.Text = "  " + Link1 + " "; Is(Note(a).StartsWith("Each run"), "a pasted link is taken: " + Note(a));
+            a.Turn(2); a.link.Text = "  " + Link1 + " "; Is(Note(a).Contains("Each alchemy run gets one card"), "a pasted link is taken: " + Note(a));
             string saved = File.ReadAllText(file); Is(!saved.Contains("secret") && !saved.Contains("webhooks") && saved.Contains("discord link "), "it is not readable in the file"); Same(new Settings(file).Link, Link1, "but this user gets it back");
             Is(a.link.UseSystemPasswordChar, "and it is hidden in the window");
             a.start.PerformClick(); Give(a); Same(a.Made.Length + " " + f.Count, "0 0", "no pill, no card");
@@ -573,7 +795,7 @@ static class WindowTest
 
             a.P.Late = true; a.start.PerformClick(); a.After(.1); Pump(60); Same(a.Made.Length + " " + f.Count, "0 3", "the pills of the old run do not count for the new one");
             Give(a, P(500)); Is(Until(() => f.Count == 4) && f.Kind(3) == "POST new", "a new run gets a new card"); a.start.PerformClick(); Is(Until(() => f.Count == 5) && f.Body(4).Contains("Finished") && !f.Body(4).Contains("Why It"), "Stop finishes it without a reason");
-            a.start.PerformClick(); a.send.Checked = false; Give(a, P(500)); Pump(80); Same(f.Count, 5, "switched off, nothing sent"); Is(Note(a).Contains("Nothing is sent"), "says so"); a.send.Checked = true; Is(Until(() => f.Count == 6), "switched on again"); Pump(50);
+            a.start.PerformClick(); a.cards.Checked = false; Give(a, P(500)); Pump(80); Same(f.Count, 5, "switched off, nothing sent"); Is(Note(a).Contains("Pill cards are switched off"), "says so"); a.cards.Checked = true; Is(Until(() => f.Count == 6), "switched on again"); Pump(50);
             f.Rule = (m, n) => new Answer { Code = 404, Text = "{\"code\":10015}" }; Give(a, P(500), P(500)); Is(Until(() => a.courier.Trouble != "")); a.After(.1); Is(Note(a).Contains("does not know") && a.tabs[2].AccessibleName.Contains("needs a look"), "trouble shows on the page and on its tab");
             f.Rule = null; a.link.Text = Link2; Is(Until(() => f.Url(f.Count - 1).StartsWith(Link2)), "a new link works at once"); int all = f.Count;
             a.link.Text = "https://evil.com/api/webhooks/1/a"; Is(Note(a).Contains("not a Discord webhook link") && new Settings(file).Link == "", "a wrong link is refused"); Give(a, P(500), P(500), P(500)); Pump(80); Same(f.Count, all, "and nothing goes there");
@@ -593,14 +815,14 @@ static class WindowTest
             Is(Until(() => f.Count == 7) && f.Kind(6).StartsWith("PATCH") && f.Body(6).Contains("x7.00") && f.Body(6).Contains("Finished"), "started again at once: the late pill still comes onto the old card"); Pump(60); a.start.PerformClick(); a.After(5); int so = f.Count;
             a.start.PerformClick(); Give(a, P(500)); Until(() => f.Count == so + 1); a.P.AtEnd = new[] { P(500), P(600) }; a.Close(); Is(f.Body(f.Count - 1).Contains("Finished") && f.Body(f.Count - 1).Contains("x6.00"), "closing in the middle of the reading: the last pill counts too");
         }
-        File.Delete(file); { Settings s = new Settings(file); s.Link = Link1; s.Send = true; s.Save(); }
-        using (Hidden a = Open(1, file)) { Is(a.link.Text == Link1 && a.send.Checked, "the link survives"); a.send.Checked = false; a.Close(); Same(a.F.Count, 0, "a start without pills sends nothing"); }
+        File.Delete(file); { Settings s = new Settings(file); s.Link = Link1; s.Cards = true; s.Alchemy = true; s.Save(); }
+        using (Hidden a = Open(1, file)) { Is(a.link.Text == Link1 && a.cards.Checked, "the link survives"); a.cards.Checked = false; a.Close(); Same(a.F.Count, 0, "a start without pills sends nothing"); }
         using (Hidden a = Open(1, file))
         {
-            Is(!a.send.Checked, "so does the switch"); a.Turn(2); a.test.PerformClick(); Is(Until(() => Note(a).Contains("Test sent")), "the test: " + Note(a)); Is(a.F.Count == 1 && a.F.Body(0).Contains("\"Test\"") && a.F.Url(0) == Link1 + "?wait=true", "sends one message");
+            Is(!a.cards.Checked, "so does the switch"); a.Turn(2); a.test.PerformClick(); Is(Until(() => Note(a).Contains("Test sent")), "the test: " + Note(a)); Is(a.F.Count == 1 && a.F.Body(0).Contains("\"Test\"") && a.F.Url(0) == Link1 + "?wait=true", "sends one message");
             a.F.Rule = (m, n) => new Answer(); a.test.PerformClick(); Is(Until(() => Note(a).Contains("cannot be reached")), "a test without internet: " + Note(a)); a.link.Text = ""; a.test.PerformClick(); Is(Note(a).Contains("Paste a webhook link first"), "a test without a link"); a.Close(); Same(a.F.Count, 2, "sends nothing");
         }
-        foreach (string s in new[] { "discord link", "discord link ", "discord link abc", "discord link AAAA", "discord link !!!!" }) { File.WriteAllText(file, "repeat on\r\nstart key F9\r\n" + s); using (Hidden a = Open(1, file)) { Is(a.link.Text == "" && a.repeat.Checked && a.Keys0() == "F9 F7", "a broken link spoils nothing: " + s); a.Close(); } }
+        foreach (string s in new[] { "discord link", "discord link ", "discord link abc", "discord link AAAA", "discord link !!!!" }) { Write("repeat on\r\nstart key F9\r\n" + s); using (Hidden a = Open(1, file)) { Is(a.link.Text == "" && a.repeat.Checked && a.Keys0() == "F9 F7", "a broken link spoils nothing: " + s); a.Close(); } }
         Is(!Fake.Said.Any(s => s.Contains("secret") || s.Contains("webhooks/")), "the link is in no sentence, card or name");
     }
     static string Note(Hidden a) { bool bad; string s = a.DiscordNote(out bad); Fake.Said.Add(s + a.Note + a.AccessibleDescription + string.Join("", a.tabs.Select(t => t.AccessibleName))); return s; }
@@ -618,7 +840,7 @@ static class WindowTest
         {
             show(a);
             // Windows Forms itself also cuts a window to the size of the screen. This goes around it.
-            if (size > 150) SetWindowPos(a.Handle, IntPtr.Zero, 0, 0, 440 * size / 100, App.High * size / 100, 0x16);
+            if (size >= 150) SetWindowPos(a.Handle, IntPtr.Zero, 0, 0, 440 * size / 100, App.High * size / 100, 0x16);
             using (Bitmap b = new Bitmap(a.Width, a.Height)) { a.DrawToBitmap(b, new Rectangle(0, 0, b.Width, b.Height)); b.Save(Path.Combine(dir, name + "-" + size + ".png"), ImageFormat.Png); }
             Same(a.Width, (int)Math.Round(440 * size / 100f), "width of " + name); Same(a.ClientSize.Height, (int)Math.Round(App.High * size / 100f), "height of " + name + " at " + size);
             a.Close();
@@ -639,8 +861,46 @@ static class WindowTest
         a.P.See = Some(Step.None); a.After(3);
     }
 
+    /// <summary>As if it had watched for a while. Then this look comes.</summary>
+    static void Train(Hidden a, State end)
+    {
+        a.link.Text = Link1; a.start.PerformClick();
+        for (int n = 0; n < 83; n++) { a.Time += n == 0 ? 4900 : 1; Look(a, n % 13 == 5 ? Gain(a, "+137.8Sx " + (end.Kind ?? "Qi"), false, 1) : Gain(a, "+137.8Sx " + (end.Kind ?? "Qi"))); if (n == 0) a.Time -= 4900; }
+        a.Time += 4900;
+        for (int n = 0; end.Alerted && n < 24; n++) { a.Time += 1; Look(a, Gain(a, null, false, n)); }
+        end.LastGain += a.Today() - Hidden.Day; Look(a, end); for (int n = 0; n < 40; n++) a.After(.033);
+    }
+    static DateTime Ago(double seconds) { return Hidden.Day.AddSeconds(-seconds); }
+
+    static void WatchPictures(int size)
+    {
+        Action<string, Action<Hidden>> of = (name, show) => PictureOf(size, "watch-" + name, a => { a.Go(App.Cultivate); show(a); });
+        State qi = new State { Seen = true, View = View.Gain, Kind = "Qi", Gain = "+137.8Sx Qi", LastGain = Ago(0), Text = "Cultivating: +137.8Sx Qi" };
+        of("idle", a => { });
+        of("idle-ready", a => { a.link.Text = Link1; a.Tick(); });
+        of("linking", a => { a.link.Text = Link1; a.start.PerformClick(); for (int n = 0; n < 30; n++) a.After(.033); });
+        of("no-link", a => { a.start.PerformClick(); Look(a, new State { LastGain = a.Today(), Text = "No gain seen for 3 seconds." }); a.After(.1); });
+        of("qi", a => Train(a, qi));
+        of("physique", a => { a.afk.Checked = true; a.G.Next = Hidden.Day.AddSeconds(5400); Train(a, new State { Seen = true, View = View.Gain, Kind = "Physique", Gain = "+104.6Sx Physique", LastGain = Ago(0), Text = "Cultivating: +104.6Sx Physique" }); a.G.Next = a.Today().AddSeconds(512); a.Tick(); });
+        of("draining", a => Train(a, new State { Kind = "Qi", Gain = "+137.8Sx Qi", LastGain = Ago(31), Text = "No gain seen for 31 seconds." }));
+        of("training", a => Train(a, new State { Seen = true, Kind = "Physique", LastGain = Ago(0), Text = "Cultivating." }));
+        of("paused", a => { Hit(a, Keys.F6); a.Go(App.Cultivate); Train(a, new State { Held = true, Kind = "Qi", Gain = "+137.8Sx Qi", LastGain = Ago(0), Text = "Paused while alchemy is on." }); });
+        of("stopped", a => Train(a, new State { Alerted = true, Alerts = 1, Kind = "Qi", Gain = "+137.8Sx Qi", LastGain = Ago(84), Text = "Not cultivating. Alert sent." }));
+        of("stopped-trouble", a => Train(a, new State { Alerted = true, Alerts = 14, Kind = "Qi", Gain = "+137.8Sx Qi", LastGain = Ago(4000), Text = "Roblox lost its connection. Discord cannot be reached. Check your internet." }));
+        of("no-game", a => Train(a, new State { View = View.Closed, LastGain = Ago(20), Text = "Roblox is not open." }));
+        of("no-view", a => { a.afk.Checked = true; Train(a, new State { View = View.Minimized, ClickFails = true, LastGain = Ago(312), Text = "Roblox is minimized. Open its window. Alert sent." }); a.G.Next = a.Today(); a.Tick(); });
+        of("alchemy-stopped", a => { Hit(a, Keys.F6); a.P.StopItself("The herbs ran out."); a.Go(App.Cultivate); Train(a, qi); });
+        of("discord-empty", a => a.Turn(App.Discord));
+        of("discord-ready", a => { a.Turn(App.Discord); a.ping.Text = "12345678901234567890"; Train(a, qi); });
+        of("discord-wrong-id", a => { a.Turn(App.Discord); a.link.Text = Link1; a.ping.Text = "somebody#1234"; });
+        of("discord-off", a => { a.Turn(App.Discord); a.link.Text = Link1; a.alerts.Checked = a.cards.Checked = false; });
+        of("tested", a => { a.link.Text = Link1; a.trial.PerformClick(); Until(() => a.Note.StartsWith("Test sent")); });
+        PictureOf(size, "alchemy-alert", a => { Play(a); a.G.On = true; Look(a, new State { Alerted = true, LastGain = a.Today(), Text = "Roblox is not open." }); a.Time = Math.Floor(a.Time) + 5; a.Tick(); });
+    }
+
     static void Pictures(int size)
     {
+        WatchPictures(size);
         PictureOf(size, "idle", a => { });
         PictureOf(size, "click-the-game", a => a.start.PerformClick());
         PictureOf(size, "watching", a => { Play(a); a.After(1.3); });
@@ -671,7 +931,7 @@ static class WindowTest
         PictureOf(size, "new-pill", a => { Play(a); Status s = Some(Step.Continue); s.Pills = made; a.P.See = s; a.After(.1); a.After(1); });
         PictureOf(size, "discord-empty", a => a.Turn(2));
         PictureOf(size, "discord-ready", a => { a.Turn(2); a.link.Text = Link1; });
-        PictureOf(size, "discord-off", a => { a.Turn(2); a.link.Text = Link1; a.send.Checked = false; });
+        PictureOf(size, "discord-off", a => { a.Turn(2); a.link.Text = Link1; a.cards.Checked = false; });
         PictureOf(size, "discord-wrong-link", a => { a.Turn(2); a.link.Text = "https://example.com/hook"; });
         PictureOf(size, "discord-trouble", a => { a.Turn(0); a.link.Text = Link1; a.F.Rule = (m, n) => new Answer { Code = 404 }; Play(a); a.P.See.Pills = made; a.After(.1); Until(() => a.courier.Trouble != ""); a.After(5); });
         PictureOf(size, "discord-trouble-page", a => { a.Turn(2); a.link.Text = Link1; a.F.Rule = (m, n) => new Answer(); a.test.PerformClick(); Until(() => Note(a).Contains("reached")); a.Tick(); });
@@ -687,10 +947,63 @@ static class WindowTest
         Hidden.Taken.Add(Keys.F6); PictureOf(size, "one-key-taken", a => { });
         Hidden.Taken.Add(Keys.F7); PictureOf(size, "keys-taken", a => { });
         Hidden.Taken.Clear();
-        using (Bitmap b = new Bitmap(5 * 80, 170))
+    }
+
+    // ---- The moving picture of the README: test\WindowTest.exe film <folder> [size]
+
+    /// <summary>The parts of one round, in pictures. After a round everything looks the same again: the marks have turned by exactly two large ones, and that decides the time for one picture.</summary>
+    const int Round = 301, OpenAt = 98, PlayAt = 112, OneRing = 34, FireAt = PlayAt + 2 * OneRing, ResultAt = FireAt + 58;
+    const double Beat = Math.PI / 3 / (.12 * (Round - (PlayAt - OpenAt)) + .03 * (PlayAt - OpenAt));
+
+    /// <summary>What the window sees at picture n of the round: some gains, then alchemy with two rings, the fire and a new pill. All of it is made up.</summary>
+    static void Scene(Hidden a, int n, ref int gains)
+    {
+        Pill[] before = { P(640), P(910), P(1000), P(875), P(910) };
+        if (n == 0) { a.P.On = false; a.Go(App.Cultivate); a.P.See = Played(41, 5, before); }
+        if (n < OpenAt && n % 33 == 0 && n / 33 != 1) a.G.See = Gain(a, new[] { "+137.8Sx Qi", "+137.8Sx Qi", "+141.2Sx Qi", "+137.8Sx Qi" }[gains++ % 4]);
+        else if (n == 33) a.G.See = new State { Gain = a.G.See.Gain, Kind = "Qi", LastGain = a.G.See.LastGain, Text = a.G.See.Text };
+        if (n == OpenAt) { a.Go(App.Refine); }
+        if (n == PlayAt) { a.start.PerformClick(); a.G.See = new State { Held = true, Gain = a.G.See.Gain, Kind = "Qi", LastGain = a.Today(), Text = "Paused while alchemy is on." }; }
+        if (n < PlayAt) return;
+        int rings = Math.Min(2, (n - PlayAt) / OneRing);
+        Status s = Some(n < FireAt ? Step.Ring : n < ResultAt ? Step.Fire : Step.Continue);
+        Status all = Played(41 + rings, n < ResultAt ? 5 : 6, n < ResultAt ? before : before.Concat(new[] { P(1000) }).ToArray()); s.Perfect = all.Perfect; s.LastGrade = "Perfect"; s.Brews = all.Brews; s.Pills = all.Pills;
+        if (s.Step == Step.Ring) s.Closing = Math.Max(0, 1 - (n - PlayAt) % OneRing / (OneRing - 4.0));
+        if (s.Step == Step.Fire)
         {
-            using (Graphics g = Graphics.FromImage(b)) { g.Clear(Color.FromArgb(32, 32, 32)); for (int m = 0; m < 5; m++) { Sign.Draw(g, new RectangleF(m * 80 + 8, 8, 64, 64), (SignMood)m, 1); Sign.Draw(g, new RectangleF(m * 80 + 8, 90, 32, 32), (SignMood)m, 2); Sign.Draw(g, new RectangleF(m * 80 + 50, 98, 16, 16), (SignMood)m, 3); } }
-            b.Save(Path.Combine(dir, "sign.png"), ImageFormat.Png);
+            double t = (n - FireAt) / (double)(ResultAt - FireAt), drift = .09 * Math.Sin(t * 4.2 - .6);
+            s.ZoneTop = .34 + drift; s.ZoneBottom = .60 + drift; s.Ball = .47 + drift * .8 + .35 * Math.Exp(-7 * t) * Math.Cos(6 * t) + .035 * Math.Sin(t * 13) * t;
+        }
+        a.P.See = s;
+    }
+
+    static Status Played(int perfect, int brews, Pill[] pills) { Status s = Some(Step.None); s.Perfect = perfect; s.Brews = brews; s.Pills = pills; return s; }
+
+    /// <summary>Writes one round, picture by picture, from the first gain on. It is recorded from the middle of a ring, where nothing but the marks and the emblem turns, so that the end fits the beginning there too.</summary>
+    static void Film(string folder, int size)
+    {
+        Directory.CreateDirectory(folder);
+        foreach (string old in Directory.GetFiles(folder, "*.png")) File.Delete(old);
+        const int From = PlayAt + OneRing + 14; int gains = 0;
+        using (Hidden a = OpenWatch(size / 100f, "alert after 15")) using (Bitmap b = new Bitmap(a.Width, a.Height)) using (Bitmap first = new Bitmap(a.Width, a.Height))
+        {
+            a.P.Keep = true; a.link.Text = Link1; a.start.PerformClick();
+            for (int n = 0; n < 83; n++) { a.Time += 1; Look(a, n % 13 == 5 ? Gain(a, "+137.8Sx Qi", false, 1) : Gain(a)); }
+            int apart = 0;
+            for (int n = 0; n <= Round + From + Round; n++)
+            {
+                int at = n % Round;
+                Scene(a, at, ref gains); a.After(Beat);
+                // The bars of the run before the first ring.
+                if (at < PlayAt + 1) { a.Grades = "PPGPPPPGPPPPPGPPMPPPGPPPPPPGPPPPGPPPPPPPGPPPPMPPPPPGPPPPPPPGPPPPPGPPPP"; a.Tick(); }
+                if (n < Round + From) continue;
+                a.DrawToBitmap(b, new Rectangle(0, 0, b.Width, b.Height));
+                if (n == Round + From) using (Graphics g = Graphics.FromImage(first)) g.DrawImageUnscaled(b, 0, 0);
+                if (n < Round + From + Round) b.Save(Path.Combine(folder, at.ToString("000") + ".png"), ImageFormat.Png);
+                else for (int x = 0; x < b.Width; x++) for (int y = 0; y < b.Height; y++) if (b.GetPixel(x, y) != first.GetPixel(x, y)) apart++;
+            }
+            a.Close();
+            Console.WriteLine(Round + " pictures, one every " + (Beat * 1000).ToString("0.00") + " ms. The picture after the last one differs from the first one in " + apart + " pixels.");
         }
     }
 }

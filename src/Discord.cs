@@ -79,14 +79,14 @@ public static class Webhook
             { "title", (last.Times > 0 ? Times(last.Times) + "  " : "") + NameOf(last) },
             { "description", "Newest pill: " + About(last) }, { "color", done ? Gold : Jade }, { "fields", fields } });
     }
-    public static string Test() { return Body(new Dictionary<string, object> { { "title", "Test" }, { "description", "The cards of Cauldron Keeper come here." }, { "color", Jade } }); }
+    public static string Test() { return Body(new Dictionary<string, object> { { "title", "Test" }, { "description", "The pill cards of Dao Protector come here." }, { "color", Jade } }); }
 
     static string Body(object card)
     {
         return new JavaScriptSerializer().Serialize(new Dictionary<string, object> { { "allowed_mentions", new Dictionary<string, object> { { "parse", new string[0] } } }, { "embeds", new[] { card } } });
     }
     /// <summary>A new message also says who it is from. An edit cannot.</summary>
-    public static string Named(string body) { return "{\"username\":\"Cauldron Keeper\"," + body.Substring(1); }
+    public static string Named(string body) { return "{\"username\":\"Dao Protector\"," + body.Substring(1); }
 
     /// <summary>One value from the answer of Discord, or null.</summary>
     public static object Value(string json, string name)
@@ -109,7 +109,7 @@ public static class Webhook
         {
             ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
             HttpWebRequest r = (HttpWebRequest)WebRequest.Create(url);
-            r.Method = method; r.UserAgent = "CauldronKeeper/1.0"; r.ContentType = "application/json"; r.Timeout = r.ReadWriteTimeout = 15000; r.AllowAutoRedirect = false; r.ServicePoint.Expect100Continue = false;
+            r.Method = method; r.UserAgent = "DaoProtector/1.0"; r.ContentType = "application/json"; r.Timeout = r.ReadWriteTimeout = 15000; r.AllowAutoRedirect = false; r.ServicePoint.Expect100Continue = false;
             byte[] data = Encoding.UTF8.GetBytes(body);
             using (Stream s = r.GetRequestStream()) s.Write(data, 0, data.Length);
             using (HttpWebResponse a = (HttpWebResponse)r.GetResponse()) return Read(a);

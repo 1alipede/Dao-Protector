@@ -6,7 +6,7 @@ using System.Windows.Forms;
 [assembly: System.Reflection.AssemblyProduct("Dao Protector")]
 [assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
 
-/// <summary>Where the program begins. The only place that knows the real player.</summary>
+/// <summary>Where the program begins. The only place that knows the real player and the real watcher.</summary>
 public partial class App
 {
     [STAThread]
@@ -17,7 +17,7 @@ public partial class App
         Aware();
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
-        using (bell) using (App app = new App(new Player()))
+        using (bell) using (App app = new App(new Player(), new Cultivation.Watcher("RobloxPlayerBeta")))
         {
             Application.ThreadException += (s, e) => app.Fail(e.Exception);
             app.Listen(bell);
