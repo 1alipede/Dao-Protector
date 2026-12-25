@@ -4,8 +4,8 @@ It needs Python with Pillow and numpy, and the fonts of Windows. All numbers in 
 test/pictures/, which the tests write. Run these first, from the folder of the project:
     test/EmblemTest.exe messages test/pictures
     test/EmblemTest.exe moods docs/emblem
-    test/WindowTest.exe film test/pictures/film 145
-Windows makes no window higher than the screen, so a larger film loses its last line on a screen of 1080 rows.
+    test/WindowTest.exe film test/pictures/film 130
+    test/WindowTest.exe pictures 200
 Names after it, such as "banner alerts", make only those.
 """
 import json
@@ -136,7 +136,13 @@ def banner():
 # ---- docs/preview.gif: one round of the window, out of test/pictures/film/
 
 DELAY = 30                                      # ms for each picture. A GIF only knows steps of 10
-CALM = 3                                        # a pixel stays as it is while it is off by no more than this
+CALM = 4                                        # a pixel stays as it is while it is off by no more than this
+
+
+# These have their own places, so that letters keep their color: the other colors of src/Ink.cs, and the ramps of the two large buttons.
+RED, GREEN = ((210, 53, 73), (130, 37, 50)), ((52, 190, 138), (34, 119, 90))
+FIXED = [BACK, LINE, TEXT, DIM, JADE, GOLD, (17, 24, 27), (79, 216, 255), (255, 112, 61), (140, 216, 92), (255, 62, 86), (255, 146, 72)]
+FIXED += [tuple(round(a + (b - a) * n / 7) for a, b in zip(*ends)) for ends in (RED, GREEN) for n in range(8)]
 
 
 def colors(films):
@@ -148,11 +154,13 @@ def colors(films):
     tone = np.repeat(tone, count)
     tone = np.resize(tone, (math.ceil(len(tone) / 1000), 1000))
     sheet = Image.fromarray(np.stack([tone >> 16, tone >> 8 & 255, tone & 255], -1).astype(np.uint8), "RGB")
-    return np.array(sheet.quantize(255, Image.Quantize.MEDIANCUT, kmeans=1).getpalette()[:765]).reshape(-1, 3)
+    free = 255 - len(FIXED)
+    return np.concatenate([np.array(sheet.quantize(free, Image.Quantize.MEDIANCUT, kmeans=1).getpalette()[:3 * free]).reshape(-1, 3), FIXED])
 
 
 WEIGHT = np.array([3, 4, 2]) ** .5              # how much the eye sees of red, green and blue
-APART = 30                                      # two colors are mixed only when they are this close, so that nobody sees the dots
+BUSY = .25                                      # a pixel moves when it changes in more than this share of the pictures
+APART = 40                                      # two colors are mixed only when they are this close, so that nobody sees the dots
 # Where each of 8 x 8 pixels changes to the second color. It depends only on the place, so what stands still does not flicker.
 GRID = np.array([[0]])
 for _ in range(3):
@@ -184,7 +192,9 @@ def preview():
     known = np.full(1 << 24, -1, np.int32)      # the row in `mix` for each color
     mix = np.empty((0, 3), np.float32)
     high, wide = films[0].shape[:2]
-    grid = np.tile(GRID, (high // 8 + 1, wide // 8 + 1))[:high, :wide]
+    # Nothing is mixed where the picture moves most of the time: nobody sees stripes there, and the dots would double the file.
+    moves = sum((a != b).any(-1).astype(int) for a, b in zip(films[::3], films[1::3])) > len(films) / 3 * BUSY
+    grid = np.where(moves, 1, np.tile(GRID, (high // 8 + 1, wide // 8 + 1))[:high, :wide])
     palette = table.astype(np.uint8).tobytes() + bytes(3)
     parts = [b"GIF89a", struct.pack("<HHBBB", wide, high, 0xF7, 0, 0), palette, b"!\xff\x0bNETSCAPE2.0\x03\x01\0\0\0"]
     last = None
@@ -210,6 +220,12 @@ def preview():
     (DOCS / "preview.gif").write_bytes(b"".join(parts) + b";")
     size = (DOCS / "preview.gif").stat().st_size
     print(f"docs/preview.gif: {wide} x {high}, {len(films)} frames, {len(films) * DELAY / 1000:.2f} s, {size / 1024:.0f} KB")
+
+
+# ---- docs/log.png: the page of the log, out of the picture of the whole window at 200 %
+
+def log():
+    save(Image.open(SHOTS / "log-200.png").convert("RGB").crop((0, 984, 880, 1352)), "log.png", optimize=True)
 
 
 # ---- docs/alerts.png and docs/pills.png: the messages as Discord shows them in dark mode
@@ -348,6 +364,6 @@ def pills():
 
 
 if __name__ == "__main__":
-    every = {"banner": banner, "preview": preview, "alerts": alerts, "pills": pills}
+    every = {"banner": banner, "preview": preview, "log": log, "alerts": alerts, "pills": pills}
     for name in sys.argv[1:] or every:
         every[name]()

@@ -18,12 +18,15 @@ namespace Cultivation
         /// <summary>One look can misread something. Two within this time count.</summary>
         static readonly TimeSpan Together = TimeSpan.FromSeconds(10);
 
+        /// <summary>A look can miss a gain that is there, and on a busy PC only a few looks fit into the time. So many without a gain in a row count.</summary>
+        const int Empty = 5;
+
         readonly TimeSpan stopAfter;
         /// <summary>`since`: the time without a gain counts from here.</summary>
         DateTime lastGain, since;
         DateTime? hit;
         DateTime? alerted;
-        int sent;
+        int sent, empty;
 
         public Watch(DateTime start, TimeSpan stopAfter) { lastGain = since = start; this.stopAfter = stopAfter; }
 
@@ -32,10 +35,12 @@ namespace Cultivation
         public bool Alerted { get { return alerted != null; } }
 
         /// <summary>Instead of Look, while a missing gain means nothing. The time starts new, and an alert that was out is over without a word.</summary>
-        public void Hold(DateTime now) { since = now; hit = null; alerted = null; sent = 0; }
+        public void Hold(DateTime now) { since = now; hit = null; alerted = null; sent = 0; empty = 0; }
 
-        public Alert Look(DateTime now, View view)
+        /// <summary>`known`: something else than the gains shows that nobody cultivates, such as a lost connection.</summary>
+        public Alert Look(DateTime now, View view, bool known = false)
         {
+            empty = view == View.NoGain ? empty + 1 : 0;
             if (view == View.Gain)
             {
                 bool sure = hit != null && now - hit.Value <= Together;
@@ -52,7 +57,7 @@ namespace Cultivation
             if (now - since < stopAfter) return Alert.None;
             if (alerted != null && (sent > Reminders || now - alerted.Value < RemindEvery)) return Alert.None;
             // A single look with a gain is not sure yet, so wait for the next one.
-            if (view == View.Gain) return Alert.None;
+            if (view == View.Gain || view == View.NoGain && empty < Empty && !known) return Alert.None;
             alerted = now;
             sent++;
             return view == View.Closed ? Alert.Closed : view == View.Minimized ? Alert.Minimized : Alert.Stopped;
@@ -122,11 +127,14 @@ namespace Cultivation
         static readonly Regex Gain = new Regex(
             @"\+\s?\d[\d.,\s]*" + Ending + @"(?:(?![a-z])|(?=[^\w%]{0,3}" + Word + "))" +
             @"|\+\s?\d[\d.,\s]*[a-z]{2,3}[^\w%]{0,3}(?:" + Word + @"|[o0]i\b)" +
+            // A T that was read as r or 1'.
+            @"|\+\s?\d+\.\d+\s?(?:r|')\s?" + Word +
             @"|\d\s?" + Ending + @"[^\w%]{0,3}" + Word, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
         /// <summary>The endings that the game uses, spelled its way.</summary>
         static readonly string[] Endings = { "K", "M", "B", "T", "Qa", "Qd", "Sx", "Sp", "Oc", "No", "Dc" };
-        // The reader sometimes turns the dot into a space.
-        static readonly Regex Number = new Regex(@"\+\s?(\d{1,3})(?:[.,\s](\d{1,2}))?[.,]?\s?(k|m|b|t|qa|qd|sx|sp|oc|no|dc)(?![a-z]{3})|\+\s?(\d{1,3})(?:[.,\s](\d{1,2}))?[.,]?\s?(k|m|b|t|qa|qd|sx|sp|oc|no|dc)[^\w%]{0,3}(?=" + Word + ")", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        // The reader sometimes turns the dot into a space. A thin 4 becomes a 0 or is lost, so a number never starts with 0,
+        // and with a gap after the plus only three digits are sure to be complete.
+        static readonly Regex Number = new Regex(@"\+(?=[1-9]|\s[1-9]\d\d)\s?(\d{1,3})(?:[.,\s](\d{1,2}))?[.,]?\s?(k|m|b|t|qa|qd|sx|sp|oc|no|dc)(?![a-z]{3})|\+(?=[1-9]|\s[1-9]\d\d)\s?(\d{1,3})(?:[.,\s](\d{1,2}))?[.,]?\s?(k|m|b|t|qa|qd|sx|sp|oc|no|dc)[^\w%]{0,3}(?=" + Word + ")", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
         static readonly Regex Lost = new Regex(@"disconnected|reconnect|error code", RegexOptions.IgnoreCase);
 
         public static bool IsGain(string line) { return Gain.IsMatch(line); }
@@ -150,22 +158,33 @@ namespace Cultivation
         public static bool IsKicked(string text) { return Lost.Matches(text).Cast<Match>().Select(m => m.Value.ToLowerInvariant()).Distinct().Count() > 1; }
     }
 
-    /// <summary>Shows the gain that was read most often lately, so that one wrong digit does not show.</summary>
+    /// <summary>Shows a gain only after several looks read the same, so that a wrong digit, or a number that still grows, does not show.</summary>
     public class Steady
     {
+        /// <summary>So many looks are close together. After the first gain, a different one needs half of them.</summary>
+        const int Close = 8, First = 2, Change = 4;
+        /// <summary>What the newest looks read, null where the number was not clear.</summary>
         readonly List<string> last = new List<string>();
+        /// <summary>The last look, when it had the other word.</summary>
+        string other;
         /// <summary>Qi or Physique, as last read.</summary>
         public string Kind { get; private set; }
-        public string Gain { get { return last.Count == 0 ? null : last.GroupBy(g => g).OrderByDescending(g => g.Count()).ThenByDescending(g => last.LastIndexOf(g.Key)).First().Key; } }
+        public string Gain { get; private set; }
         public void Add(string line)
         {
             string kind = Popups.Kind(line);
-            // From Qi to Physique, or back: the old number means nothing now.
-            if (kind != null && kind != Kind) { last.Clear(); Kind = kind; }
-            string gain = Popups.Exact(line, Kind);
-            if (gain == null) return;
-            last.Add(gain);
-            if (last.Count > 5) last.RemoveAt(0);
+            if (kind != null && kind != Kind)
+            {
+                // One look can misread the word. Two mean that it went from Qi to Physique, or back, and the old number means nothing now.
+                if (Kind != null && other == null) { other = line; return; }
+                Kind = kind; Gain = null; last.Clear();
+                if (other != null) last.Add(Popups.Exact(other, kind));
+            }
+            if (kind != null) other = null;
+            last.Add(Popups.Exact(line, Kind));
+            if (last.Count > Close) last.RemoveAt(0);
+            IGrouping<string, string> most = last.Where(g => g != null).GroupBy(g => g).OrderByDescending(g => g.Count()).ThenByDescending(g => last.LastIndexOf(g.Key)).FirstOrDefault();
+            if (most != null && most.Count() >= (Gain == null ? First : Change)) Gain = most.Key;
         }
     }
 

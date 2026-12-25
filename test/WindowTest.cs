@@ -1124,11 +1124,11 @@ static class WindowTest
     static void Scene(Hidden a, int n, ref int gains)
     {
         Pill[] before = { P(640), P(910), P(1000), P(875), P(910) };
-        if (n == 0) { a.P.On = false; a.Go(App.Cultivate); a.P.See = Played(41, 5, before); }
+        if (n == 0) { a.P.On = false; if (a.mode == App.Refine) a.Turn(App.Play); a.Go(App.Cultivate); a.P.See = Played(41, 5, before); }
         if (n < OpenAt && n % 33 == 0 && n / 33 != 1) a.G.See = Gain(a, new[] { "+137.8Sx Qi", "+137.8Sx Qi", "+141.2Sx Qi", "+137.8Sx Qi" }[gains++ % 4]);
         else if (n == 33) a.G.See = new State { Gain = a.G.See.Gain, Kind = "Qi", LastGain = a.G.See.LastGain, Text = a.G.See.Text };
         if (n == OpenAt) { a.Go(App.Refine); }
-        if (n == PlayAt) { a.start.PerformClick(); a.G.See = new State { Held = true, Gain = a.G.See.Gain, Kind = "Qi", LastGain = a.Today(), Text = "Paused while alchemy is on." }; }
+        if (n == PlayAt) { a.story.Lines.Clear(); a.start.PerformClick(); a.G.See = new State { Held = true, Gain = a.G.See.Gain, Kind = "Qi", LastGain = a.Today(), Text = "Paused while alchemy is on." }; }
         if (n < PlayAt) return;
         int rings = Math.Min(2, (n - PlayAt) / OneRing);
         Status s = Some(n < FireAt ? Step.Ring : n < ResultAt ? Step.Fire : Step.Continue);
@@ -1139,7 +1139,13 @@ static class WindowTest
             double t = (n - FireAt) / (double)(ResultAt - FireAt), drift = .09 * Math.Sin(t * 4.2 - .6);
             s.ZoneTop = .34 + drift; s.ZoneBottom = .60 + drift; s.Ball = .47 + drift * .8 + .35 * Math.Exp(-7 * t) * Math.Cos(6 * t) + .035 * Math.Sin(t * 13) * t;
         }
+        if (s.Step == Step.Continue) { s.FireIn *= 2; s.FireOut *= 2; }
         a.P.See = s;
+        // The log shows both rings, then the fire and the pill as they come.
+        if (n == PlayAt + 2) a.story.Lines.RemoveAll(e => e.Word == "Pill");
+        if (n == PlayAt + OneRing) a.P.Log(LogKind.Perfect, "Space 114 ms before the circle (plan 114), speed 2.29");
+        if (n == FireAt) a.P.Log(LogKind.Perfect, "Space 118 ms before the circle (plan 114), speed 2.31");
+        if (n == FireAt + 6) a.Turn(App.Logbook);
     }
 
     static Status Played(int perfect, int brews, Pill[] pills) { Status s = Some(Step.None); s.Perfect = perfect; s.Brews = brews; s.Pills = pills; return s; }

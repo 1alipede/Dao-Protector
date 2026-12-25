@@ -30,7 +30,7 @@ A **Dao Protector** (护道者) is the one who stands guard while someone else c
 | **Qi and Physique** | Reads the gains that float above your character |
 | **In the background** | Works while other windows cover the game, as long as it is not minimized |
 | **Discord alerts** | A ping with a picture of your game when your gains stop, or when Roblox is minimized, closed or disconnected |
-| **Anti AFK** | An optional right-click before the 20-minute idle kick |
+| **Anti AFK** | An optional right-click before the 20-minute idle kick, also while Roblox is minimized |
 
 ### For Alchemy
 
@@ -41,12 +41,13 @@ A **Dao Protector** (护道者) is the one who stands guard while someone else c
 | **Pill Tribulation** | Plays the extra circles when one appears |
 | **Repeat** | Starts the next brew, and stops when the game does not allow another one |
 | **Pill cards** | Counts your pills by multiplier, in the window and on one Discord card for each run |
+| **Log** | Shows each ring with its grade and milliseconds, and why a run stopped |
 
 ### For Both
 
 | | |
 |---|---|
-| **Work together** | Alchemy pauses the watch, and Anti AFK never clicks into a brew |
+| **Work together** | Alchemy pauses the watch, and Anti AFK does not click into a brew |
 | **Living emblem** | Shows in the window and on the taskbar what happens |
 | **Stay on top** | Pins the window above all others |
 
@@ -67,7 +68,7 @@ The app is not signed, so Windows may show a warning when you open it for the fi
 
 ## The Window
 
-**Cultivation** and **Alchemy** at the top switch between the two parts. **Start** and **Stop** belong to the part that is open, and the other one goes on. The small light on each of the two buttons shows how it is doing: an empty circle is off, a steady light is on, and a blinking red light needs a look.
+**Cultivation** and **Alchemy** at the top switch between the two parts. **Start** and **Stop** belong to the part that is open, and the other one goes on. The badge on each of the two buttons shows how it is doing: gray is off, in color is running, and blinking red needs a look.
 
 | Ring | For Cultivation | For Alchemy |
 |---|---|---|
@@ -78,6 +79,10 @@ The app is not signed, so Windows may show a warning when you open it for the fi
 | **Red** | You stopped, or Roblox closed or disconnected | |
 
 The bars below the ring show the newest look or the newest grade on the right. For Cultivation, a high bar is a look with a gain. For Alchemy, gold is Perfect, green is Good and red is a Miss.
+
+While Cultivation watches, energy in the color of the ring turns inside it: blue for Qi, orange for Physique.
+
+Cultivation has the pages **Watch** and **Discord**. Alchemy has **Play**, **Pills**, **Log** and **Discord**. Rest the mouse on a button, a switch or a slider to read what it does.
 
 ### The Emblem
 
@@ -95,7 +100,7 @@ The golden shield holds a living eye, with a flame on top. The eye stands for cu
 
 ## Cultivation
 
-The app looks at the game about once a second. When it sees no gain for the time you choose at **Alert After**, from 15 to 300 seconds, it sends an alert. To change the time, press **Stop** first.
+The app looks at the game about once a second. When it sees no gain for the time you choose at **Alert After**, from 15 to 300 seconds, it sends an alert. The last 5 looks must also show no gain, so on a busy PC the alert can come a few seconds later. To change the time, press **Stop** first.
 
 Zoom in until you can easily read the gains yourself, and close the game's menus. The app reads the same picture that you see.
 
@@ -122,10 +127,15 @@ Off until you turn it on. Choose 1 to 18 minutes at **Right-Click Every**.
 - It uses a **right-click**, because a left click could press a button in the game.
 - The first click comes about a minute after it starts, because the app cannot know how long the game was idle before.
 - The countdown starts over while you play, so it does not click then.
-- If you use another window, it waits until you leave the mouse and keyboard alone for 2 seconds, for up to about a minute. After that it clicks anyway, and a key you press at that moment can go to the game.
-- For the click, the game comes to the front for about a third of a second. Then your window and mouse go back to where they were.
+- When a click is due, it waits until you leave the mouse and keyboard alone for 2 seconds, for up to about 20 seconds. The switch counts that down, for example **WAITING 0:14**. After that it clicks anyway, and a key you press at that moment can go to the game.
+- For the click, the game comes to the front for a moment. Then your window and mouse go back to where they were.
+- **It also works while Roblox is minimized.** It opens the game, clicks once and minimizes it again, which takes about a second.
+- After three tries that did not work, the switch says **CANNOT CLICK**, and the app tries again once a minute.
 - It runs only while Cultivation is started.
-- **It cannot click while Roblox is minimized**, so Roblox can still kick you. Leave the game open behind your other windows.
+- It cannot click in a game that is closed.
+
+> [!NOTE]
+> Anti AFK does not need the game to be open on your screen, but the watch does. The app cannot read the gains while Roblox is minimized, so you get the alert **I Cannot See the Game**. To train, leave the game open behind your other windows.
 
 ## Alchemy
 
@@ -150,6 +160,22 @@ While alchemy is on, the app moves your mouse into the circle, because the game 
 
 Each run gets one card in Discord. The app edits it after every pill, so your phone buzzes only for the first pill of a run. The card shows the pills of each multiplier, the share of Perfect rings, the running time and why the run stopped. A pill that could not be read is counted as **Not read**.
 
+### Log
+
+The **Log** page shows what alchemy does, with the newest line at the bottom:
+
+<img src="docs/log.png" alt="The Log page with the lines of one brew" width="440">
+
+<sub>Example numbers.</sub>
+
+- **Rings:** the grade, how many milliseconds before the circle the app pressed Space, how many it had planned, and the speed of the ring. In the log, a speed of 2 means that the ring closes by twice the radius of the circle in a second.
+- **Runs:** when alchemy started and stopped, and why. Also each brew, the fire, each pill, **Check View**, and whether the game is in front.
+- **Errors:** for example a pill card that Discord did not take.
+
+The switch on the page turns the log on and off. It is on at first. Turn the mouse wheel to look back. **Copy** puts all lines on the clipboard.
+
+The app keeps the last 500 lines, only in its memory and only until it closes. It writes them to no file and sends them to nobody. Webhook links, folders and your Windows user name are replaced with **(hidden)**, so you can share the lines when you ask for help.
+
 ## Both Together
 
 Start each part on its own. Both can be on at the same time.
@@ -159,7 +185,7 @@ Start each part on its own. Both can be on at the same time.
 | **The watch** | Pauses. You cannot cultivate and brew at once, so a missing gain sends no alert |
 | **Roblox is closed or minimized** | You still get the alert |
 | **Roblox loses its connection** | You still get the alert. The app checks for this about every 30 seconds, and less often during a brew, so it can take a few minutes |
-| **Anti AFK** | Never clicks while a brew is open. A click that is due waits until the brew is over |
+| **Anti AFK** | Does not click while a brew is open. A click that is due waits until the brew is over. If Roblox is not in front for more than a minute, the brew counts as given up, and Anti AFK clicks again |
 
 When alchemy stops, the time for the alert starts new. So if Repeat runs out of herbs while the watch is on and you do not go back to training, you get **You Stopped Cultivating** after the time you chose.
 
@@ -174,7 +200,7 @@ To change one, press it on the **Play** page of Alchemy and then press the new k
 
 ## Discord
 
-One webhook link serves both parts. Two switches on the **Discord** page decide what is sent:
+One webhook link serves both parts. Each part has the same **Discord** page. A saved link shows only as **Connected**, and **Change** lets you paste another one. Two switches decide what is sent:
 
 - **Alerts** come from the watch. They can ping you.
 - **Pill Cards** come from alchemy. They never ping you.
@@ -188,7 +214,7 @@ A webhook is a link that lets the app post messages in one Discord channel. You 
 3. Open **Integrations**, then **Webhooks**.
 4. Press **New Webhook**. Click the new webhook to open it, and change its picture if you like.
 5. Press **Copy Webhook URL**.
-6. Paste it into **Webhook Link** in the app and press **Send a Test**. A test message appears in your channel. From Cultivation it is an alert with a picture of your game, and from Alchemy a small pill card.
+6. Paste it into **Webhook Link** in the app and press **Send a Test**. A test message appears in your channel. From Cultivation it is an alert with a picture of your game, and from Alchemy a small pill card. In Alchemy, the button is in the place of **Check View** while the **Discord** page is open.
 
 > [!CAUTION]
 > Keep the link secret. Anyone who has it can post in your channel. If it leaks, delete the webhook in the same place and create a new one.
@@ -234,7 +260,7 @@ This is about alchemy. The timing decides between Perfect, Good and Miss. It was
 
 The speeds belong to a game window of 1920x1008.
 
-**The app corrects itself.** After each ring it reads the word Perfect or Good, and moves its timing a little if needed. It keeps what it learned until you close it. There is no timing setting that you can change yourself, and the first rings may be Good while it learns.
+**The app corrects itself.** After each ring it reads the word Perfect or Good, and moves its timing a little if needed. It keeps what it learned until you close it. There is no timing setting that you can change yourself, and the first rings may be Good while it learns. The [Log](#log) shows the milliseconds of each ring.
 
 For the best result:
 
@@ -248,6 +274,7 @@ For the best result:
 
 - **It does not touch the game's memory.** It does not read or change it, and it injects nothing.
 - **Pictures are not saved.** They stay in the memory of your PC. One leaves it only with an alert or a test, and only to your own webhook.
+- **The log stays in memory.** It is gone when the app closes, unless you copy it.
 - **Your webhook link is encrypted** in `settings.txt`, next to the app, for your Windows account. Never share that file.
 - **No tracking.** The app contacts nothing but your own Discord webhook.
 
@@ -277,6 +304,8 @@ powershell -ExecutionPolicy Bypass -File build.ps1
 | `src/Main.cs` | The start of the app |
 | `src/Window.cs` | The window: what happens |
 | `src/Window.Draw.cs`, `src/Ink.cs` | The window: how it looks |
+| `src/Swirl.cs`, `src/swirl.png` | The energy that turns in the ring of Cultivation |
+| `src/modes.png` | The badges on the buttons **Cultivation** and **Alchemy** |
 | `src/Emblem.cs`, `src/watch/Eye.cs` | The living emblem and the icon |
 | `src/emblem.png`, `src/icon.ico` | The layers of the emblem, and the icon made from them |
 | `src/Discord.cs` | The pill card |

@@ -222,7 +222,7 @@ namespace Cultivation
                         // Asked again, because alchemy can start during the look.
                         bool held = !hidden && !loss.Sure && (alchemy || Alchemy());
                         Alert alert = Alert.None;
-                        if (!held) alert = watch.Look(DateTime.Now, view);
+                        if (!held) alert = watch.Look(DateTime.Now, view, loss.Sure);
                         else if (!loss.Maybe) { if (watch.Alerted) Forget(); watch.Hold(DateTime.Now); }
                         if (alert != Alert.None && alert != Alert.Back) alerts++;
                         if (alert != Alert.None)

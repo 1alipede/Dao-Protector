@@ -134,7 +134,12 @@ class WatchTest
         Is(Play(30, 60, View.NoGain), "30Stopped", "never started");
         Is(Play(30, 60, View.Gain, 3600, View.NoGain), "89Stopped 389Stopped 689Stopped 989Stopped", "three reminders, then quiet");
         Is(Play(30, 60, View.Gain, 60, View.NoGain, 1, View.Gain, 30, View.NoGain), "89Stopped", "one misread look does not count as back");
-        Is(Play(30, 60, View.Gain, 20, View.NoGain, 1, View.Gain, 20, View.NoGain), "89Stopped", "one misread look does not hold the alert back");
+        Is(Play(30, 60, View.Gain, 20, View.NoGain, 1, View.Gain, 20, View.NoGain), "89Stopped", "one misread look long before does not hold the alert back");
+        Is(Play(30, 60, View.Gain, 28, View.NoGain, 1, View.Gain, 20, View.NoGain), "93Stopped", "one misread look delays the alert only until five looks are empty"); Is(Play(30, 60, View.Gain, 30, View.NoGain, 1, View.Gain, 330, View.NoGain), "89Stopped 389Stopped", "after the alert it changes nothing");
+        // Looks that take four seconds, as on a busy PC. Each letter is one look: g a gain, n none, m minimized, k no gain and the reason is known.
+        Func<string, string> slow = looks => { DateTime t = new DateTime(2026, 1, 1); Watch w = new Watch(t, TimeSpan.FromSeconds(15)); string all = ""; for (int n = 0; n < looks.Length; n++) { Alert a = w.Look(t.AddSeconds(4 * n), looks[n] == 'g' ? View.Gain : looks[n] == 'm' ? View.Minimized : View.NoGain, looks[n] == 'k'); if (a != Alert.None) all += n + a.ToString() + " "; } return all.Trim(); };
+        Is(slow("gggnnnnggnnnngg"), "", "four empty looks in a row never count, also after more than the time"); Is(slow("gggnnnnnnn"), "7Stopped", "the fifth does"); Is(slow("gggnnnngnnnnnn"), "12Stopped", "one gain in between starts the count again");
+        Is(slow("gggmmmmm"), "6Minimized", "minimized: only the time counts"); Is(slow("gggkkkkk"), "6Stopped", "a lost connection: only the time counts"); Is(slow("gggnnnmnnnngg"), "6Minimized 12Back", "minimized in between");
         Is(Play(30, 60, View.Gain, 60, View.NoGain, 3600, "hold", 10, View.Gain), "89Stopped", "alchemy after an alert: no reminders, and no word that it is over");
         Is(Play(30, 60, View.Gain, 25, View.NoGain, 600, "hold", 29, View.NoGain, 5, View.Gain), "", "the time starts new after alchemy"); Is(Play(30, 60, View.Gain, 600, "hold", 40, View.NoGain), "689Stopped", "and then it counts");
         Is(Play(30, 60, View.Gain, 600, "hold", 40, View.Closed), "689Closed", "closed while alchemy is on"); Is(Play(30, 60, "hold", 1, View.Gain, 5, "hold", 1, View.Gain, 40, View.NoGain), "95Stopped", "a misread look before does not count after");
@@ -144,19 +149,26 @@ class WatchTest
         foreach (string s in new[] { "Disconnected Lost connection to the game server, please reconnect (Error Code: 277) Leave Reconnect", "DISCONNECTED Leave Reconnect" }) Is(Popups.IsKicked(s), true, s);
         foreach (string s in new[] { "Bob: i got disconnected", "disconnected, disconnected", "error code?", "" }) Is(Popups.IsKicked(s), false, s);
 
-        foreach (string s in new[] { "+34.2Sx Qi", "+3A.2Sx Qi", "+34.2SX\u2022Qiv", "+34 2Sx-Qiv", "+34.2SXlOi", "+44.4SXAQi", "-i 2Sx.Qi", "+120K Physique", "+104.6Sx \u2022Physique", "+ 10416Sx 'Physique", "+125 5SX Rhysique", "+1.5Oc Physique", "+22.6Sx" }) Is(Popups.IsGain(s), true, s);
+        foreach (string s in new[] { "+34.2Sx Qi", "+3A.2Sx Qi", "+34.2SX\u2022Qiv", "+34 2Sx-Qiv", "+34.2SXlOi", "+44.4SXAQi", "-i 2Sx.Qi", "+120K Physique", "+104.6Sx \u2022Physique", "+ 10416Sx 'Physique", "+125 5SX Rhysique", "+1.5Oc Physique", "+22.6Sx", "1.2T Qi", "+01.2T Qi", "+01.2r Qi", "+23.81' Qi" }) Is(Popups.IsGain(s), true, s);
         foreach (string s in new[] { "Drops +", "True Immortal 100%", "Returns in 15:25", "Summon now 149", "+1 Jade", "+2 Spirit Stone", "+1 Token", "+3 Demon Core", "Loose Immortal", "Project Soul", "231.3Oc/231.3Oc", "+1 Beast Core", "+25% Physique", "2x Physique", "a ay: x2 Physique", "Server 2x Physique", "1.5x Physique gain for everyone in this", "9.1 x Physique gain", "+25% Qi, +50% Physique, +15% Drop Luck", "+251, Qi. +50%, Physique. +1 l)rop IIICk..", "Physique x250M", "Qi Gain 100K", "" }) Is(Popups.IsGain(s), false, s);
         Is(Popups.Kind("+138SX Phvsiquc") + Popups.Kind("+34.2SX�Qiv") + Popups.Kind("+188Sx") + Popups.Kind("+ 135SX l'hssi("), "PhysiqueQiPhysique", "kind");
         foreach (string[] p in new[] {
             new[] { "6) +34.2Sx Qi t", "+34.2Sx Qi" }, new[] { "+5.5TQi", "+5.5T Qi" }, new[] { "S +5.5T Qi", "+5.5T Qi" }, new[] { "+1.48SX Phvsiquc.", "+1.48Sx Physique" }, new[] { "+ 138Sx Physique", "+138Sx Physique" },
-            new[] { "+91.9SX Phy*que", "+91.9Sx Physique" }, new[] { "+551 9SX Physiqtr", "+551.9Sx Physique" }, new[] { "+92SxPhysique", "+92Sx Physique" }, new[] { "+92SX 'Physique", "+92Sx Physique" }, new[] { "+3A.2Sx Qi", null }, new[] { "+ 10416Sx 'Physique", null }, new[] { "+188,Sx", null } })
+            new[] { "+91.9SX Phy*que", "+91.9Sx Physique" }, new[] { "+551 9SX Physiqtr", "+551.9Sx Physique" }, new[] { "+92SxPhysique", "+92Sx Physique" }, new[] { "+92SX 'Physique", "+92Sx Physique" }, new[] { "+3A.2Sx Qi", null }, new[] { "+ 10416Sx 'Physique", null }, new[] { "+188,Sx", null },
+            // A thin 4 that was read as 0, or not at all.
+            new[] { "+41.2T Qi", "+41.2T Qi" }, new[] { "+01.2T Qi", null }, new[] { "+0.2T Qi", null }, new[] { "1.2T Qi", null }, new[] { ".2T Qi", null }, new[] { "+.2T Qi", null }, new[] { "+ 1.2T Qi", null }, new[] { "01.2TQi", null }, new[] { "+92 T Physiqr", "+92T Physique" }, new[] { "+100.5T Qi", "+100.5T Qi" }, new[] { "+ 137.8Sx Physique", "+137.8Sx Physique" } })
             Is(Popups.Exact(p[0], null), p[1], "exact: " + p[0]);
         Is(Popups.Exact("+188,Sx", "Physique"), "+188Sx Physique", "only the number, but it is known what");
         Steady steady = new Steady(); Is(steady.Gain, null, "nothing yet");
         steady.Add("+9ZSx Physiqtr"); Is(steady.Gain + steady.Kind, "Physique", "seen, but no clear number");
         foreach (string l in new[] { "+5.5TQi", "+5.5TQi", "+5.5To", "+53TQi" }) steady.Add(l);
-        Is(steady.Gain, "+5.5T Qi", "one wrong digit does not show"); foreach (string l in new[] { "+6TQi", "+6TQi", "+6TQi" }) steady.Add(l); Is(steady.Gain, "+6T Qi", "a new gain shows soon");
-        steady.Add("+92SX Physique"); Is(steady.Gain, "+92Sx Physique", "from Qi to Physique");
+        Is(steady.Gain, "+5.5T Qi", "one wrong digit does not show"); foreach (string l in new[] { "+6TQi", "+6TQi", "+6TQi", "+6TQi" }) steady.Add(l); Is(steady.Gain, "+6T Qi", "a new gain shows soon");
+        steady.Add("+92SX Physique"); Is(steady.Gain + steady.Kind, "+6T QiQi", "one look with the other word does not count"); steady.Add("+92SX Physique"); Is(steady.Gain + steady.Kind, "+92Sx PhysiquePhysique", "from Qi to Physique");
+        // Each letter is one look: r right, w wrong, z not clear, others are gains that still grow.
+        Func<string, string> shown = looks => { Steady one = new Steady(); string all = ""; foreach (char c in looks) { one.Add(c == 'r' ? "+41.2T Qi" : c == 'w' ? "+112 T Qi" : c == 'z' ? "+01.2T Qi" : "+" + (c - 'a' + 20) + ".8T Qi"); all += one.Gain == null ? "-" : one.Gain == "+41.2T Qi" ? "r" : one.Gain == "+112T Qi" ? "W" : "?"; } return all; };
+        Is(shown("rrwrzrwr"), "-rrrrrrr", "one wrong look among right ones is never shown"); Is(shown("wrr"), "--r", "also when it is the first"); Is(shown("rrzzzzwzzzzzzzzwzzzz"), "-" + new string('r', 19), "the last good one stays");
+        Is(shown("rrrzzzzzzzzwwzzzwz"), "-" + new string('r', 17), "wrong twice in a row while nothing else is clear"); Is(shown("rrrwwrwr").Contains("W"), false, "not more often than the right one");
+        Is(shown("wwrrrr"), "-WWWWr", "wrong from the start, but not for long"); Is(shown("wzzzzzzzzw"), "----------", "twice, but far apart"); Is(shown("abcrr"), "----r", "a gain that still grows is not shown"); Is(shown("rrarbrcr"), "-rrrrrrr", "nor later");
         Is(Cultivation.Webhook.IsLink("https://discord.com/api/webhooks/123/ab_c-D"), true, "link"); Is(Cultivation.Webhook.IsLink("https://discord.com.evil.test/api/webhooks/123/abc"), false, "other site");
         Is(Cultivation.Webhook.IsLink("https://discord.com/channels/1/2"), false, "channel link"); Is(Cultivation.Webhook.IsLink("https://discord.com/api/webhooks/123/abc\n"), false, "the same rule as for the pill cards");
         Is(Cultivation.Webhook.Body("a", "b", 1, ""), "{\"username\":\"Dao Protector\",\"allowed_mentions\":{\"parse\":[]},\"embeds\":[{\"title\":\"a\",\"description\":\"b\",\"color\":1}]}", "body");
@@ -257,8 +269,8 @@ class WatchTest
             Is(Until(20, () => Count == 1), true, "an alert before alchemy"); Until(3, () => Now(w).Alerted);
             alchemy = true; Is(Until(5, () => Now(w).Held), true, "held");
             for (; t.Elapsed.TotalSeconds < 18; Thread.Sleep(200)) if (Look(w) != "Paused while alchemy is on. NoGain held" || Ago(Now(w).LastGain) > 3) { Is(Look(w) + Ago(Now(w).LastGain), "", "paused the whole time"); break; }
-            alchemy = false; Is(Until(3, () => w.Now != null && !w.Now.Held), true, "not held any more"); Is(Now(w).Text.StartsWith("No gain seen for"), true, "the time runs again: " + Now(w).Text);
-            Thread.Sleep(2000); Is(!Now(w).Alerted && Ago(Now(w).LastGain) < 5, true, "the time started new"); alchemy = true;
+            DateTime off = DateTime.Now; alchemy = false; Is(Until(8, () => w.Now != null && !w.Now.Held), true, "not held any more"); Is(Now(w).Text.StartsWith("No gain seen for"), true, "the time runs again: " + Now(w).Text);
+            Thread.Sleep(500); Is(!Now(w).Alerted && Now(w).LastGain > off.AddSeconds(-3), true, "the time started new: " + Look(w)); alchemy = true;
             Until(40 - t.Elapsed.TotalSeconds, () => t.Elapsed.TotalSeconds > 33); alchemy = false;
             Is(Until(4, () => Now(w).Seen), true, "sees gains again"); alchemy = true;
             game.WaitForExit(); Is(Until(4, () => Now(w).View == View.Closed), true, "sees that it is closed"); Is(Now(w).Held, false, "closed: not held");
@@ -328,12 +340,12 @@ class WatchTest
         using (Process game = Play(0, 42, "")) using (Watcher w = new Watcher(Game, Take) { Seconds = 3 })
         {
             Is(w.On || w.Now != null || w.NextClick != null || w.Link + w.Ping != "", false, "nothing before the start"); Is(w.Test(), "Paste your webhook link first.", "no test without a link");
-            w.On = true; Is(Until(12, () => Now(w).Alerted), true, "alert without a link"); Is(Look(w), "Not cultivating. The alert shows only here, nothing is sent to Discord. NoGain alarm", "says that nothing is sent"); Is(Count, 0, "nothing is sent");
+            w.On = true; Is(Until(20, () => Now(w).Alerted), true, "alert without a link"); Is(Look(w), "Not cultivating. The alert shows only here, nothing is sent to Discord. NoGain alarm", "says that nothing is sent"); Is(Count, 0, "nothing is sent");
             w.Ping = "77"; w.Link = "L2"; Is(Until(2, () => Count == 1), true, "a new link gets the open alert at once"); Is(All, "L2 77 ⚠️ You Stopped Cultivating", "link and ping of now"); Until(8, () => Now(w).Text.EndsWith("sent.")); Is(Now(w).Text, "Not cultivating. Alert sent.", "sent");
             w.Link = "L3"; Thread.Sleep(1500); Is(Count, 1, "an alert that arrived is not sent again"); w.Ping = "";
             Is(w.Test(), "", "the test arrives"); Is(All.EndsWith("| L3 quiet 🔔 Test"), true, "the test: " + All); reply = "Bad link."; Is(w.Test(), "Bad link.", "the test says what is wrong");
             w.On = false; Is(w.On || w.Now != null, false, "off"); lock (Sent) Sent.Clear();
-            w.On = true; Is(Until(12, () => Count == 1), true, "a new session has a new alert"); Until(8, () => Now(w).Text.EndsWith("link.")); Is(Now(w).Text, "Not cultivating. Bad link.", "says why it did not arrive");
+            w.On = true; Is(Until(20, () => Count == 1), true, "a new session has a new alert"); Until(8, () => Now(w).Text.EndsWith("link.")); Is(Now(w).Text, "Not cultivating. Bad link.", "says why it did not arrive");
             w.Link = "L4"; Is(Until(2, () => Count == 2), true, "a better link is tried at once"); w.Link = ""; Is(Until(8, () => Now(w).Text.Contains("shows only here")), true, "without a link again");
             w.Link = "L5"; Is(Until(2, () => Count == 3), true, "tried again"); w.On = false; Thread.Sleep(17000);
             Is(All, "L3 quiet ⚠️ You Stopped Cultivating | L4 quiet ⚠️ You Stopped Cultivating | L5 quiet ⚠️ You Stopped Cultivating", "after Stop nothing is tried again"); Is(w.Now, null, "after Stop nothing is shown");
@@ -361,6 +373,17 @@ class WatchTest
         }
     }
 
+    /// <summary>Thin pale letters over bright water at night, cut out of the real game at 1920 x 1040. The 4 was read as a 0.</summary>
+    static void Water()
+    {
+        string[] files = Directory.GetFiles("test/water", "*.png"); Is(files.Length, 3, "pictures of the water");
+        foreach (string f in files) using (Bitmap p = new Bitmap(f)) using (Bitmap b = new Bitmap(1920, 1040, System.Drawing.Imaging.PixelFormat.Format32bppRgb))
+        {
+            using (Graphics g = Graphics.FromImage(b)) { g.Clear(Color.FromArgb(8, 72, 96)); g.DrawImage(p, new Rectangle(787, 72, p.Width, p.Height), 0, 0, p.Width, p.Height, GraphicsUnit.Pixel); }
+            Is(Popups.Exact(new Reader().FindGain(b), "Qi"), "+41.2T Qi", "the gain over water in " + Path.GetFileName(f));
+        }
+    }
+
     [STAThread]
     static int Main(string[] a)
     {
@@ -372,11 +395,12 @@ class WatchTest
         else if (a[0] == "opens") Opens();
         else if (a[0] == "lost") Lost();
         else if (a[0] == "links") Links();
+        else if (a[0] == "water") Water();
         else if (a[0] == "brews") Brews();
         else if (a[0] == "refused")
         {
             List<string> shown = new List<string>();
-            Whole("", 4, 12, 5, b => 404, shown);
+            Whole("", 4, 18, 5, b => 404, shown);
             Is(shown.Any(t => t.Contains("Alert sent")), false, "does not claim an alert that Discord refused");
             Is(shown.Count(t => t.Contains("does not know this webhook")) > 8, true, "the reason stays on the screen");
         }
@@ -384,7 +408,7 @@ class WatchTest
         {
             // Discord is away until the gains are back. The old alert must not come after that.
             int tries = 0;
-            string took = Whole("", 8, 13, 5, b => { if (b.Contains("Again") || b.Contains("Closed")) return 204; tries++; return 500; }, new List<string>());
+            string took = Whole("", 8, 20, 5, b => { if (b.Contains("Again") || b.Contains("Closed")) return 204; tries++; return 500; }, new List<string>());
             Console.WriteLine("late run: " + string.Join(" | ", Got.Select(g => System.Text.RegularExpressions.Regex.Match(Encoding.UTF8.GetString(g), "\"title\":\"([^\"]*)\"").Groups[1].Value)));
             Is(took, "quiet ✅ Cultivating Again | ping ❌ Roblox Is Closed", "no old alert afterwards");
             Is(tries, 1, "an old alert is not tried again");
@@ -410,7 +434,7 @@ class WatchTest
         else if (a[0] != "whole") Pictures(a[0], !Path.GetFileName(a[0]).StartsWith("neg"));
         else
         {
-        string whole = Whole("Disconnected", 5, 12, 5, b => 204, new List<string>());
+        string whole = Whole("Disconnected", 5, 20, 5, b => 204, new List<string>());
         Console.WriteLine("whole run: " + whole);
         Is(whole, "ping 🔌 Roblox Disconnected | quiet ✅ Cultivating Again | ping ❌ Roblox Is Closed", "whole run behind other windows");
         List<Bitmap> shots = Got.Select(PictureIn).ToList();

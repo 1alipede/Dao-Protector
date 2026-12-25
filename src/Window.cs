@@ -285,7 +285,7 @@ public partial class App : Form
         foreach (KeyChip c in chips) Hint(c, "Works in every window. Click it, then press the new key.");
         Hint(seconds, "So long without a gain, then the alert goes out. To change it, press Stop first.");
         Hint(minutes, "How often Anti AFK right-clicks in the game. Roblox closes it after 20 minutes without any input.");
-        Hint(afk, "Right-clicks in the game before Roblox closes it for being idle.\nWhen a click is due, it waits until the mouse and the keyboard rest for 2 seconds, or until the time shown here is over.\nA minimized Roblox is opened for the click and minimized again.\nThe countdown starts over while you play, and it never clicks during a brew.");
+        Hint(afk, "Right-clicks in the game before Roblox closes it for being idle.\nWhen a click is due, it waits until the mouse and the keyboard rest for 2 seconds, or until the time shown here is over.\nA minimized Roblox is opened for the click and minimized again.\nThe countdown starts over while you play, and it does not click while you are in a brew.");
         Hint(alerts, "A message with a picture of the game when the gains stop."); Hint(cards, "One card for each run of alchemy, with its pills.");
         Hint(ping, "The alerts ping this Discord user. Leave it empty for no ping."); Hint(record, "Keeps what alchemy does until the app closes."); Hint(copy, "Puts all lines on the clipboard.");
         start.Click += (s, e) => { if (mode == Refine) StartStop(); else Watch(!watcher.On); };

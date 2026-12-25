@@ -189,8 +189,10 @@ namespace Cultivation
                     new[] { 0f, 0, 0, 1, 0 }, new[] { start, start, start, 0, 1 } });
             }
         }
-        /// <summary>The last way that worked comes first. Physique letters are orange, so red without blue shows them best. Qi letters are light blue.</summary>
+        /// <summary>The last way that worked comes first. Physique letters are orange, so red without blue shows them best. Qi letters are pale and thin.
+        /// Sea, sky and ice have hardly any red, so red alone keeps a thin 4 whole there.</summary>
         readonly List<Way> ways = new List<Way> {
+            new Way { Scale = 2, Look = Way.Ink(1, 0, 0, 1) },
             new Way { Scale = 1 }, new Way { Scale = 2, Look = Way.Ink(2.2f, 0, -1.3f, 1.1f) }, new Way { Scale = 2, Look = Way.Ink(2.2f, 0, -2.2f, 1) },
             new Way { Scale = 2 }, new Way { Scale = 2, Look = Way.Ink(0, .75f, .75f, 1.43f) }, new Way { Scale = 3, Look = Way.Ink(2.2f, 0, -1.3f, 1.1f) },
             // For tiny letters, when the camera is far away.
@@ -217,15 +219,18 @@ namespace Cultivation
             Rectangle part = new Rectangle((int)(game.Width * .41), (int)(game.Height * .07), (int)(game.Width * .19), (int)(game.Height * .42));
             // A smaller window has smaller letters.
             double fit = Math.Min(2, Math.Max(1, 1000.0 / game.Height));
+            // A gain without a clear number is a gain, but two more ways may read the number.
+            string unclear = null; int more = 2;
             foreach (Way way in ways)
             {
                 List<string> found;
                 using (Bitmap b = Cut(game, part, way.Scale * fit, way.Look)) found = Lines(b).Where(Popups.IsGain).ToList();
-                if (found.Count == 0) continue;
-                ways.Remove(way); ways.Insert(0, way);
-                return found.FirstOrDefault(l => Popups.Exact(l, null) != null) ?? found.FirstOrDefault(l => Popups.Exact(l, "Qi") != null) ?? found[0];
+                string clear = found.FirstOrDefault(l => Popups.Exact(l, null) != null) ?? found.FirstOrDefault(l => Popups.Exact(l, "Qi") != null);
+                if (clear != null) { ways.Remove(way); ways.Insert(0, way); return clear; }
+                if (unclear == null && found.Count > 0) unclear = found[0];
+                if (unclear != null && more-- == 0) return unclear;
             }
-            return null;
+            return unclear;
         }
 
         public bool IsDisconnected(Bitmap game) { return Popups.IsDisconnected(string.Join(" ", Lines(game))); }
