@@ -741,7 +741,7 @@ public partial class App : Form
         }
         else if (tape) { Say(clock, "REC", s.Text); Third = Inputs(s.Inputs).ToUpperInvariant(); }
         else Say(RoundWords, "ROUND", s.Text);
-        if (unsure != null) { Note = "Press the button again, and " + unsure + " goes to the Recycle Bin."; noteBad = true; }
+        if (unsure != null) { Note = "Press again to move " + unsure + " to the Recycle Bin."; noteBad = true; }
         SayMore(t);
     }
     /// <summary>What counts more than the rest for some seconds: a key that is chosen, and something that was refused.</summary>
