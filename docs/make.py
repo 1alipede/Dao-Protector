@@ -24,7 +24,7 @@ TAGLINE = "Watches your training. Tends your cauldron."
 
 DOCS = Path(__file__).resolve().parent
 SHOTS = DOCS.parent / "test" / "pictures"
-EMBLEM = DOCS / "art" / "main.png"             # the square around the emblem in it: 53, 39 to 971, 957
+EMBLEM = DOCS / "art" / "emblem.png"           # docs/emblem.py draws it
 FONTS = Path("C:/Windows/Fonts")
 
 # The colors of src/Ink.cs
@@ -76,8 +76,8 @@ def picture(a):
 
 
 def emblem(size):
-    """The emblem from the original picture."""
-    return Image.open(EMBLEM).convert("RGBA").crop((53, 39, 971, 957)).resize((size, size), Image.LANCZOS)
+    """The emblem from its large picture."""
+    return Image.open(EMBLEM).convert("RGBA").resize((size, size), Image.LANCZOS)
 
 
 def save(im, name, **how):

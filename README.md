@@ -350,7 +350,7 @@ powershell -ExecutionPolicy Bypass -File build.ps1
 | `src/watch/Screen.cs` | Cultivation: takes and reads the pictures |
 | `src/watch/Mouse.cs` | The right-click for Anti AFK |
 | `test/water/` | Pictures of hard grounds, such as water and ice, for the tests |
-| `docs/emblem.py` | Cuts the pictures in `docs/art/` into those layers (needs Python, Pillow and NumPy) |
+| `docs/emblem.py` | Draws those layers and `docs/art/emblem.png` (needs Python, Pillow and NumPy) |
 | `docs/make.py` | Makes the pictures on this page (needs Python, Pillow and NumPy, and the pictures from the tests) |
 
 <details>
