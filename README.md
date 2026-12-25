@@ -47,7 +47,7 @@ A **Dao Protector** (护道者) is the one who stands guard while someone else c
 | | |
 |---|---|
 | **Work together** | Alchemy pauses the watch, and Anti AFK never clicks into a brew |
-| **Living emblem** | Shows on the taskbar what happens |
+| **Living emblem** | Shows in the window and on the taskbar what happens |
 | **Stay on top** | Pins the window above all others |
 
 ## Quick Start
@@ -56,32 +56,46 @@ A **Dao Protector** (护道者) is the one who stands guard while someone else c
 > Close Cultivation Watcher and Cauldron Keeper first. If one of them runs next to this app, you get double alerts and double key presses.
 
 1. [**Download the app**](https://github.com/1alipede/Dao-Protector/releases/latest) and put it in a folder of its own. There is nothing to install.
-2. For messages on your phone, [create a webhook](#create-a-webhook) in Discord and paste its link into **Webhook Link**. To be pinged, also enter [your Discord ID](#get-your-discord-id).
-3. **To watch your training:** start Roblox, begin to train, and press **Start** for Cultivation.
-4. **To brew:** go to the cauldron, choose **Minigame Only** or **Repeat**, press **F6**, then start the brew. Press **F6** again to stop.
+2. For messages on your phone, [create a webhook](#create-a-webhook) in Discord and paste its link into **Webhook Link** on the **Discord** page. To be pinged, also enter [your Discord ID](#get-your-discord-id) into **ID to Ping**.
+3. **To watch your training:** start Roblox and begin to train. Choose **Cultivation** at the top of the app and press **Start**.
+4. **To brew:** go to the cauldron. Choose **Alchemy** at the top of the app, then **Minigame Only** or **Repeat**. Press **F6** or **Start**, then start the brew in the game. Press **F6** again to stop.
 
 > [!TIP]
 > Make one cheap pill first. That shows you whether the app works on your PC. Better pills have faster rings and are harder to time. See [Frame Rate and Ping](#frame-rate-and-ping).
 
 The app is not signed, so Windows may show a warning when you open it for the first time.
 
-## The Emblem
+## The Window
+
+**Cultivation** and **Alchemy** at the top switch between the two parts. **Start** and **Stop** belong to the part that is open, and the other one goes on. The small light on each of the two buttons shows how it is doing: an empty circle is off, a steady light is on, and a blinking red light needs a look.
+
+| Ring | For Cultivation | For Alchemy |
+|---|---|---|
+| **Blue** | Watches for Qi. The ring is full after a gain and drains until the alert goes out | |
+| **Orange** | The same for Physique | Waits for the game, or stopped by itself |
+| **Jade** | Pauses while alchemy is on | Looks for a brew, or plays the fire |
+| **Gold** | Roblox is minimized | Plays a ring, or shows the result |
+| **Red** | You stopped, or Roblox closed or disconnected | |
+
+The bars below the ring show the newest look or the newest grade on the right. For Cultivation, a high bar is a look with a gain. For Alchemy, gold is Perfect, green is Good and red is a Miss.
+
+### The Emblem
 
 The golden shield holds a living eye, with a flame on top. The eye stands for cultivation and the flame for alchemy, in the window and on the taskbar. When both are off, the shield is dull.
 
 | <img src="docs/emblem/eye-asleep.png" width="72" alt="Closed eye"> | <img src="docs/emblem/eye-watching.png" width="72" alt="Open eye"> | <img src="docs/emblem/eye-alarm.png" width="72" alt="Red eye"> | <img src="docs/emblem/eye-blind.png" width="72" alt="Amber eye"> |
 |:---:|:---:|:---:|:---:|
 | **Closed** | **Blue and Orange** | **Red** | **Amber, Half Closed** |
-| Not started | Watches, blinks and looks around | You stopped, or Roblox closed | Roblox is minimized |
+| Not started | Watches, blinks and looks around | You stopped, or Roblox closed or disconnected | Roblox is minimized |
 
 | <img src="docs/emblem/flame-warm.png" width="72" alt="Small jade flame"> | <img src="docs/emblem/flame-hot.png" width="72" alt="Large jade flame"> | <img src="docs/emblem/flame-gold.png" width="72" alt="Golden flame"> | <img src="docs/emblem/flame-halted.png" width="72" alt="Red flame"> |
 |:---:|:---:|:---:|:---:|
 | **Jade** | **Large Jade** | **Gold** | **Red** |
-| Alchemy is on | The fire | The rings | Stopped by itself, or waits for the game |
+| Looks for a brew, or shows the result | The fire | The rings | Stopped by itself, or waits for the game |
 
 ## Cultivation
 
-The app looks at the game about once a second. When it sees no gain for the time you choose, from 15 to 300 seconds, it sends an alert.
+The app looks at the game about once a second. When it sees no gain for the time you choose at **Alert After**, from 15 to 300 seconds, it sends an alert. To change the time, press **Stop** first.
 
 Zoom in until you can easily read the gains yourself, and close the game's menus. The app reads the same picture that you see.
 
@@ -99,17 +113,18 @@ Zoom in until you can easily read the gains yourself, and close the game's menus
 | **Roblox Is Closed** | The game is not open | Yes |
 | **Cultivating Again** | The gains are back | No |
 
-While you stay stopped, it reminds you every 5 minutes, up to 3 times. Without a webhook link, the alert shows only in the window.
+While you stay stopped, it reminds you every 5 minutes, up to 3 times. Without a webhook link, or with **Alerts** switched off, the alert shows only in the window.
 
 ### Anti AFK
 
-Off until you turn it on. Choose 1 to 18 minutes.
+Off until you turn it on. Choose 1 to 18 minutes at **Right-Click Every**.
 
 - It uses a **right-click**, because a left click could press a button in the game.
+- The first click comes about a minute after it starts, because the app cannot know how long the game was idle before.
 - The countdown starts over while you play, so it does not click then.
 - If you use another window, it waits until you leave the mouse and keyboard alone for 2 seconds, for up to about a minute. After that it clicks anyway, and a key you press at that moment can go to the game.
 - For the click, the game comes to the front for about a third of a second. Then your window and mouse go back to where they were.
-- It runs only while the watch is on.
+- It runs only while Cultivation is started.
 - **It cannot click while Roblox is minimized**, so Roblox can still kick you. Leave the game open behind your other windows.
 
 ## Alchemy
@@ -137,13 +152,13 @@ Each run gets one card in Discord. The app edits it after every pill, so your ph
 
 ## Both Together
 
-Each part has its own **Start** and **Stop**, and both can be on at the same time.
+Start each part on its own. Both can be on at the same time.
 
 | While alchemy is on | What happens |
 |---|---|
 | **The watch** | Pauses. You cannot cultivate and brew at once, so a missing gain sends no alert |
 | **Roblox is closed or minimized** | You still get the alert |
-| **Roblox loses its connection** | You still get the alert. The app checks for this about every 30 seconds |
+| **Roblox loses its connection** | You still get the alert. The app checks for this about every 30 seconds, and less often during a brew, so it can take a few minutes |
 | **Anti AFK** | Never clicks while a brew is open. A click that is due waits until the brew is over |
 
 When alchemy stops, the time for the alert starts new. So if Repeat runs out of herbs while the watch is on and you do not go back to training, you get **You Stopped Cultivating** after the time you chose.
@@ -152,14 +167,14 @@ When alchemy stops, the time for the alert starts new. So if Repeat runs out of 
 
 | Key | What it does |
 |:---:|---|
-| **F6** | Starts and stops alchemy |
+| **F6** | Start / Stop: starts and stops alchemy, also from another window |
 | **F7** | Check View: shows for 15 seconds what alchemy sees, and presses nothing |
 
-You can change both in the app. While the app is open, other programs do not get these two keys. Keys that you need in the game, such as W, A, S, D and Space, cannot be chosen.
+To change one, press it on the **Play** page of Alchemy and then press the new key. While the app is open, other programs do not get these two keys. Keys that you need in the game, such as W, A, S, D and Space, cannot be chosen. Letters and numbers need Ctrl or Alt.
 
 ## Discord
 
-One webhook link serves both parts. Two switches decide what is sent:
+One webhook link serves both parts. Two switches on the **Discord** page decide what is sent:
 
 - **Alerts** come from the watch. They can ping you.
 - **Pill Cards** come from alchemy. They never ping you.
@@ -173,7 +188,7 @@ A webhook is a link that lets the app post messages in one Discord channel. You 
 3. Open **Integrations**, then **Webhooks**.
 4. Press **New Webhook**. Click the new webhook to open it, and change its picture if you like.
 5. Press **Copy Webhook URL**.
-6. Paste it into **Webhook Link** in the app and press **Send a Test**. A test message appears in your channel.
+6. Paste it into **Webhook Link** in the app and press **Send a Test**. A test message appears in your channel. From Cultivation it is an alert with a picture of your game, and from Alchemy a small pill card.
 
 > [!CAUTION]
 > Keep the link secret. Anyone who has it can post in your channel. If it leaks, delete the webhook in the same place and create a new one.
@@ -184,7 +199,7 @@ The ID is a long number. With it, the alerts can ping you. Your user name does n
 
 1. In Discord, open **User Settings**, then **Advanced**, and turn on **Developer Mode**.
 2. Right-click your own name in a chat or in the member list and choose **Copy User ID**.
-3. Paste it into **Discord ID** in the app.
+3. Paste it into **ID to Ping** in the app.
 
 ## How It Works
 
@@ -260,9 +275,10 @@ powershell -ExecutionPolicy Bypass -File build.ps1
 | Path | What it is |
 |---|---|
 | `src/Main.cs` | The start of the app |
-| `src/Window.cs`, `src/Ink.cs` | The window and its style |
-| `src/Emblem.cs`, `src/Sign.cs`, `src/watch/Eye.cs` | The living emblem and the icon |
-| `src/emblem.png` | The layers of the emblem |
+| `src/Window.cs` | The window: what happens |
+| `src/Window.Draw.cs`, `src/Ink.cs` | The window: how it looks |
+| `src/Emblem.cs`, `src/watch/Eye.cs` | The living emblem and the icon |
+| `src/emblem.png`, `src/icon.ico` | The layers of the emblem, and the icon made from them |
 | `src/Discord.cs` | The pill card |
 | `src/Shared.cs` | What the window and alchemy tell each other |
 | `src/Player.cs` | Alchemy: decides when to press, hold and click |
@@ -291,6 +307,8 @@ test\WatchTest.exe
 test\WindowTest.exe
 test\EmblemTest.exe
 ```
+
+`WatchTest.exe` alone checks only the rules. In Git Bash, `bash test/watch.sh` builds it and runs all its parts at once, with pretend games.
 
 The replay tests of alchemy need Python with NumPy and OpenCV:
 

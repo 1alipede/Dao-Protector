@@ -9,7 +9,7 @@ using System.Runtime.InteropServices;
 using Cultivation;
 
 /// <summary>Tests the emblem without any window. "sheet file.png" draws every mood and size, "icon file.ico" makes the icon of the program,
-/// "moods docs/emblem" the small ones of the README, and "alerts folder" writes the alerts for docs/make.py.</summary>
+/// "moods docs/emblem" the small ones of the README, and "messages folder" writes the alerts and the pill cards for docs/make.py.</summary>
 static class EmblemTest
 {
     static int bad, all;
@@ -221,14 +221,19 @@ static class EmblemTest
         }
     }
 
-    /// <summary>The alerts for docs/make.py, with made-up numbers.</summary>
-    static void Alerts(string folder)
+    /// <summary>The alerts and the pill cards for docs/make.py, with made-up numbers.</summary>
+    static void Messages(string folder)
     {
+        Directory.CreateDirectory(folder);
         DateTime at = new DateTime(2026, 1, 1, 14, 35, 10);
         Action<string, Alert, bool, string> save = (name, alert, lost, foot) => File.WriteAllText(Path.Combine(folder, "alert-" + name + ".json"),
             Cultivation.Webhook.WithPicture(Sender.Message(alert, lost, "+137.8Sx Physique", at, 60, "123456789012345678"), foot));
         save("stopped", Alert.Stopped, false, null); save("lost", Alert.Stopped, true, null); save("back", Alert.Back, false, null);
         save("minimized", Alert.Minimized, false, "The last picture I took, at 2:35:12 PM");
+        Pill[] some = new[] { 910, 1000, 910, 0, 910, 1000, 725 }.Select(n => new Pill { Times = n, Name = "Refined Lightning Pill", Grade = "Flawless", Purity = 99, Lasts = "6:30" }).ToArray();
+        Pill other = new Pill { Times = 500, Name = "Calm Mind Pill", Grade = "Fine", Purity = 71, Lasts = "12:00" };
+        File.WriteAllText(Path.Combine(folder, "card-refining.json"), global::Webhook.Named(global::Webhook.Card(some, "77%", TimeSpan.FromMinutes(65.5), false, "")));
+        File.WriteAllText(Path.Combine(folder, "card-finished.json"), global::Webhook.Card(some.Concat(new[] { other, some[1] }).ToArray(), "81%", TimeSpan.FromMinutes(71), true, "'Refine again' is greyed out (out of herbs, or inventory full?)."));
     }
 
     static int Main(string[] a)
@@ -241,7 +246,7 @@ static class EmblemTest
             foreach (SignMood pot in Pots.Skip(1)) save("flame-" + pot.ToString().ToLowerInvariant(), EyeMood.Asleep, pot);
             return 0;
         }
-        if (a.Length > 1 && a[0] == "alerts") { Alerts(a[1]); return 0; }
+        if (a.Length > 1 && a[0] == "messages") { Messages(a[1]); return 0; }
         if (a.Length > 1 && a[0] == "sheet") { Sheet(a[1]); return 0; }
         if (a.Length > 1 && a[0] == "icon") { Emblem.SaveIcon(a[1]); return 0; }
         EverySize(); Art(); Moods(); Changes(); Icons(); Cheap(); File_();

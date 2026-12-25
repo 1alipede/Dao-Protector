@@ -2,10 +2,10 @@
 
 It needs Python with Pillow and numpy, and the fonts of Windows. All numbers in the pictures are made up. What it draws comes from
 test/pictures/, which the tests write. Run these first, from the folder of the project:
-    test/EmblemTest.exe alerts test/pictures
+    test/EmblemTest.exe messages test/pictures
     test/EmblemTest.exe moods docs/emblem
-    test/WindowTest.exe
-    test/WindowTest.exe film test/pictures/film
+    test/WindowTest.exe film test/pictures/film 145
+Windows makes no window higher than the screen, so a larger film loses its last line on a screen of 1080 rows.
 Names after it, such as "banner alerts", make only those.
 """
 import json
