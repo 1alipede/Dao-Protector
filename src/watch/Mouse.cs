@@ -11,6 +11,8 @@ namespace Cultivation
         [StructLayout(LayoutKind.Sequential)] struct LastInput { public uint Size, Time; }
         [StructLayout(LayoutKind.Sequential)] struct Box { public int Left, Top, Right, Bottom; }
         [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+        /// <summary>The desktop.</summary>
+        [DllImport("user32.dll")] static extern IntPtr GetShellWindow();
         [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
         [DllImport("user32.dll")] static extern bool BringWindowToTop(IntPtr h);
         [DllImport("user32.dll")] static extern bool AttachThreadInput(uint a, uint b, bool on);
@@ -36,6 +38,8 @@ namespace Cultivation
         static uint Still() { LastInput i = new LastInput { Size = 8 }; return GetLastInputInfo(ref i) ? unchecked((uint)Environment.TickCount - i.Time) : 0; }
         static bool Over(IntPtr h, Point p) { return GetAncestor(WindowFromPoint(p), 2) == h; }
 
+        /// <summary>The window in front, or zero.</summary>
+        public static IntPtr InFront() { return GetForegroundWindow(); }
         public static bool CanSee(IntPtr h) { return h != IntPtr.Zero && !IsIconic(h); }
 
         /// <summary>Someone, or an auto clicker, uses the game right now.</summary>
@@ -125,6 +129,8 @@ namespace Cultivation
             finally
             {
                 if (moved) SetCursorPos(old.X, old.Y);
+                // Nothing was in front: then the desktop, because the game must not stay there. It lies below all windows and covers none.
+                if (before == IntPtr.Zero) before = GetShellWindow();
                 bool other = before != IntPtr.Zero && before != h;
                 if (other) Front(before);
                 if (opened)

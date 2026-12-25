@@ -193,9 +193,20 @@ class WatchTest
         string m = Sender.Fell(new Drop { Kind = "Qi", From = "+41.2T", To = "+13.7T", Left = .3325 }, "42"); Is(m.Contains("<@42>") && m.Contains("\"title\":\"📉 Qi Gain Dropped\"") && m.Contains("\"description\":\"From **+41.2T** to **+13.7T**, about a third of before. A boost or pill may have run out.\""), true, "the message: " + m);
     }
 
+    static void VisitRules()
+    {
+        IntPtr game = (IntPtr)5, other = (IntPtr)6, none = IntPtr.Zero, front = other; DateTime t = new DateTime(2026, 1, 1); Visit v = new Visit(); Func<double, bool> on = s => v.On(t.AddSeconds(s), () => front);
+        Is(on(0), false, "no visit"); v.Begin(game, other); Is(on(0), true, "before the game is in front"); front = game; Is(on(60), true, "for as long as the click takes"); front = other; Is(on(60), true, "until it is over"); front = game;
+        v.End(t.AddSeconds(60)); Is(on(60) && on(62.9), true, "the game is still in front"); front = other; Is(on(62.9), false, "it is not any more"); front = game; Is(on(62.95), false, "in front again: that is the user");
+        v.Begin(game, other); v.End(t); Is(on(2.9), true, "it stays in front"); Is(on(3), false, "that counts for three seconds"); Is(on(1), false, "and never again");
+        v.Begin(game, other); v.End(t); Is(on(-3600), false, "the clock was set back"); v.Begin(game, none); v.End(t); Is(on(1), true, "no window was in front before"); front = none; Is(on(1), false, "nor after it");
+        front = game; v.Begin(game, game); Is(on(0), true, "in front before the click"); v.End(t); Is(on(0), false, "then it is over with the click");
+        v.End(t); Is(on(0), false, "an end without a visit");
+    }
+
     static void Rules()
     {
-        Eyes(); Afk(); DropRules();
+        Eyes(); Afk(); DropRules(); VisitRules();
         Is(Play(30, 600, View.Gain), "", "no alert while cultivating");
         Is(Play(30, 60, View.Gain, 29, View.NoGain, 60, View.Gain), "", "a short break is fine");
         Is(Play(30, 60, View.Gain, 60, View.NoGain, 10, View.Gain), "89Stopped 121Back", "stop and back");
@@ -463,6 +474,23 @@ class WatchTest
         }
     }
 
+    /// <summary>While Anti AFK is in the game, everybody can know that it is not the user. The click is only pretended, so the game is never in front.</summary>
+    static void Visiting()
+    {
+        bool during = false, fails = false, hangs = false; int clicks = 0; Watcher w = null; ManualResetEvent go = new ManualResetEvent(false);
+        Func<IntPtr, Func<bool>, bool> click = (h, wanted) => { during = w.Visiting; clicks++; if (hangs) go.WaitOne(10000); if (fails) throw new Exception("Bad luck."); return true; };
+        using (Process game = Play(20, 0, "", true))
+        {
+            w = new Watcher(Game, Take, click) { Seconds = 60 }; w.KeepAwake(true, 10); Is(w.Visiting, false, "nothing before the start");
+            Action start = () => { during = false; clicks = 0; go.Reset(); w.On = true; Until(8, () => w.Now != null); Is(w.Visiting, false, "a look is no visit"); Next(w, -61); Is(Until(5, () => clicks == 1), true, "clicks"); Is(during, true, "true during the click"); };
+            start(); Is(Until(1, () => !w.Visiting), true, "over after the click"); w.On = false;
+            hangs = true; start(); Is(w.Visiting, true, "as long as the click takes"); w.On = false; Is(w.Visiting, true, "Stop in the middle: the game is still in front"); go.Set(); Is(Until(1, () => !w.Visiting), true, "over with the click, also after Stop");
+            hangs = false; fails = true; start(); Is(Until(1, () => !w.Visiting), true, "over after an error"); w.On = false;
+            fails = false; hangs = true; start(); w.Dispose(); go.Set(); Is(Until(1, () => !w.Visiting), true, "over after the end");
+            game.Kill(); game.WaitForExit();
+        }
+    }
+
     /// <summary>Hard grounds, cut out of the real game: bright water, ice and a tree at night, and red ground, where only the gain itself has to be seen.</summary>
     static void Water()
     {
@@ -486,6 +514,7 @@ class WatchTest
         if (a.Length > 0 && a[0] == "game") { Application.Run(new FakeGame(int.Parse(a[1]), int.Parse(a[2]), a[3], a.Length > 4 && a[4] == "far", a.Length > 5 ? a.Skip(5).ToArray() : new[] { "+34.2Sx Qi" })); return 0; }
         if (a.Length == 0) Rules();
         else if (a[0] == "drops") Dropping();
+        else if (a[0] == "visit") Visiting();
         else if (a[0] == "click") RealClick();
         else if (a[0] == "alchemy") Alchemy();
         else if (a[0] == "minimized") Minimized();

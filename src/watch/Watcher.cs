@@ -10,6 +10,8 @@ namespace Cultivation
         readonly Func<string, string, Shot, string> post;
         readonly Func<IntPtr, Func<bool>, bool> click;
         Runner runner;
+        /// <summary>One for all sessions, because a click can still go on for a moment after Stop.</summary>
+        readonly Visit visit = new Visit();
         volatile State now;
         volatile Func<bool> alchemy, brewing;
         volatile bool drops = true;
@@ -33,7 +35,7 @@ namespace Cultivation
                     now = null;
                     if (!value) { runner.Stop(); runner = null; return; }
                     Runner mine = null;
-                    mine = new Runner(process, Seconds, s => { lock (gate) if (runner == mine) now = s; }, post, click) { Alchemy = () => Ask(alchemy), Brewing = () => Ask(brewing), Drops = () => drops };
+                    mine = new Runner(process, Seconds, s => { lock (gate) if (runner == mine) now = s; }, post, click, visit) { Alchemy = () => Ask(alchemy), Brewing = () => Ask(brewing), Drops = () => drops };
                     mine.Reach(link, ping);
                     mine.Afk.Set(DateTime.Now, awake, minutes);
                     runner = mine;
@@ -56,6 +58,8 @@ namespace Cultivation
             lock (gate) { awake = on; this.minutes = minutes; if (runner != null) runner.Afk.Set(DateTime.Now, on, minutes); }
         }
         public DateTime? NextClick { get { lock (gate) return runner == null ? null : runner.Afk.Next; } }
+
+        public bool Visiting { get { return visit.On(DateTime.Now, Mouse.InFront); } }
 
         public string Test()
         {

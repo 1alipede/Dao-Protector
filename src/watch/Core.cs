@@ -119,6 +119,26 @@ namespace Cultivation
         public bool Due(DateTime now, bool quiet) { lock (this) return on && now >= next && (quiet || now - next >= Patience); }
     }
 
+    /// <summary>Anti AFK brings the game to the front for its click. Until it is gone from there, a game in front does not mean that the user came back.</summary>
+    public class Visit
+    {
+        /// <summary>A game that stays in front for longer after the click counts as in use.</summary>
+        static readonly TimeSpan Most = TimeSpan.FromSeconds(3);
+        IntPtr game;
+        bool on, over, was;
+        DateTime end;
+        /// <summary>`front`: the window in front right before the click.</summary>
+        public void Begin(IntPtr game, IntPtr front) { lock (this) { this.game = game; was = front == game; on = true; over = false; } }
+        /// <summary>The click is over, whether it worked or not.</summary>
+        public void End(DateTime now) { lock (this) { over = true; end = now; } }
+        /// <summary>`front`: gives the window in front. A visit that is over once does not come back.</summary>
+        public bool On(DateTime now, Func<IntPtr> front)
+        {
+            // Without the sign: the clock of the PC can be set back.
+            lock (this) return on = on && (!over || !was && (now - end).Duration() < Most && front() == game);
+        }
+    }
+
     public static class Popups
     {
         // "+34.2Sx Qi" or "+104.6Sx Physique". The reader often mistakes a letter, so the number with its short ending is enough,

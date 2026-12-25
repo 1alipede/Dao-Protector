@@ -20,6 +20,8 @@ namespace Cultivation
         void KeepAwake(bool on, int minutes);
         /// <summary>The next click, or null when that is off or nothing is watched.</summary>
         DateTime? NextClick { get; }
+        /// <summary>True while Anti AFK has the game in front for its click. Any thread, returns at once.</summary>
+        bool Visiting { get; }
         /// <summary>True while alchemy is switched on. Then nobody can cultivate, so a missing gain is no reason for an alert. A closed, minimized or disconnected game still is.</summary>
         Func<bool> Alchemy { get; set; }
         /// <summary>True while a brew is open in the game. Then it never clicks.</summary>

@@ -162,6 +162,7 @@ namespace Cultivation
         /// <summary>Off until the window turns it on. It can change while this runs.</summary>
         public readonly AntiAfk Afk = new AntiAfk();
         bool brewed;
+        readonly Visit visit;
 
         /// <summary>For everything below, which several threads use.</summary>
         readonly object gate = new object();
@@ -174,8 +175,8 @@ namespace Cultivation
         string unsent;
         bool arrived;
 
-        public Runner(string process, int seconds, Action<State> tell, Func<string, string, Shot, string> post, Func<IntPtr, Func<bool>, bool> click)
-        { this.process = process; this.seconds = seconds; this.tell = tell; this.post = post; this.click = click; }
+        public Runner(string process, int seconds, Action<State> tell, Func<string, string, Shot, string> post, Func<IntPtr, Func<bool>, bool> click, Visit visit)
+        { this.process = process; this.seconds = seconds; this.tell = tell; this.post = post; this.click = click; this.visit = visit; }
 
         public void Start() { new Thread(Run) { IsBackground = true, Name = "Watch" }.Start(); }
         public void Stop() { stop.Set(); }
@@ -286,7 +287,12 @@ namespace Cultivation
             else if (Afk.Due(DateTime.Now, Mouse.Quiet()))
             {
                 // A brew can open, or Stop can come, while the game is brought to the front.
-                if (click(h, () => !Stopped && !Brewing())) Afk.Used(DateTime.Now);
+                bool done;
+                visit.Begin(h, Mouse.InFront());
+                try { done = click(h, () => !Stopped && !Brewing()); }
+                // Asked at once, so that a user who comes back soon after it is not taken for the visit.
+                finally { visit.End(DateTime.Now); visit.On(DateTime.Now, Mouse.InFront); }
+                if (done) Afk.Used(DateTime.Now);
                 else if (Brewing()) Afk.Wait(DateTime.Now);
                 else Afk.Failed(DateTime.Now);
             }
