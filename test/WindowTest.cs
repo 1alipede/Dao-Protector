@@ -993,7 +993,7 @@ static class WindowTest
             {
                 File.WriteAllText(file, still ? "performance on" : ""); using (Hidden a = Open(1, file, new Echo().With("Farm Loop")))
                 {
-                    a.InFront = true; a.Time = 1000; a.Tick(); if (n == 1) a.Shrink(true); show(a); a.After(0);
+                    a.InFront = true; a.Time = 1000; a.Tick(); if (n == 1) a.Shrink(true); show(a); a.After(2);           // a grade shows a while
                     if (n == 1) { string one = Print(a); int other = 0; foreach (double step in new[] { .13, .21, .17, .29 }) { a.After(step); if (Print(a) != one) other++; } if (still) Same(other, 0, "small, one still picture: " + name); else Same(other > 0, moves, "small, it moves only when something runs: " + name); }
                     double until = a.Time + 10; while (a.Time < until) { a.After(a.Pace / 1000.0); looks[n]++; } a.Close();
                 }
