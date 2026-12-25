@@ -362,7 +362,7 @@ On VirusTotal, 10 of 68 engines flag version 1.1.0. The other 58 detected nothin
 **Why this looks like a false alarm**
 
 - Eight of the ten give almost the same label. Several of these programs use the engine of BitDefender, so this is mostly one opinion that is counted many times.
-- The `!ml` in the label of Microsoft stands for machine learning: a program guessed it from how the file looks. Nobody has looked at the app itself.
+- The `!ml` in the label of Microsoft stands for machine learning: a model rated the file as suspicious. It is not a match with a known virus.
 - `MSIL` is the kind of code that every C# program is made of. The label names a broad family, not something that this app does.
 - The app is new and not signed. It also takes pictures of a window, sends them to Discord, presses keys and clicks, and records them for a macro. Harmful programs do such things too. Here they are the features of the app, and they only do what this page describes.
 
