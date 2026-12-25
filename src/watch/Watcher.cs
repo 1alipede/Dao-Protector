@@ -19,7 +19,7 @@ namespace Cultivation
         /// <summary>`process`: the game. Only the tests give the other two. `post`: link, message and picture, and gives what went wrong or null.
         /// `click`: the window of the game, and if the click is still wanted, and gives if it clicked.</summary>
         public Watcher(string process, Func<string, string, Shot, string> post = null, Func<IntPtr, Func<bool>, bool> click = null)
-        { this.process = process; this.post = post ?? Sender.Post; this.click = click ?? Mouse.Click; Seconds = 60; }
+        { this.process = process; this.post = post ?? Sender.Post; this.click = click ?? Mouse.Click; Seconds = 60; Drops = true; }
 
         public bool On
         {
@@ -44,6 +44,8 @@ namespace Cultivation
 
         public State Now { get { return now; } }
         public int Seconds { get; set; }
+        public bool Drops { get; set; }
+        public bool Visiting { get { return false; } }
         public string Link { get { lock (gate) return link; } set { lock (gate) { link = value ?? ""; if (runner != null) runner.Reach(link, ping); } } }
         public string Ping { get { lock (gate) return ping; } set { lock (gate) { ping = value ?? ""; if (runner != null) runner.Reach(link, ping); } } }
         public Func<bool> Alchemy { get { return alchemy; } set { alchemy = value; } }

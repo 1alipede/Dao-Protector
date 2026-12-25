@@ -42,6 +42,12 @@ static class Ink
         }
     }
 
+    /// <summary>How wide `Spaced` draws it.</summary>
+    public static float Wide(Graphics g, string text, Font f, float gap)
+    {
+        using (StringFormat s = new StringFormat(StringFormat.GenericTypographic)) { s.FormatFlags |= StringFormatFlags.MeasureTrailingSpaces; return text.Sum(l => g.MeasureString(l.ToString(), f, PointF.Empty, s).Width) + gap * (text.Length - 1); }
+    }
+
     /// <summary>One line of text that ends in dots when it is too long.</summary>
     public static void Dots(Graphics g, string text, float size, bool bold, Color c, RectangleF r)
     {
@@ -57,6 +63,9 @@ class GlowButton : Button
     Color glow = Ink.Jade;
     public Color Glow { get { return glow; } set { if (glow != value) { glow = value; Invalidate(); } } }
     public bool Strong;
+    /// <summary>The hotkey that does the same, in small letters, or "".</summary>
+    public string Key { get { return key; } set { if (key != value) { key = value; Invalidate(); } } }
+    string key = "";
     protected bool over, down;
     public GlowButton()
     {
@@ -77,9 +86,16 @@ class GlowButton : Button
         {
             g.FillPath(fill, p); g.DrawPath(line, p);
         }
-        // Long words need smaller letters.
-        bool much = Text.Length > 11;
-        using (Font f = Ink.Font((much ? 13 : 15) * k, true)) Ink.Spaced(g, Text.ToUpperInvariant(), f, !Enabled ? Ink.Fade(Ink.Dim, .6) : Strong && Glow != Ink.Bad ? Color.FromArgb(6, 12, 10) : Ink.Text, Width / 2f, (Height - f.Height) / 2f + k, (much ? 1.2f : 2) * k, .5f);
+        Color word = !Enabled ? Ink.Fade(Ink.Dim, .6) : Strong && Glow != Ink.Bad ? Color.FromArgb(6, 12, 10) : Ink.Text, small = Ink.Fade(word, !Enabled ? .4 : Strong ? .85 : .6);
+        string name = Text.ToUpperInvariant(), hot = Key.ToUpperInvariant();
+        using (Font f = Ink.Font(15 * k, true)) using (Font s = Ink.Font(12 * k, true))
+        {
+            float wide = Ink.Wide(g, name, f, 2 * k), more = hot == "" ? 0 : Ink.Wide(g, hot, s, .6f * k), gap = 9 * k; bool beside = wide + gap + more < Width - 20 * k;
+            // A long key stands below the word.
+            float x = (Width - wide - (more > 0 && beside ? gap + more : 0)) / 2, y = (Height - f.Height) / 2f + k - (more > 0 && !beside ? 6 * k : 0);
+            Ink.Spaced(g, name, f, word, x, y, 2 * k, 0);
+            if (more > 0 && beside) Ink.Spaced(g, hot, s, small, x + wide + gap, y + (f.Height - s.Height) * .72f, .6f * k, 0); else if (more > 0) Ink.Spaced(g, hot, s, small, Width / 2f, y + f.Height - k, .3f * k, .5f);
+        }
     }
 }
 
@@ -96,11 +112,11 @@ class SmallButton : GlowButton
     }
 }
 
-/// <summary>One of the three signs at the top right: pin, minimize, close. Always 32 high, times the scale.</summary>
+/// <summary>One of the signs at the top right: settings, pin, minimize, close. Always 32 high, times the scale.</summary>
 class BarButton : GlowButton
 {
     readonly int kind;
-    /// <summary>The pin: bright and upright.</summary>
+    /// <summary>The pin: bright and upright. The gear: its page is open.</summary>
     public bool Lit;
     public BarButton(int kind) { this.kind = kind; }
     protected override void OnPaint(PaintEventArgs e)
@@ -109,10 +125,17 @@ class BarButton : GlowButton
         float k = Height / 32f; g.ScaleTransform(k, k);
         if (over || Focused) using (SolidBrush b = new SolidBrush(kind == 2 && over ? Ink.Fade(Ink.Bad, .8) : Ink.Line)) g.FillRectangle(b, 0, 0, Width / k, 32);
         g.TranslateTransform(Width / k / 2, 16);
-        Color c = kind > 0 ? Ink.Text : Lit ? Glow : over ? Ink.Text : Ink.Dim;
+        Color c = kind == 1 || kind == 2 ? Ink.Text : Lit ? Glow : over ? Ink.Text : Ink.Dim;
         using (SolidBrush b = new SolidBrush(c)) using (Pen p = new Pen(c, 1.5f))
             if (kind == 1) g.DrawLine(p, -6, 1, 6, 1);
             else if (kind == 2) { g.DrawLine(p, -6, -6, 6, 6); g.DrawLine(p, 6, -6, -6, 6); }
+            else if (kind == 3) using (GraphicsPath wheel = new GraphicsPath(FillMode.Alternate))
+            {
+                // Eight teeth. The hole shows what is behind.
+                PointF[] edge = new PointF[32]; double[] at = { -.27, -.17, .17, .27 };
+                for (int n = 0; n < 32; n++) { double a = (n / 4 + at[n % 4]) * Math.PI / 4, r = n % 4 == 1 || n % 4 == 2 ? 8 : 5.8; edge[n] = new PointF((float)(r * Math.Cos(a)), (float)(r * Math.Sin(a))); }
+                wheel.AddPolygon(edge); wheel.AddEllipse(-2.7f, -2.7f, 5.4f, 5.4f); g.FillPath(b, wheel);
+            }
             else
             {
                 g.RotateTransform(Lit ? 0 : 40);
@@ -153,8 +176,6 @@ class Choice : RadioButton
 class KeyChip : GlowButton
 {
     public bool Waiting, Taken;
-    /// <summary>What the key is for, in the chip itself, where no room is left above it. "" for nothing.</summary>
-    public string Label = "";
     /// <summary>What gets the key while it waits.</summary>
     public Action<Keys> Pressed;
 
@@ -188,19 +209,10 @@ class KeyChip : GlowButton
         }
         string big = Waiting ? "PRESS A KEY" : Text.ToUpperInvariant(), hint = Waiting ? "ESC" : Taken ? "TAKEN" : "CHANGE";
         // A long name needs the whole chip, and smaller letters.
-        if (Label != "" && !Waiting && big.Length < 17) { Labeled(g, big, Taken ? "TAKEN" : "CHANGE", k); return; }
         bool all = big.Length > 11;
         float size = !all ? 15 : big.Length < 18 ? 14 : big.Length < 25 ? 11.5f : 10.5f;
         using (Font f = Ink.Font(size * k, true)) Ink.Spaced(g, big, f, Waiting ? Ink.Gold : Ink.Text, 13 * k, (Height - f.Height) / 2f + k, (all ? .2f : 1) * k, 0);
         if (!all) using (Font f = Ink.Font(10.5f * k)) Ink.Spaced(g, hint, f, Taken && !Waiting ? Ink.Warn : over || Focused ? Ink.Text : Ink.Dim, Width - 13 * k, (Height - f.Height) / 2f + k, .8f * k, 1);
-    }
-    /// <summary>Its label, the key, and only next to a short key one more word.</summary>
-    void Labeled(Graphics g, string key, string hint, float k)
-    {
-        float at = 13 * k;
-        using (Font f = Ink.Font(11 * k)) { Ink.Spaced(g, Label, f, Ink.Dim, at, (Height - f.Height) / 2f + k, 1.2f * k, 0); at += g.MeasureString(Label, f, PointF.Empty, StringFormat.GenericTypographic).Width + (1.2f * Label.Length + 9) * k; }
-        using (Font f = Ink.Font((key.Length > 11 ? 11.5f : 15) * k, true)) Ink.Spaced(g, key, f, Ink.Text, at, (Height - f.Height) / 2f + k, (key.Length > 11 ? .2f : 1) * k, 0);
-        if (key.Length < 5) using (Font f = Ink.Font(10.5f * k)) Ink.Spaced(g, hint, f, Taken ? Ink.Warn : over || Focused ? Ink.Text : Ink.Dim, Width - 13 * k, (Height - f.Height) / 2f + k, .8f * k, 1);
     }
 }
 
@@ -242,6 +254,7 @@ class ModeTab : GlowButton
     bool lit, bright;
     Light light;
     public Light Light { get { return light; } }
+    internal bool Bright { get { return bright; } }
     /// <summary>`side`: which of the three signs.</summary>
     public ModeTab(int side) { this.side = side; AccessibleRole = AccessibleRole.PageTab; }
     /// <summary>`words`: what the mode does now, for a screen reader. `bright`: the light beats, and this is the bright half.</summary>
@@ -311,9 +324,9 @@ class Toggle : CheckBox
         Graphics g = e.Graphics; Ink.Smooth(g); g.Clear(Ink.Back);
         float k = Height / 36f, y = Height / 2f, x = Checked ? 38 * k : 18 * k;
         using (GraphicsPath p = Ink.Cut(new RectangleF(1.5f * k, 1.5f * k, Width - 3 * k, Height - 3 * k), 8 * k)) using (SolidBrush f = new SolidBrush(Ink.Panel)) using (Pen l = new Pen(Focused ? glow : Ink.Line, (Focused ? 2 : 1.2f) * k)) { g.FillPath(f, p); g.DrawPath(l, p); }
-        using (Pen back = new Pen(Checked ? Ink.Fade(glow, .45) : Ink.Line, 12 * k) { StartCap = LineCap.Round, EndCap = LineCap.Round }) g.DrawLine(back, 18 * k, y, 38 * k, y);
-        using (SolidBrush b = new SolidBrush(Checked ? glow : Ink.Dim)) g.FillPolygon(b, new[] { new PointF(x, y - 9 * k), new PointF(x + 9 * k, y), new PointF(x, y + 9 * k), new PointF(x - 9 * k, y) });
-        using (Font f = Ink.Font(13 * k, true)) Ink.Spaced(g, Text.ToUpperInvariant(), f, Checked ? Ink.Text : Ink.Dim, 58 * k, y - f.Height / 2f + k, .8f * k, 0);
+        using (Pen back = new Pen(Checked && Enabled ? Ink.Fade(glow, .45) : Enabled ? Ink.Line : Ink.Fade(Ink.Line, .5), 12 * k) { StartCap = LineCap.Round, EndCap = LineCap.Round }) g.DrawLine(back, 18 * k, y, 38 * k, y);
+        using (SolidBrush b = new SolidBrush(!Enabled ? Ink.Line : Checked ? glow : Ink.Dim)) g.FillPolygon(b, new[] { new PointF(x, y - 9 * k), new PointF(x + 9 * k, y), new PointF(x, y + 9 * k), new PointF(x - 9 * k, y) });
+        using (Font f = Ink.Font(13 * k, true)) Ink.Spaced(g, Text.ToUpperInvariant(), f, Checked && Enabled ? Ink.Text : Ink.Dim, 58 * k, y - f.Height / 2f + k, .8f * k, 0);
         if (words != "") using (Font f = Ink.Font(12 * k)) Ink.Spaced(g, words, f, Ink.Dim, Width - 11 * k, y - f.Height / 2f + k, .4f * k, 1);
     }
 }
@@ -371,11 +384,11 @@ class Slider : Control
     {
         Graphics g = e.Graphics; Ink.Smooth(g); g.Clear(Ink.Back);
         float k = Unit, y = Height / 2f, x = From + Long * (number - least) / (most - least); Color c = Enabled ? glow : Ink.Dim;
-        using (Pen back = new Pen(Ink.Line, 4 * k)) g.DrawLine(back, From, y, From + Long, y);
-        using (Pen on = new Pen(c, 4 * k)) g.DrawLine(on, From, y, x, y);
+        using (Pen back = new Pen(Ink.Line, 4 * k)) g.DrawLine(back, k, y, From + Long + 8 * k, y);       // as wide as the words above it
+        using (Pen on = new Pen(c, 4 * k)) g.DrawLine(on, k, y, x, y);
         using (SolidBrush halo = new SolidBrush(Ink.Fade(c, Focused ? .45 : .2))) g.FillEllipse(halo, x - 9 * k, y - 9 * k, 18 * k, 18 * k);
         using (SolidBrush dot = new SolidBrush(Enabled ? Ink.Text : Ink.Dim)) g.FillPolygon(dot, new[] { new PointF(x, y - 7 * k), new PointF(x + 7 * k, y), new PointF(x, y + 7 * k), new PointF(x - 7 * k, y) });
-        if (Words == null) using (Font f = Ink.Font(17 * k, true)) Ink.Spaced(g, number + unit, f, Enabled ? Ink.Text : Ink.Dim, Width - 2 * k, y - f.Height / 2f + k, 0, 1);
+        if (Words == null) using (Font f = Ink.Font(14 * k, true)) Ink.Spaced(g, number + unit, f, Enabled ? Ink.Text : Ink.Dim, Width - 2 * k, y - f.Height / 2f + k, 0, 1);
     }
 }
 
@@ -501,7 +514,7 @@ class Picker : GlowButton
     /// <summary>What is below the mouse: -1 and 1 the arrows, 0 the name.</summary>
     int part;
 
-    /// <summary>`about`: how long it is, or "" while there is no macro.</summary>
+    /// <summary>`about`: how long it is, for a screen reader, or "" while there is no macro.</summary>
     public void Set(string name, string about, bool more)
     {
         if (Text == name && this.about == about && More == more) return;
@@ -531,7 +544,6 @@ class Picker : GlowButton
             using (Pen p = new Pen(!Enabled ? Ink.Line : on && part == way ? Glow : Ink.Dim, 2 * k) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round })
             { float x = way < 0 ? 17 * k : Width - 17 * k; g.DrawLines(p, new[] { new PointF(x - way * 2.5f * k, y - 5 * k), new PointF(x + way * 2.5f * k, y), new PointF(x - way * 2.5f * k, y + 5 * k) }); }
         float left = (More ? 36 : 14) * k, right = Width - left;
-        using (Font f = Ink.Font(12 * k)) { Ink.Spaced(g, about, f, Ink.Dim, right, y - f.Height / 2f + k, .2f * k, 1); right -= g.MeasureString(about, f, PointF.Empty, StringFormat.GenericTypographic).Width + (about.Length * .2f + 12) * k; }
         Ink.Dots(g, Text, 15 * k, true, about == "" ? Ink.Dim : Ink.Text, new RectangleF(left, y - 10 * k, right - left, 22 * k));
     }
 }

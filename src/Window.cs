@@ -61,6 +61,10 @@ public class Settings
     /// <summary>The chosen macro, how often it plays, 0 until it is stopped, and how fast, in percent.</summary>
     public string Macro = "";
     public int Rounds = 1, Speed = 100;
+    /// <summary>No animations, so that the app uses as little power as possible.</summary>
+    public bool Performance;
+    /// <summary>An alert too when the gain gets smaller.</summary>
+    public bool Drops = true;
     public const int MostRounds = 100, LeastSpeed = 50, MostSpeed = 300;
     /// <summary>The hotkeys: Start / Stop and Check View of alchemy, then Record and Play of the macros.</summary>
     public readonly Keys[] Hot = { Keys.F6, Keys.F7, Keys.F8, Keys.F9 };
@@ -72,7 +76,7 @@ public class Settings
         this.file = file; bool[] saved = new bool[4];
         try
         {
-            string[] l = File.ReadAllLines(file); Repeat = l.Contains("repeat on"); OnTop = l.Contains("top on");
+            string[] l = File.ReadAllLines(file); Repeat = l.Contains("repeat on"); Performance = l.Contains("performance on"); Drops = !l.Contains("drops off"); OnTop = l.Contains("top on");
             Mode = Math.Max(0, Array.FindIndex(ModeLines, l.Contains)); Afk = l.Contains("afk on"); Alerts = !l.Contains("alerts off"); Cards = !l.Contains("cards off"); Log = !l.Contains("log off");
             Seconds = Number(l, SecondsLine, LeastSeconds, MostSeconds, Seconds); Minutes = Number(l, MinutesLine, AntiAfk.Least, AntiAfk.Most, Minutes);
             Rounds = Number(l, RoundsLine, 0, MostRounds, Rounds); Speed = Number(l, SpeedLine, LeastSpeed, MostSpeed, Speed); Macro = (l.FirstOrDefault(s => s.StartsWith(MacroLine)) ?? MacroLine).Substring(MacroLine.Length);
@@ -103,7 +107,7 @@ public class Settings
     {
         List<string> l = new List<string> {
             ModeLines[Mode], SecondsLine + Seconds, Afk ? "afk on" : "afk off", MinutesLine + Minutes, Repeat ? "repeat on" : "repeat off", Lines[0] + Hot[0], Lines[1] + Hot[1], Lines[2] + Hot[2], Lines[3] + Hot[3], RoundsLine + Rounds, SpeedLine + Speed,
-            OnTop ? "top on" : "top off", Alerts ? "alerts on" : "alerts off", Cards ? "cards on" : "cards off", Log ? "log on" : "log off" };
+            OnTop ? "top on" : "top off", Alerts ? "alerts on" : "alerts off", Cards ? "cards on" : "cards off", Log ? "log on" : "log off", Performance ? "performance on" : "performance off", Drops ? "drops on" : "drops off" };
         if (Macro != "") l.Add(MacroLine + Macro);
         if (Ping != "") l.Add(PingLine + Ping);
         if (Link != "") l.Add(LinkLine + Convert.ToBase64String(ProtectedData.Protect(Encoding.UTF8.GetBytes(Link), null, DataProtectionScope.CurrentUser)));
@@ -158,8 +162,8 @@ class OpenMacro
     public bool Look(MacroStatus s, double t)
     {
         if (s.Mode == MacroMode.Idle) { away.Forget(); return false; }
-        // A recording goes on as soon as the game is in front, also during the click. A macro that plays goes on only when the user is back.
-        return !away.Look(!s.Waiting, t, s.Mode == MacroMode.Recording ? 2 : 0);
+        // The macros know about the click and wait on during it, so they go on only when the user is back.
+        return !away.Look(!s.Waiting, t, 0);
     }
     /// <summary>Another macro begins.</summary>
     public void Forget() { away.Forget(); }
@@ -192,17 +196,17 @@ public partial class App : Form
     internal readonly GlowButton start = new GlowButton { Text = "Start", AccessibleName = "Start", Strong = true }, check = new GlowButton { Text = "Check View", AccessibleName = "Check View", Glow = Ink.Gold },
         trial = new GlowButton { Text = "Send a Test" }, rec = new GlowButton { Text = "Record", AccessibleName = "Record", Glow = Ink.Violet };
     internal readonly Choice game = new Choice { Text = "Minigame Only", AccessibleName = "Minigame Only: you start each brew" }, repeat = new Choice { Text = "Repeat", AccessibleName = "Repeat: refines again until the herbs run out" };
-    internal readonly KeyChip[] chips = { new KeyChip(), new KeyChip(), new KeyChip { Label = "RECORD", Glow = Ink.Violet }, new KeyChip { Label = "PLAY", Glow = Ink.Violet } };
+    internal readonly KeyChip[] chips = { new KeyChip(), new KeyChip(), new KeyChip { Glow = Ink.Violet }, new KeyChip { Glow = Ink.Violet } };
     /// <summary>The number after the last one of `rounds` means: until it is stopped.</summary>
     internal readonly Slider rounds = new Slider(1, Settings.MostRounds + 1, 1, "") { AccessibleName = "Repeat: how often the macro plays", Glow = Ink.Violet, Words = n => n > Settings.MostRounds ? "Until Stopped" : n == 1 ? "1 Time" : n + " Times" };
     internal readonly Slider speed = new Slider(Settings.LeastSpeed, Settings.MostSpeed, 25, "") { AccessibleName = "Speed of the macro", Glow = Ink.Violet, Words = n => (n / 100.0).ToString("0.##", CultureInfo.InvariantCulture) + "x" };
     internal readonly Picker picker = new Picker { Glow = Ink.Violet };
-    internal readonly ShelfView shelf = new ShelfView { AccessibleName = "Saved Macros", About = m => Span(m.Milliseconds) + "   " + Inputs(m.Inputs), Empty = "No macros yet." };
+    internal readonly ShelfView shelf = new ShelfView { AccessibleName = "Saved Macros", About = m => Span(m.Milliseconds), Empty = "No macros yet." };
     internal readonly SmallButton rename = new SmallButton { Text = "Rename", AccessibleName = "Rename the Macro", Glow = Ink.Violet }, remove = new SmallButton { Text = "Delete", AccessibleName = "Delete the Macro", Glow = Ink.Violet };
     /// <summary>The field for a new name. It lies in the list, over the row of the macro.</summary>
     internal readonly TextBox title = Field("New Name of the Macro", 40);
-    internal readonly Slider seconds = new Slider(Settings.LeastSeconds, Settings.MostSeconds, 5, " s") { AccessibleName = "Alert After: seconds without a gain" }, minutes = new Slider(AntiAfk.Least, AntiAfk.Most, 1, " min") { AccessibleName = "Right-Click Every: minutes between two clicks" };
-    internal readonly Toggle afk = new Toggle { Text = "Off", AccessibleName = "Anti AFK" }, alerts = new Toggle { Text = "Alerts", AccessibleName = "Alerts to Discord when the gains stop" }, cards = new Toggle { Text = "Pill Cards", AccessibleName = "Pill Cards to Discord, one for each run" };
+    internal readonly Slider seconds = new Slider(Settings.LeastSeconds, Settings.MostSeconds, 5, " s") { AccessibleName = "Alert After: seconds without a gain", Words = n => n + " s" }, minutes = new Slider(AntiAfk.Least, AntiAfk.Most, 1, " min") { Glow = Ink.Qi, AccessibleName = "Right-Click Every: minutes between two clicks" };
+    internal readonly Toggle afk = new Toggle { Text = "Anti AFK", AccessibleName = "Anti AFK" }, alerts = new Toggle { Text = "Alerts", AccessibleName = "Alerts to Discord when the gains stop" }, cards = new Toggle { Text = "Pill Cards", AccessibleName = "Pill Cards to Discord, one for each run" };
     internal readonly TextBox link = Field("Discord webhook link", 1000), ping = Field("Discord ID to Ping", 40);
     /// <summary>A good link shows only a word and this button. `before`: the link when it was pressed.</summary>
     internal readonly SmallButton change = new SmallButton { Text = "Change", AccessibleName = "Change the Webhook Link", BackColor = Ink.Panel }, copy = new SmallButton { Text = "Copy", AccessibleName = "Copy the Log" };
@@ -210,9 +214,19 @@ public partial class App : Form
     bool field;
     internal readonly LogView story = new LogView { AccessibleName = "Log of Alchemy" };
     internal readonly Toggle record = new Toggle { AccessibleName = "Log" };
-    /// <summary>What is only there on one page, in the order of `tabs`.</summary>
+    /// <summary>What is only there on one page, in the order of `tabs`, and on the page of the settings.</summary>
     readonly Control[][] pages;
+    readonly Control[] rows;
     readonly BarButton pin = new BarButton(0), hide = new BarButton(1) { AccessibleName = "Minimize" }, close = new BarButton(2) { AccessibleName = "Close" };
+    internal readonly Toggle drops = new Toggle { AccessibleName = "Gain Drops", Glow = Ink.Qi };
+    internal readonly BarButton gear = new BarButton(3) { AccessibleName = "Settings" };
+    internal readonly SmallButton back = new SmallButton { Text = "Back", AccessibleName = "Back" };
+    internal readonly Toggle calm = new Toggle { AccessibleName = "Performance Mode" };
+    /// <summary>The page of the settings is open, over everything else.</summary>
+    internal bool Setup { get; private set; }
+    /// <summary>Milliseconds until the window looks again.</summary>
+    internal int Pace { get { return clock.Interval; } }
+    internal virtual bool Active { get { return ActiveForm == this; } }
     readonly System.Windows.Forms.Timer clock = new System.Windows.Forms.Timer { Interval = 50 };
     readonly ToolTip tip = new ToolTip { AutoPopDelay = 25000 };
     readonly Emblem emblem = new Emblem();
@@ -226,6 +240,10 @@ public partial class App : Form
     readonly int[] ids = new int[4];
     readonly bool[] taken = new bool[4];
     int lastId;
+    /// <summary>While a macro runs: more combinations for its two keys, by the number that Windows knows them by.</summary>
+    readonly Dictionary<int, Keys> spare = new Dictionary<int, Keys>();
+    /// <summary>What ran when they were taken.</summary>
+    MacroMode spareFor;
     /// <summary>The chip that waits for a key, and the key that was just chosen and is still held down. -1: none.</summary>
     int waiting = -1, fresh = -1;
     /// <summary>A sentence about the keys, for a few seconds.</summary>
@@ -289,9 +307,7 @@ public partial class App : Form
     string answer = "";
     /// <summary>`halted`: the user stopped it. `done`: all rounds were played.</summary>
     bool halted, done;
-    /// <summary>The names before a recording. After it, until `findUntil`, a name that is not among them is the new one.</summary>
-    string[] had = new string[0];
-    double findUntil = -1, roundAt = -99;
+    double roundAt = -99;
     /// <summary>The strip: how busy each half second of the recording was, or each finished round. From 0 to 1.</summary>
     internal readonly List<double> Wave = new List<double>();
     int waveAt, waveInputs, roundsSeen;
@@ -328,8 +344,9 @@ public partial class App : Form
     public App(IPlayer player, IWatcher watcher, IMacro macro, string file = null, float scale = 0, Func<string, string, string, Answer> sender = null)
     {
         this.sender = sender ?? Webhook.Send; courier = new Courier(this.sender);
-        pages = new[] { new Control[] { game, repeat, chips[0], chips[1] }, new Control[0], new Control[] { link, change, ping, alerts, cards }, new Control[] { seconds, afk, minutes }, new Control[] { story, record, copy },
-            new Control[] { picker, rounds, speed, chips[2], chips[3] }, new Control[] { shelf, rename, remove } };
+        pages = new[] { new Control[] { game, repeat }, new Control[0], new Control[] { link, change, ping, alerts, cards }, new Control[] { seconds, afk }, new Control[] { story, copy },
+            new Control[] { picker, rounds, speed }, new Control[] { shelf, rename, remove } };
+        rows = new Control[] { back, calm, minutes, drops, chips[0], chips[1], record, chips[2], chips[3] };
         this.player = player; this.watcher = watcher; this.macro = macro;
         settings = new Settings(file ?? Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "settings.txt"));
         keys = settings.Hot; mode = settings.Mode;
@@ -340,27 +357,33 @@ public partial class App : Form
         Controls.AddRange(new Control[] { start, check, trial, rec, modes[0], modes[1], modes[2], tabs[3], tabs[0], tabs[1], tabs[4], tabs[2], tabs[5], tabs[6] });
         title.Visible = false; shelf.Controls.Add(title);
         foreach (Control[] all in pages) Controls.AddRange(all);
-        Controls.AddRange(new Control[] { pin, hide, close });
+        Controls.AddRange(rows); Controls.AddRange(new Control[] { gear, pin, hide, close });
         ShowMode();
         k = scale > 0 ? scale : Fit(Dpi(Handle) / 96f, Screen.FromHandle(Handle).WorkingArea.Height);
         Lay();
         (settings.Repeat ? repeat : game).Checked = true; player.Repeat = settings.Repeat;
         seconds.Number = settings.Seconds; minutes.Number = settings.Minutes; afk.Checked = settings.Afk;
         link.Text = settings.Link; ping.Text = settings.Ping; alerts.Checked = settings.Alerts; cards.Checked = settings.Cards; record.Checked = settings.Log;
+        calm.Checked = settings.Performance; Perform(); drops.Checked = settings.Drops;
         rounds.Number = settings.Rounds == 0 ? Settings.MostRounds + 1 : settings.Rounds; speed.Number = settings.Speed;
+        // The game comes to the front for the click too, and a macro must not take that for the user.
+        macro.Visited = () => watcher.Visiting;
         // Both are asked from the thread of the watcher.
         watcher.Alchemy = () => player.On;
         watcher.Brewing = () => (player.On || player.LookOnly) && brew.Look(player.Now, Seconds()) || hold.Look(macro.Now, Seconds());
         Reach(); Awake(); Record();
         TopMost = pin.Lit = settings.OnTop; PinWords();
         tip.SetToolTip(hide, "Minimize"); tip.SetToolTip(close, "Close");
+        tip.SetToolTip(gear, "Settings"); tip.SetToolTip(back, "Back to the app. Esc does the same.");
+        Hint(calm, "Turns off all animations, so that the app uses as little power as possible.\nThe watch, alchemy and the macros work exactly the same.");
+        Hint(drops, "An alert when your Qi or Physique gain gets smaller, for example when a boost or a pill runs out.\nIt works only while Alerts is on, on the Discord page.");
         Hint(check, "Shows for 15 seconds what it sees. It presses nothing.");
         Hint(game, "You start each brew. It plays the rings and the fire."); Hint(repeat, "Refines again until the herbs run out.");
         foreach (KeyChip c in chips) Hint(c, "Works in every window. Click it, then press the new key.");
         Hint(seconds, "So long without a gain, then the alert goes out. To change it, press Stop first.");
         Hint(minutes, "How often Anti AFK right-clicks in the game. Roblox closes it after 20 minutes without any input.");
-        Hint(afk, "Right-clicks in the game before Roblox closes it for being idle.\nWhen a click is due, it waits until the mouse and the keyboard rest for 2 seconds, or until the time shown here is over.\nA minimized Roblox is opened for the click and minimized again.\nThe countdown starts over while you play, and it does not click while you are in a brew or while a macro records or plays.\nA brew or a macro that waits for the game for more than a minute does not hold it back.");
-        Hint(alerts, "A message with a picture of the game when the gains stop."); Hint(cards, "One card for each run of alchemy, with its pills.");
+        Hint(afk, "Right-clicks in the game before Roblox closes it for being idle.\nWhen a click is due, it waits until the mouse and the keyboard rest for 2 seconds, or until the time shown here is over.\nA minimized Roblox is opened for the click and minimized again.\nThe countdown starts over while you play, and it does not click while you are in a brew or while a macro records or plays.\nHow often it clicks is in the settings.\nA brew or a macro that waits for the game for more than a minute does not hold it back.");
+        Hint(alerts, "A message with a picture of the game when the gains stop, or get smaller."); Hint(cards, "One card for each run of alchemy, with its pills.");
         Hint(ping, "The alerts ping this Discord user. Leave it empty for no ping."); Hint(record, "Keeps what alchemy does until the app closes."); Hint(copy, "Puts all lines on the clipboard.");
         Hint(rec, "Records your keys and your mouse, only while Roblox is in front.\nChat that you type in Roblox is recorded too.");
         Hint(picker, "The macro that Start plays. Click its name to see all of them."); Hint(shelf, "Click a macro to choose it.");
@@ -400,6 +423,9 @@ public partial class App : Form
         ping.TextChanged += (s, e) => { string text = ping.Text.Trim(); Typed(ref settings.Ping, Settings.IsId(text) ? text : ""); };
         alerts.CheckedChanged += (s, e) => { settings.Alerts = alerts.Checked; Reach(); testNote = ""; Save(); Tick(); };
         cards.CheckedChanged += (s, e) => { settings.Cards = cards.Checked; Reach(); testNote = ""; Save(); Tick(); };
+        gear.Click += (s, e) => Gear(!Setup); back.Click += (s, e) => Gear(false);
+        calm.CheckedChanged += (s, e) => { settings.Performance = calm.Checked; Perform(); Save(); Tick(); };
+        drops.CheckedChanged += (s, e) => { settings.Drops = drops.Checked; Reach(); Save(); Tick(); };
         pin.Click += (s, e) => Pin();
         hide.Click += (s, e) => WindowState = FormWindowState.Minimized;
         close.Click += (s, e) => Close();
@@ -408,11 +434,42 @@ public partial class App : Form
         ActiveControl = start;
     }
 
+    // ---- The settings
+
+    /// <summary>Opens the page of the settings over everything else, or closes it. What runs goes on.</summary>
+    internal void Gear(bool on)
+    {
+        if (on == Setup) return;
+        Leave1(); if (waiting >= 0) Quiet();
+        ActiveControl = null; Setup = gear.Lit = on; gear.Invalidate();
+        ShowPage(); Invalidate(); ActiveControl = on ? (Control)back : start; Tick();
+    }
+    /// <summary>Performance Mode begins or ends. What moved stands still in its first position.</summary>
+    void Perform()
+    {
+        turn = marks = 0; swirl.Dispose(); tip.UseAnimation = tip.UseFading = !Still; calm.Text = Still ? "On" : "Off";
+        Array.Clear(drawn, 0, drawn.Length); Invalidate(true);
+    }
+    protected override bool ProcessCmdKey(ref Message m, Keys key)
+    {
+        if (key == Keys.Escape && Setup) { Gear(false); return true; }
+        return base.ProcessCmdKey(ref m, key);
+    }
+    /// <summary>What the page of the settings has to say: about the keys, or that nothing can be saved.</summary>
+    void DecideSetup(double t)
+    {
+        Note = ""; noteBad = false;
+        if (taken.Contains(true)) { Note = string.Join(" and ", keys.Where((k, i) => taken[i]).Select(HotKey.Name)) + (taken.Count(b => b) == 1 ? " is" : " are") + " used by another program. Choose another key."; noteBad = true; }
+        if (saveTold != "") { Note = saveTold; noteBad = true; }
+        SayMore(t);
+    }
+
     // ---- The modes and the pages
 
     /// <summary>Shows this mode, also the next time.</summary>
     internal void Go(int n)
     {
+        Gear(false);
         if (mode != n)
         {
             if (waiting >= 0) Quiet();
@@ -427,7 +484,6 @@ public partial class App : Form
     void ShowMode()
     {
         SuspendLayout();
-        for (int n = 0; n < tabs.Length; n++) tabs[n].Visible = PagesOf[mode].Contains(n);
         Hint(start, mode == Mimic ? "Plays the macro while Roblox is in front, and waits while it is not." : mode == Refine ? "While it is on, it moves the mouse and presses Space in the game." : "It only looks at the game. Only Anti AFK ever clicks in it.");
         Hint(trial, mode == Refine ? "Sends a small pill card to Discord." : "Sends a test alert with a picture of the game."); trial.AccessibleName = mode == Refine ? "Send a Test Card" : "Send a Test Alert";
         ShowPage();
@@ -438,7 +494,7 @@ public partial class App : Form
     void Hint(Control c, string text) { tip.SetToolTip(c, text); c.AccessibleDescription = text; }
     internal void Turn(int n)
     {
-        Leave1();
+        Leave1(); Gear(false);
         open[mode] = n;
         if (ActiveControl == link) ActiveControl = start;
         if (waiting >= 0) Quiet();
@@ -447,9 +503,12 @@ public partial class App : Form
     void ShowPage()
     {
         field = !Linked; if (!field) before = "";
-        for (int i = 0; i < pages.Length; i++) foreach (Control c in pages[i]) c.Visible = i == page && (c == link ? field : c == change ? !field : true);
+        foreach (Control c in rows) c.Visible = Setup;
+        foreach (Control c in modes) c.Visible = !Setup;
+        start.Visible = !Setup; for (int n = 0; n < tabs.Length; n++) tabs[n].Visible = !Setup && PagesOf[mode].Contains(n);
+        for (int i = 0; i < pages.Length; i++) foreach (Control c in pages[i]) c.Visible = !Setup && i == page && (c == link ? field : c == change ? !field : true);
         // In alchemy the test belongs only to the page of Discord.
-        trial.Visible = mode == Cultivate || page == Discord; check.Visible = mode == Refine && page != Discord; rec.Visible = mode == Mimic;
+        trial.Visible = !Setup && (mode == Cultivate || page == Discord); check.Visible = !Setup && mode == Refine && page != Discord; rec.Visible = !Setup && mode == Mimic;
     }
     /// <summary>There is a good link, and nobody is about to change it.</summary>
     bool Linked { get { return settings.Link != "" && ActiveControl != link; } }
@@ -497,13 +556,15 @@ public partial class App : Form
     void DecideWatch(bool on, double t)
     {
         State s = state; double quiet = QuietFor; Third = ""; noteBad = false;
-        if (!on) Say("IDLE", "NOT WATCHING", "Press Start when you begin to train.");
+        if (!on) Say("IDLE", "", "Press Start when you begin to train.");
         else if (s == null) Say("LINKING", "FINDING THE GAME", "Looking for the game...");
         else if (s.Alarm) { Say(s.View == View.Closed ? "NO GAME" : s.View == View.Minimized ? "NO VIEW" : "STOPPED", "FOR " + Long(quiet), s.Text); noteBad = true; }
         else if (s.Held) Say("PAUSED", "DURING ALCHEMY", s.Text);
         else
         {
             Say(s.Gain != null ? s.Gain.Split(' ')[0] : s.Seen || s.Kind != null ? "TRAINING" : "WAITING", s.Kind != null ? s.Kind.ToUpperInvariant() : s.Seen ? "GAIN SEEN" : "FOR A GAIN", s.Text);
+            // The ring says how much and of what.
+            if (s.Gain != null && Note.StartsWith("Cultivating")) Note = "Cultivating.";
             if (s.Gain != null) Third = quiet < 3 ? "NOW" : Long(quiet) + " AGO";
             noteBad = s.Text.StartsWith("Could not");
         }
@@ -610,9 +671,7 @@ public partial class App : Form
         if (m == MacroMode.Recording) { Halt(); return; }
         if (m == MacroMode.Playing) { Aside("The macro is still playing. Stop it first, then record."); Tick(); return; }
         if (!Free("record")) return;
-        saved = macro.All; string[] names = saved.Select(i => i.Name).ToArray();
-        if (Refused(macro.Record())) return;
-        had = names; Begun();
+        if (!Refused(macro.Record())) Begun();
     }
     /// <summary>Plays the chosen macro, or ends that.</summary>
     internal void PlayStop()
@@ -626,13 +685,13 @@ public partial class App : Form
         if (!Refused(macro.Play(i.Name, settings.Rounds, settings.Speed / 100.0))) Begun();
     }
     bool Refused(string why) { if (why == null) return false; Aside(why); Tick(); return true; }
-    void Begun() { answer = ""; halted = done = false; findUntil = -1; Wave.Clear(); waveAt = waveInputs = roundsSeen = 0; Swept = 0; hold.Forget(); Tick(); }
+    void Begun() { answer = ""; halted = done = false; Wave.Clear(); waveAt = waveInputs = roundsSeen = 0; Swept = 0; hold.Forget(); Tick(); }
     void Halt() { Quiet(); halted = true; answer = "Stopped."; macro.Stop(); Tick(); }
 
     /// <summary>Takes in the newest moment of the macros.</summary>
     void Mind(double t, double past)
     {
-        MacroStatus was = doing; doing = macro.Now; saved = macro.All;
+        MacroStatus was = doing; doing = macro.Now; saved = macro.All; Spare(doing.Mode);
         if (doing.Mode == MacroMode.Recording)
         {
             // A few inputs fill a bar. While it waits for the game the time stands still, and so does the strip.
@@ -643,27 +702,24 @@ public partial class App : Form
         int finished = doing.Mode == MacroMode.Playing ? doing.Round - 1 : roundsSeen;
         if (was.Mode != MacroMode.Idle && doing.Mode == MacroMode.Idle)
         {
-            if (was.Mode == MacroMode.Recording) findUntil = t + 1;
+            if (was.Mode == MacroMode.Recording) Taped();
             else if (!halted && doing.StoppedWhy == "") { done = true; finished = was.Rounds; }
         }
         for (int n = Math.Min(100, finished - roundsSeen); n > 0; n--) Wave.Add(1);
         if (finished > roundsSeen) { roundsSeen = finished; roundAt = t; Swept = 0; }
         if (Wave.Count > 100) Wave.RemoveRange(0, Wave.Count - 100);
-        if (findUntil >= 0) Find(t);
 
         double want = doing.Mode == MacroMode.Playing && doing.Length > 0 ? Math.Min(1, (double)doing.Milliseconds / doing.Length) : 0;
-        Swept = want < Swept ? want : Swept + (want - Swept) * (1 - Math.Exp(-14 * past));
+        Swept = Still || want < Swept ? want : Swept + (want - Swept) * (1 - Math.Exp(-14 * past));
         if (unsure != null && (t > askedAt + 5 || doing.Mode != MacroMode.Idle)) unsure = null;
         if (naming != null && ActiveControl != title) Named(true);
     }
-    /// <summary>A new recording is chosen at once, so that Start plays it.</summary>
-    void Find(double t)
+    /// <summary>A recording has ended. It is chosen at once, so that Start plays it. Without a name nothing was saved.</summary>
+    void Taped()
     {
-        MacroInfo m = saved.FirstOrDefault(i => !had.Contains(i.Name)); bool self = !halted && doing.StoppedWhy != "";
-        if (m == null && t <= findUntil) return;
-        findUntil = -1;
-        if (m != null) { settings.Macro = m.Name; Save(); }
-        if (!self) answer = m != null ? "Saved as " + m.Name + "." : doing.StoppedWhy != "" ? doing.StoppedWhy : doing.Text != "" ? doing.Text : "Nothing was recorded, so nothing was saved.";
+        if (doing.Name != "") { settings.Macro = doing.Name; Save(); }
+        // When it stopped by itself, the reason counts more.
+        if (halted || doing.StoppedWhy == "") answer = doing.Text;
     }
 
     /// <summary>Opens the field for a new name, in the row of the chosen macro.</summary>
@@ -713,8 +769,6 @@ public partial class App : Form
         return ms < 59950 ? (ms / 1000).ToString("0.0", CultureInfo.InvariantCulture) + " s" : s.TotalHours < 1 ? Clock(s) : (int)s.TotalHours + ":" + s.Minutes.ToString("00") + ":" + s.Seconds.ToString("00");
     }
     string RoundWords { get { return doing.Round + (doing.Rounds > 0 ? " / " + doing.Rounds : ""); } }
-    string PlayWords { get { return taken[3] ? "Start" : "Start or " + HotKey.Name(keys[3]); } }
-    string RecordWords { get { return taken[2] ? "Record" : "Record or " + HotKey.Name(keys[2]); } }
     /// <summary>It stopped by itself, and the user has not been told anything else since then.</summary>
     bool Broken { get { return doing.Mode == MacroMode.Idle && doing.StoppedWhy != "" && answer == ""; } }
 
@@ -724,11 +778,11 @@ public partial class App : Form
         MacroStatus s = doing; MacroInfo m = Chosen; bool tape = s.Mode == MacroMode.Recording; string clock = Clock(TimeSpan.FromMilliseconds(s.Milliseconds)); Third = ""; noteBad = false;
         if (s.Mode == MacroMode.Idle)
         {
-            if (Broken) { Say("STOPPED", "BY ITSELF", s.StoppedWhy); noteBad = true; }
-            else if (done) Say("DONE", roundsSeen + (roundsSeen == 1 ? " ROUND" : " ROUNDS"), "All rounds are played.");
-            else if (m == null) Say("IDLE", "NOTHING RECORDED", answer != "" ? answer : "Press " + RecordWords + ", then play in Roblox.");
-            else Say("IDLE", "NOT PLAYING", answer != "" ? answer : "Press " + PlayWords + " to play " + m.Name + ".");
-            noteBad |= answer.StartsWith("Something");
+            if (Broken) { Say("STOPPED", "BY ITSELF", s.StoppedWhy + (s.Missed ? " " + s.Text : "")); noteBad = true; }
+            else if (done) Say("DONE", roundsSeen + (roundsSeen == 1 ? " ROUND" : " ROUNDS"), "Start plays it again.");
+            else if (m == null) Say("IDLE", "", answer != "" ? answer : "Press Record, then play in Roblox.");
+            else Say("IDLE", "", answer != "" ? answer : "Press Start to play " + m.Name + ".");
+            noteBad |= answer.StartsWith("Something") || s.Missed && answer == s.Text;
             if (answer == "" && !done && !Broken) TakenNote(2);
         }
         else if (s.Waiting)
@@ -739,8 +793,8 @@ public partial class App : Form
             else Say("WAITING", "FOR THE GAME", first ? "Now click on Roblox. The " + (tape ? "recording" : "macro") + " starts there." : tape ? "Roblox is not in front. Click on it, and the recording goes on." : "Roblox is not in front. Click on it to go on.");
             if (!first) Third = tape ? "REC " + clock : "ROUND " + RoundWords;
         }
-        else if (tape) { Say(clock, "REC", s.Text); Third = Inputs(s.Inputs).ToUpperInvariant(); }
-        else Say(RoundWords, "ROUND", s.Text);
+        else if (tape) Say(clock, "REC", "Recording. Stop saves it.");
+        else Say(RoundWords, "ROUND", "Playing " + s.Name + ".");
         if (unsure != null) { Note = "Press again to move " + unsure + " to the Recycle Bin."; noteBad = true; }
         SayMore(t);
     }
@@ -755,7 +809,7 @@ public partial class App : Form
     void TakenNote(int n)
     {
         if (taken[n] || taken[n + 1])
-            Note = (taken[n] && taken[n + 1] ? HotKey.Name(keys[n]) + " and " + HotKey.Name(keys[n + 1]) + " are" : HotKey.Name(keys[taken[n] ? n : n + 1]) + " is") + " used by another program. Choose another key below, or use the buttons.";
+            Note = (taken[n] && taken[n + 1] ? HotKey.Name(keys[n]) + " and " + HotKey.Name(keys[n + 1]) + " are" : HotKey.Name(keys[taken[n] ? n : n + 1]) + " is") + " used by another program. Choose another one in the settings, or use the buttons.";
     }
     /// <summary>The length and the inputs of the macro, and how long all rounds take, or what is left of them.</summary>
     string[] MacroFacts()
@@ -770,7 +824,7 @@ public partial class App : Form
 
     // ---- The log of alchemy
 
-    void Record() { player.Log = settings.Log ? (Action<LogKind, string>)Hear : null; record.Text = settings.Log ? "Log On" : "Log Off"; story.Empty = settings.Log ? "Nothing has happened yet." : "The log is off. Nothing is collected."; }
+    void Record() { player.Log = settings.Log ? (Action<LogKind, string>)Hear : null; record.Text = settings.Log ? "On" : "Off"; story.Empty = settings.Log ? "Nothing has happened yet." : "The log is off. Turn it on in the settings."; }
     /// <summary>From the thread of the player, in the middle of a ring, so it only leaves the line there.</summary>
     void Hear(LogKind kind, string text) { if (settings.Log) lock (heard) { if (heard.Count == LogView.Most) heard.RemoveAt(0); heard.Add(new Entry { At = Today(), Kind = kind, Word = kind.ToString(), Text = text }); } }
     void Collect() { lock (heard) { foreach (Entry e in heard) Add(e); heard.Clear(); } }
@@ -841,7 +895,7 @@ public partial class App : Form
     /// <summary>Where the pill cards and the alerts go, or "" for nowhere.</summary>
     string CardGoal { get { return settings.Cards ? settings.Link : ""; } }
     string AlertGoal { get { return settings.Alerts ? settings.Link : ""; } }
-    void Reach() { courier.Link = CardGoal; watcher.Link = AlertGoal; watcher.Ping = settings.Ping; }
+    void Reach() { courier.Link = CardGoal; watcher.Link = AlertGoal; watcher.Ping = settings.Ping; watcher.Drops = settings.Alerts && settings.Drops; drops.Enabled = settings.Alerts; drops.Text = settings.Drops ? "On" : "Off"; drops.Words = settings.Alerts ? "" : "NEEDS ALERTS"; }
 
     /// <summary>The link or the ID was typed. "" when it is wrong, and then it is not used.</summary>
     void Typed(ref string saved, string good)
@@ -894,7 +948,8 @@ public partial class App : Form
     {
         Keys code = k & Keys.KeyCode;
         if (waiting < 0 || code == Keys.ControlKey || code == Keys.ShiftKey || code == Keys.Menu || code == Keys.LWin || code == Keys.RWin) return;
-        int n = waiting, id = lastId + 1, other = Array.IndexOf(keys, k); string stays = " " + HotKey.Name(keys[n]) + " stays.";
+        MacroMode runs = spareFor; Spare(MacroMode.Idle);         // one of these may be the new key
+        int n = waiting, id = ++lastId, other = Array.IndexOf(keys, k); string stays = " " + HotKey.Name(keys[n]) + " stays.";
         waiting = -1; keyBad = false;
         string no = HotKey.Refuse(k) ?? (other >= 0 && other != n ? HotKey.Name(k) + " is already the key for " + KeyWords[other] + "." : null);
         if (code == Keys.Escape || k == keys[n] && !taken[n]) keyNote = stays.Trim();
@@ -904,14 +959,31 @@ public partial class App : Form
         {
             // The new key is safe, so the old one can go.
             if (!taken[n]) DropKey(ids[n]);
-            ids[n] = lastId = id; keys[n] = k; taken[n] = false; fresh = n; macro.Own = keys.ToArray();
+            ids[n] = id; keys[n] = k; taken[n] = false; fresh = n; macro.Own = keys.ToArray();
             keyNote = HotKey.Name(k) + " is now the key for " + KeyWords[n] + ".";
             if (!Save()) { said = ""; keyBad = true; keyNote += " It could not be saved, so it is gone after closing."; }
         }
+        Spare(runs);
         keyUntil = Seconds() + 6;
         ShowKeys(); Tick();
     }
 
+    /// <summary>Windows gives a hotkey only when exactly its Ctrl, Alt and Shift are down. A macro can hold one of them itself, and then nobody could stop it.
+    /// So while one runs, its two keys work with all the others too. Alchemy presses only Space and does not need this.</summary>
+    void Spare(MacroMode now)
+    {
+        if (now == spareFor) return;
+        foreach (int id in spare.Keys) DropKey(id);
+        spare.Clear(); spareFor = now;
+        if (now == MacroMode.Idle) return;
+        // The key that stops it comes first, if both are the same but for these three.
+        foreach (int n in now == MacroMode.Recording ? new[] { 2, 3 } : new[] { 3, 2 }) for (int with = 0; with < 8 && !taken[n]; with++)
+        {
+            Keys k = keys[n] & Keys.KeyCode | ((with & 1) != 0 ? Keys.Shift : 0) | ((with & 2) != 0 ? Keys.Control : 0) | ((with & 4) != 0 ? Keys.Alt : 0);
+            if (keys.Contains(k) || spare.ContainsValue(k) || HotKey.Refuse(k) != null) continue;
+            if (TakeKey(++lastId, k)) spare[lastId] = k;
+        }
+    }
     void ShowKeys() { for (int n = 0; n < 4; n++) chips[n].Set(KeyWords[n], HotKey.Name(keys[n]), waiting == n, taken[n]); }
 
     // ---- What happens now
@@ -919,7 +991,7 @@ public partial class App : Form
     internal void Tick()
     {
         if (gone) return;
-        double t = Seconds(), past = Math.Max(0, Math.Min(1, t - last)); last = t; turn += past;
+        double t = Seconds(), past = Math.Max(0, Math.Min(1, t - last)); last = t; turn += Still ? 0 : past;
         now = player.Now;
         if (fresh >= 0 && !Down(keys[fresh])) fresh = -1;
         bool on = player.On, look = !on && player.LookOnly, watch = watcher.On;
@@ -929,7 +1001,7 @@ public partial class App : Form
             if (t >= lookEnd)
             {
                 player.LookOnly = look = false;
-                said = sawBrew ? "Check done: it sees the brew. You can press " + StartWords + "." : sawGame ? "Check done: it sees the game, but saw no brew." : "Check done: the game was not in front, so it saw nothing.";
+                said = sawBrew ? "Check done: it sees the brew. You can press Start." : sawGame ? "Check done: it sees the game, but saw no brew." : "Check done: the game was not in front, so it saw nothing.";
                 Put("Check", sawBrew ? "It sees the brew." : sawGame ? "It sees the game, but saw no brew." : "The game was not in front, so it saw nothing.");
             }
         }
@@ -937,7 +1009,7 @@ public partial class App : Form
         if (wasOn && !on) said = "";
         wasOn = on;
         if (testNote != "" && !testing && t > testUntil) { testNote = ""; testBad = false; }
-        if (page == Discord && field == Linked) ShowPage();
+        if (!Setup && page == Discord && field == Linked) ShowPage();
         if (copy.Text != "Copy" && t > copiedAt + 2) copy.Text = "Copy";
         Count(t);
         Follow(on, look, t);
@@ -947,19 +1019,20 @@ public partial class App : Form
         wasInFront |= (on || look) && now.GameInFront;
         Decide(on, look, t);
         if (mode == Cultivate) DecideWatch(watch, t); else if (mode == Mimic) DecideMacro(t);
+        if (Setup) DecideSetup(t);
 
         bool stuck = face == Face.Stopped || face == Face.NoEnglish, alarm = watch && state != null && state.Alarm;
         bool runs = doing.Mode != MacroMode.Idle, live = mode == Refine ? on || look || t - gradeAt < 1.2 : mode == Mimic ? runs || t - roundAt < 1 : watch;
         Spin(past, live && !(mode == Refine && stuck));
         Show(t, live, emblem.Tick(past, alarm ? (state.View == View.Minimized ? EyeMood.Blind : EyeMood.Alarm) : watch ? EyeMood.Watching : EyeMood.Asleep,
-            face == Face.Idle ? SignMood.Cold : stuck || face == Face.Waiting ? SignMood.Halted : face == Face.Ring ? SignMood.Gold : face == Face.Fire ? SignMood.Hot : SignMood.Warm),
+            face == Face.Idle ? SignMood.Cold : stuck || face == Face.Waiting ? SignMood.Halted : face == Face.Ring ? SignMood.Gold : face == Face.Fire ? SignMood.Hot : SignMood.Warm, Still),
             alarm ? Light.Look : watch ? Light.On : Light.Off, stuck ? Light.Look : on || look ? Light.On : Light.Off, Broken ? Light.Look : runs ? Light.On : Light.Off);
     }
 
     /// <summary>Brings the news to the window, the buttons and the taskbar. Only what changed is drawn, and nothing while nobody can see it.</summary>
     void Show(double t, bool live, bool blink, Light eye, Light pot, Light hand)
     {
-        bool hidden = WindowState == FormWindowState.Minimized, active = ActiveForm == this;
+        bool hidden = WindowState == FormWindowState.Minimized, active = Active;
         if (blink)
         {
             // On the taskbar too, also for a hidden window: 1 is the large icon, 0 the small one.
@@ -971,7 +1044,9 @@ public partial class App : Form
 
         bool on = mode == Refine ? player.On : mode == Mimic ? doing.Mode == MacroMode.Playing : watcher.On, tape = doing.Mode == MacroMode.Recording, idle = doing.Mode == MacroMode.Idle, strong = mode != Mimic || on || idle && saved.Length > 0; string words = on ? "Stop" : "Start";
         Color accent = mode == Refine ? Ink.Jade : mode == Mimic ? Ink.Violet : state != null && state.Kind == "Physique" ? Ink.Physique : Ink.Qi;
-        if (start.Text != words) start.Text = start.AccessibleName = words;
+        if (start.Text != words) start.Text = words;
+        start.Key = mode == Refine ? KeyOf(0) : mode == Mimic ? KeyOf(3) : ""; check.Key = KeyOf(1); rec.Key = KeyOf(2);
+        foreach (GlowButton b in new[] { start, check, rec }) { string name = (b == rec && tape ? "Stop Recording" : b.Text) + (b.Key == "" ? "" : ", " + b.Key); if (b.AccessibleName != name) b.AccessibleName = name; }
         start.Glow = on ? Ink.Bad : accent;
         if (start.Strong != strong) { start.Strong = strong; start.Invalidate(); }
         bool can = mode != Mimic || !tape; if (start.Enabled != can) start.Enabled = can;
@@ -980,47 +1055,55 @@ public partial class App : Form
         if (check.Strong != player.LookOnly) { check.Strong = player.LookOnly; check.Invalidate(); }
         if (seconds.Enabled == watcher.On) seconds.Enabled = !watcher.On;
         foreach (TabButton b in tabs) b.Glow = accent;
-        trial.Glow = change.Glow = pin.Glow = accent;
+        trial.Glow = change.Glow = pin.Glow = gear.Glow = back.Glow = accent;
         if (copy.Enabled != story.Lines.Count > 0) copy.Enabled = story.Lines.Count > 0;
-        alerts.Glow = cards.Glow = afk.Glow = seconds.Glow = minutes.Glow = accent;
+        alerts.Glow = cards.Glow = afk.Glow = seconds.Glow = accent;
         bool bad; string discord = DiscordNote(out bad);
         for (int n = 0; n < tabs.Length; n++) tabs[n].Set(page == n, n == Pills ? Made.Length : n == Shelf ? saved.Length : 0, n == Discord && bad);
         if (AccessibleDescription != Note) AccessibleDescription = Note;
 
         if (low)
         {
-            bool bright = t % 1 < .5;
+            bool bright = Still || t % 1 < .5;
             modes[0].Set(mode == 0, eye, eye != Light.Look || bright, eye == Light.Look ? "needs a look" : eye == Light.On ? "running" : "off");
             modes[1].Set(mode == 1, pot, pot != Light.Look || bright, pot == Light.Look ? "needs a look" : pot == Light.On ? "running" : "off");
             modes[2].Set(mode == 2, hand, hand != Light.Look || bright, hand == Light.Look ? "needs a look" : hand == Light.On ? "running" : "off");
             Countdown();
             // At once, because Windows draws everything between two changed parts too.
             if (emblemOld) { emblemOld = false; Invalidate(Area(6, 4, 38, 38)); Update(); }
+            if (Setup) New(1, "settings" + Note + noteBad, SayArea);
+        }
+        if (low && !Setup)
+        {
             string[] facts = Facts();
             New(1, Note + noteBad, NoteArea);
             New(2, mode + (mode == Refine ? Grades : mode == Mimic ? Wave.Count + " " + waveAt + " " + roundsSeen : lookCount + " " + accent), BarArea);
             for (int n = 0; n < 3; n++) New(3 + n, mode + facts[n] + (n == 2 && on), FactArea(n));
-            New(6, mode + " " + page + field + accent + discord + bad + Made.Length + (page == Replay ? rounds.Said + speed.Said + idle : ""), PageArea);
+            New(6, mode + " " + page + field + accent + discord + bad + Made.Length + (page == Replay ? rounds.Said + speed.Said + idle : page == Watching ? seconds.Said + on : ""), PageArea);
             if (page == Logbook && story.Old) story.Invalidate();
         }
-        bool moves = top && (active || live);
-        if (top && New(0, mode + Big + "|" + Small + "|" + Third, RingArea) || moves) Invalidate(RingArea);
+        bool moves = top && !Setup && !Still && (active || live);
+        if (top && !Setup && New(0, mode + Big + "|" + Small + "|" + Third + (Still ? Now0() : ""), RingArea) || moves) Invalidate(RingArea);
 
         // About 30 pictures a second while something happens, and few looks while nobody sees it.
         int next = moves ? (live ? 30 : 50) : emblem.Busy ? 50 : 250;
+        // Without animations one look a second is enough. Only a brew changes faster, and a new key waits until it is let go.
+        if (Still && !(mode == Refine && live) && fresh < 0) next = 1000;
         if (clock.Interval != next) clock.Interval = next;
     }
+    /// <summary>The hotkey for a button, or "" while another program has it.</summary>
+    string KeyOf(int n) { return taken[n] ? "" : HotKey.Name(keys[n]); }
     /// <summary>The controls of the macros. While one runs, nothing of it can be changed.</summary>
     void ShowMacro(bool tape, bool idle)
     {
         if (mode != Mimic) return;
-        string words = tape ? "Stop Recording" : "Record", ask = unsure != null ? "Sure?" : "Delete"; bool strong = tape || idle && saved.Length == 0, can = idle && saved.Length > 0;
-        if (rec.Text != words) rec.Text = rec.AccessibleName = words;
+        string words = tape ? "Stop" : "Record", ask = unsure != null ? "Sure?" : "Delete"; bool strong = tape || idle && saved.Length == 0, can = idle && saved.Length > 0;
+        if (rec.Text != words) rec.Text = words;
         if (rec.Strong != strong) { rec.Strong = strong; rec.Invalidate(); }
         rec.Glow = tape ? Ink.Bad : Ink.Violet; if (rec.Enabled != (tape || idle)) rec.Enabled = tape || idle;
         MacroInfo m = doing.Mode == MacroMode.Playing ? saved.FirstOrDefault(i => i.Name == doing.Name) ?? Chosen : Chosen;
-        picker.Set(m == null ? "No macros yet" : m.Name, m == null ? "" : shelf.About(m), saved.Length > 1);
-        shelf.EmptyMore = "Press " + RecordWords + ", then play in Roblox."; shelf.Set(saved, m == null ? "" : m.Name);
+        picker.Set(m == null ? "No macros yet" : m.Name, m == null ? "" : Span(m.Milliseconds) + ", " + Inputs(m.Inputs), saved.Length > 1);
+        shelf.EmptyMore = "Press Record, then play in Roblox."; shelf.Set(saved, m == null ? "" : m.Name);
         foreach (Control c in new Control[] { picker, rounds, speed, shelf }) if (c.Enabled != idle) c.Enabled = idle;
         foreach (Control c in new Control[] { rename, remove }) if (c.Enabled != can) c.Enabled = can;
         remove.Glow = unsure != null ? Ink.Bad : Ink.Violet; if (remove.Text != ask) { remove.Text = ask; remove.AccessibleName = unsure != null ? "Press again to delete " + unsure : "Delete the Macro"; }
@@ -1034,7 +1117,6 @@ public partial class App : Form
     void Countdown()
     {
         DateTime? next = watcher.NextClick; TimeSpan left = next == null ? TimeSpan.Zero : next.Value - Today();
-        string words = afk.Checked ? "On" : "Off"; if (afk.Text != words) afk.Text = words;
         afk.Words = next == null || !afk.Checked ? "" : state != null && state.ClickFails ? "CANNOT CLICK" : left.Ticks > 0 ? "NEXT " + Clock(left) : "WAITING " + Clock(left + AntiAfk.Patience);
     }
 
@@ -1060,7 +1142,7 @@ public partial class App : Form
             : now.Step == Step.Ring ? Face.Ring : now.Step == Step.Fire ? Face.Fire : now.Step == Step.Skip ? Face.Skip : now.Step == Step.Continue ? Face.Result : Face.Watching;
         switch (face)
         {
-            case Face.Idle: Say("IDLE", "NOT PLAYING", said != "" ? said : "Open a brew in the game, then press " + StartWords + "."); break;
+            case Face.Idle: Say("IDLE", "", said != "" ? said : "Open a brew in the game, then press Start."); break;
             case Face.Stopped: Say("STOPPED", "BY ITSELF", now.StoppedWhy); break;
             case Face.NoEnglish: Say("NO ENGLISH", "ADD IT TO WINDOWS", "Windows cannot read the game's text yet. Add English under Settings > Time & language > Language."); break;
             case Face.Waiting: Say("WAITING", "FOR THE GAME", wasInFront ? "The game is not in front. Click on it to go on." : "Now click on the game."); break;
@@ -1078,7 +1160,6 @@ public partial class App : Form
         noteBad = face == Face.Stopped || face == Face.NoEnglish || face == Face.Waiting || said.StartsWith("Could not") || said.StartsWith("Something");
         SayMore(t);
     }
-    string StartWords { get { return taken[0] ? "Start" : "Start or " + HotKey.Name(keys[0]); } }
     void Say(string big, string small, string note) { Big = big; Small = small; Note = note; }
     bool InJade { get { return now.Ball >= now.ZoneTop && now.Ball <= now.ZoneBottom; } }
     static string Share(int part, int rest) { return part + rest == 0 ? "–" : 100 * part / (part + rest) + "%"; }
@@ -1118,7 +1199,7 @@ public partial class App : Form
         for (int n = 0; n < 4; n++) if (taken[n] = !TakeKey(ids[n] = ++lastId, keys[n])) Put("Error", HotKey.Name(keys[n]) + " is used by another program.", LogKind.Error);
         ShowKeys();
     }
-    protected override void OnHandleDestroyed(EventArgs e) { for (int n = 0; n < 4; n++) if (!taken[n]) DropKey(ids[n]); base.OnHandleDestroyed(e); }
+    protected override void OnHandleDestroyed(EventArgs e) { Spare(MacroMode.Idle); for (int n = 0; n < 4; n++) if (!taken[n]) DropKey(ids[n]); base.OnHandleDestroyed(e); }
     /// <summary>A hotkey in every program. 0x4000: only once while it is held down.</summary>
     internal virtual bool TakeKey(int id, Keys key)
     {
@@ -1131,7 +1212,12 @@ public partial class App : Form
     {
         if (m.Msg == 0x312)
         {
-            int n = Array.IndexOf(ids, (int)m.WParam);
+            int n = Array.IndexOf(ids, (int)m.WParam); Keys more;
+            if (n < 0 && spare.TryGetValue((int)m.WParam, out more))
+            {
+                if (waiting >= 0) { Press(more); return; }
+                foreach (int i in spareFor == MacroMode.Recording ? new[] { 2, 3 } : new[] { 3, 2 }) if (n < 0 && (keys[i] & Keys.KeyCode) == (more & Keys.KeyCode)) n = i;
+            }
             // While a chip waits, a hotkey is only a key. And the press that chose a key does not count as its first use.
             if (n < 0 || waiting < 0 && fresh == n) return;
             if (waiting >= 0) { Press(keys[n]); return; }
@@ -1157,7 +1243,7 @@ public partial class App : Form
         base.OnMouseDown(e);
     }
     /// <summary>The wheel turns the log or the list of the macros, wherever the mouse is on its page.</summary>
-    protected override void OnMouseWheel(MouseEventArgs e) { if (page == Logbook) story.Wheel(e.Delta); if (page == Shelf) { Leave1(); shelf.Wheel(e.Delta); } base.OnMouseWheel(e); }
+    protected override void OnMouseWheel(MouseEventArgs e) { if (Setup) { base.OnMouseWheel(e); return; } if (page == Logbook) story.Wheel(e.Delta); if (page == Shelf) { Leave1(); shelf.Wheel(e.Delta); } base.OnMouseWheel(e); }
     protected override void OnFormClosed(FormClosedEventArgs e) { Leave0(); base.OnFormClosed(e); }
     protected override void Dispose(bool all)
     {
