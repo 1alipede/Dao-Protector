@@ -63,8 +63,6 @@ public class Settings
     public int Rounds = 1, Speed = 100;
     /// <summary>No animations, so that the app uses as little power as possible.</summary>
     public bool Performance;
-    /// <summary>An alert too when the gain gets smaller.</summary>
-    public bool Drops = true;
     public const int MostRounds = 100, LeastSpeed = 50, MostSpeed = 300;
     /// <summary>The hotkeys: Start / Stop and Check View of alchemy, then Record and Play of the macros.</summary>
     public readonly Keys[] Hot = { Keys.F6, Keys.F7, Keys.F8, Keys.F9 };
@@ -76,7 +74,7 @@ public class Settings
         this.file = file; bool[] saved = new bool[4];
         try
         {
-            string[] l = File.ReadAllLines(file); Repeat = l.Contains("repeat on"); Performance = l.Contains("performance on"); Drops = !l.Contains("drops off"); OnTop = l.Contains("top on");
+            string[] l = File.ReadAllLines(file); Repeat = l.Contains("repeat on"); Performance = l.Contains("performance on"); OnTop = l.Contains("top on");
             Mode = Math.Max(0, Array.FindIndex(ModeLines, l.Contains)); Afk = l.Contains("afk on"); Alerts = !l.Contains("alerts off"); Cards = !l.Contains("cards off"); Log = !l.Contains("log off");
             Seconds = Number(l, SecondsLine, LeastSeconds, MostSeconds, Seconds); Minutes = Number(l, MinutesLine, AntiAfk.Least, AntiAfk.Most, Minutes);
             Rounds = Number(l, RoundsLine, 0, MostRounds, Rounds); Speed = Number(l, SpeedLine, LeastSpeed, MostSpeed, Speed); Macro = (l.FirstOrDefault(s => s.StartsWith(MacroLine)) ?? MacroLine).Substring(MacroLine.Length);
@@ -107,7 +105,7 @@ public class Settings
     {
         List<string> l = new List<string> {
             ModeLines[Mode], SecondsLine + Seconds, Afk ? "afk on" : "afk off", MinutesLine + Minutes, Repeat ? "repeat on" : "repeat off", Lines[0] + Hot[0], Lines[1] + Hot[1], Lines[2] + Hot[2], Lines[3] + Hot[3], RoundsLine + Rounds, SpeedLine + Speed,
-            OnTop ? "top on" : "top off", Alerts ? "alerts on" : "alerts off", Cards ? "cards on" : "cards off", Log ? "log on" : "log off", Performance ? "performance on" : "performance off", Drops ? "drops on" : "drops off" };
+            OnTop ? "top on" : "top off", Alerts ? "alerts on" : "alerts off", Cards ? "cards on" : "cards off", Log ? "log on" : "log off", Performance ? "performance on" : "performance off" };
         if (Macro != "") l.Add(MacroLine + Macro);
         if (Ping != "") l.Add(PingLine + Ping);
         if (Link != "") l.Add(LinkLine + Convert.ToBase64String(ProtectedData.Protect(Encoding.UTF8.GetBytes(Link), null, DataProtectionScope.CurrentUser)));
@@ -218,7 +216,6 @@ public partial class App : Form
     readonly Control[][] pages;
     readonly Control[] rows;
     readonly BarButton pin = new BarButton(0), hide = new BarButton(1) { AccessibleName = "Minimize" }, close = new BarButton(2) { AccessibleName = "Close" };
-    internal readonly Toggle drops = new Toggle { AccessibleName = "Gain Drops", Glow = Ink.Qi };
     internal readonly BarButton gear = new BarButton(3) { AccessibleName = "Settings" };
     internal readonly SmallButton back = new SmallButton { Text = "Back", AccessibleName = "Back" };
     internal readonly Toggle calm = new Toggle { AccessibleName = "Performance Mode" };
@@ -346,7 +343,7 @@ public partial class App : Form
         this.sender = sender ?? Webhook.Send; courier = new Courier(this.sender);
         pages = new[] { new Control[] { game, repeat }, new Control[0], new Control[] { link, change, ping, alerts, cards }, new Control[] { seconds, afk }, new Control[] { story, copy },
             new Control[] { picker, rounds, speed }, new Control[] { shelf, rename, remove } };
-        rows = new Control[] { back, calm, minutes, drops, chips[0], chips[1], record, chips[2], chips[3] };
+        rows = new Control[] { back, calm, minutes, chips[0], chips[1], record, chips[2], chips[3] };
         this.player = player; this.watcher = watcher; this.macro = macro;
         settings = new Settings(file ?? Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "settings.txt"));
         keys = settings.Hot; mode = settings.Mode;
@@ -364,7 +361,7 @@ public partial class App : Form
         (settings.Repeat ? repeat : game).Checked = true; player.Repeat = settings.Repeat;
         seconds.Number = settings.Seconds; minutes.Number = settings.Minutes; afk.Checked = settings.Afk;
         link.Text = settings.Link; ping.Text = settings.Ping; alerts.Checked = settings.Alerts; cards.Checked = settings.Cards; record.Checked = settings.Log;
-        calm.Checked = settings.Performance; Perform(); drops.Checked = settings.Drops;
+        calm.Checked = settings.Performance; Perform();
         rounds.Number = settings.Rounds == 0 ? Settings.MostRounds + 1 : settings.Rounds; speed.Number = settings.Speed;
         // The game comes to the front for the click too, and a macro must not take that for the user.
         macro.Visited = () => watcher.Visiting;
@@ -376,7 +373,6 @@ public partial class App : Form
         tip.SetToolTip(hide, "Minimize"); tip.SetToolTip(close, "Close");
         tip.SetToolTip(gear, "Settings"); tip.SetToolTip(back, "Back to the app. Esc does the same.");
         Hint(calm, "Turns off all animations, so that the app uses as little power as possible.\nThe watch, alchemy and the macros work exactly the same.");
-        Hint(drops, "An alert when your Qi or Physique gain gets smaller, for example when a boost or a pill runs out.\nIt works only while Alerts is on, on the Discord page.");
         Hint(check, "Shows for 15 seconds what it sees. It presses nothing.");
         Hint(game, "You start each brew. It plays the rings and the fire."); Hint(repeat, "Refines again until the herbs run out.");
         foreach (KeyChip c in chips) Hint(c, "Works in every window. Click it, then press the new key.");
@@ -425,7 +421,6 @@ public partial class App : Form
         cards.CheckedChanged += (s, e) => { settings.Cards = cards.Checked; Reach(); testNote = ""; Save(); Tick(); };
         gear.Click += (s, e) => Gear(!Setup); back.Click += (s, e) => Gear(false);
         calm.CheckedChanged += (s, e) => { settings.Performance = calm.Checked; Perform(); Save(); Tick(); };
-        drops.CheckedChanged += (s, e) => { settings.Drops = drops.Checked; Reach(); Save(); Tick(); };
         pin.Click += (s, e) => Pin();
         hide.Click += (s, e) => WindowState = FormWindowState.Minimized;
         close.Click += (s, e) => Close();
@@ -564,7 +559,7 @@ public partial class App : Form
         {
             Say(s.Gain != null ? s.Gain.Split(' ')[0] : s.Seen || s.Kind != null ? "TRAINING" : "WAITING", s.Kind != null ? s.Kind.ToUpperInvariant() : s.Seen ? "GAIN SEEN" : "FOR A GAIN", s.Text);
             // The ring says how much and of what.
-            if (s.Gain != null && Note.StartsWith("Cultivating")) Note = s.Dropped ?? "Cultivating.";
+            if (s.Gain != null && Note.StartsWith("Cultivating")) Note = "Cultivating.";
             if (s.Gain != null) Third = quiet < 3 ? "NOW" : Long(quiet) + " AGO";
             noteBad = s.Text.StartsWith("Could not");
         }
@@ -895,7 +890,7 @@ public partial class App : Form
     /// <summary>Where the pill cards and the alerts go, or "" for nowhere.</summary>
     string CardGoal { get { return settings.Cards ? settings.Link : ""; } }
     string AlertGoal { get { return settings.Alerts ? settings.Link : ""; } }
-    void Reach() { courier.Link = CardGoal; watcher.Link = AlertGoal; watcher.Ping = settings.Ping; watcher.Drops = settings.Alerts && settings.Drops; drops.Enabled = settings.Alerts; drops.Text = settings.Drops ? "On" : "Off"; drops.Words = settings.Alerts ? "" : "NEEDS ALERTS"; }
+    void Reach() { courier.Link = CardGoal; watcher.Link = AlertGoal; watcher.Ping = settings.Ping; }
 
     /// <summary>The link or the ID was typed. "" when it is wrong, and then it is not used.</summary>
     void Typed(ref string saved, string good)

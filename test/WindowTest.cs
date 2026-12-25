@@ -75,7 +75,6 @@ class Gaze : IWatcher
     public int Seconds { get; set; }
     public string Link { get; set; }
     public string Ping { get; set; }
-    public bool Drops { get; set; }
     public bool Visit;
     public bool Visiting { get { return Visit; } }
     public void KeepAwake(bool on, int minutes) { Awake = on + " " + minutes; }
@@ -260,7 +259,7 @@ static class WindowTest
             // Only the pictures.
             if (args.Length > 0 && args[0] == "dots") { WholeDots(); Console.WriteLine(good + " good, " + bad + " bad"); return bad; }
             if (args.Length > 0 && args[0] == "pictures") { foreach (int size in args.Length > 1 ? args.Skip(1).Select(int.Parse) : new[] { 100, 150, 200 }) Pictures(size); Console.WriteLine(good + " good, " + bad + " bad"); return bad + errors; }
-            SettingsSurvive(); Buttons(); Modes(); Badges(); Cultivate(); KeepAwake(); Together(); Left(); Alerts(); LinkRow(); Story(); Allowed(); HotKeys(); Rebind(); Macros(); Recorder(); Rounds(); OneAtATime(); LongWait(); StopKeys(); MacroKeys(); MacroSettings(); Settings0(); Drops(); Performance(); Shelf(); CheckView(); Notes(); Counts(); Hidden.Ghost = true; Minimized(); Parts(); StoryCost(); Cost(); MacroCost(); PerformanceCost(); Hidden.Ghost = false; Closing(); Covered(); OnlyOne(); Sizes(); Controls();
+            SettingsSurvive(); Buttons(); Modes(); Badges(); Cultivate(); KeepAwake(); Together(); Left(); Alerts(); LinkRow(); Story(); Allowed(); HotKeys(); Rebind(); Macros(); Recorder(); Rounds(); OneAtATime(); LongWait(); StopKeys(); MacroKeys(); MacroSettings(); Settings0(); Performance(); Shelf(); CheckView(); Notes(); Counts(); Hidden.Ghost = true; Minimized(); Parts(); StoryCost(); Cost(); MacroCost(); PerformanceCost(); Hidden.Ghost = false; Closing(); Covered(); OnlyOne(); Sizes(); Controls();
             Links(); Cards(); Sending(); Internet(); WholeDots(); PillsInWindow();
             foreach (int size in new[] { 100, 150, 200 }) Pictures(size);
         }
@@ -707,8 +706,8 @@ static class WindowTest
         foreach (int mode in new[] { App.Cultivate, App.Refine, App.Mimic }) using (Hidden a = OpenMacro("Farm Loop"))
         {
             a.Go(mode); a.gear.PerformClick(); Is(a.Setup, "the gear opens the settings");
-            Control[] all = a.Controls.Cast<Control>().Where(c => c.Visible).ToArray(); string names = string.Join(", ", new Control[] { a.back, a.calm, a.chips[0], a.chips[1], a.chips[2], a.chips[3], a.minutes, a.drops, a.record, a.gear }.Where(c => !all.Contains(c)).Select(c => c.AccessibleName));
-            Same(names, "", "everything of the page is there"); Same(all.Length, 13, "and nothing of the pages below: " + string.Join(", ", all.Select(c => c.AccessibleName)));
+            Control[] all = a.Controls.Cast<Control>().Where(c => c.Visible).ToArray(); string names = string.Join(", ", new Control[] { a.back, a.calm, a.chips[0], a.chips[1], a.chips[2], a.chips[3], a.minutes, a.record, a.gear }.Where(c => !all.Contains(c)).Select(c => c.AccessibleName));
+            Same(names, "", "everything of the page is there"); Same(all.Length, 12, "and nothing of the pages below: " + string.Join(", ", all.Select(c => c.AccessibleName)));
             foreach (Control c in all) { Is(a.ClientRectangle.Contains(c.Bounds), "is inside the window: " + c.AccessibleName); foreach (Control d in all) if (c != d) Is(!c.Bounds.IntersectsWith(d.Bounds), c.AccessibleName + " does not touch " + d.AccessibleName); }
             HashSet<Control> seen = new HashSet<Control>(); Control at = a.back; for (int n = 0; n < 70; n++) { if (at.Visible) seen.Add(at); at = a.GetNextControl(at, true) ?? a.GetNextControl(null, true); } Same(seen.Count, all.Length, "the keyboard reaches everything in the settings");
             a.back.PerformClick(); Is(!a.Setup && a.start.Visible && a.modes[2].Visible && !a.calm.Visible && a.mode == mode, "Back closes them, and the page before is there again");
@@ -726,22 +725,6 @@ static class WindowTest
         Hidden.Taken.Add(Keys.F6); using (Hidden a = Open()) { a.Tick(); Same(a.start.Key + "," + a.check.Key, ",F7", "a key that is taken is not promised"); Is(a.Note.Contains("in the settings"), "says where to choose another one: " + a.Note); a.Close(); } Hidden.Taken.Clear();
         // Nothing got lost: what moved to the settings still works and is saved.
         using (Hidden a = OpenWatch()) { a.gear.PerformClick(); a.minutes.Number = 7; Key(a.minutes, Keys.Right); a.record.Checked = false; Settings s = new Settings(file); Is(s.Minutes == 8 && !s.Log && a.G.Awake == "False 8" && a.P.Log == null, "the clicks and the log are set here"); a.Close(); }
-    }
-
-    /// <summary>The alert when the gain gets smaller. It is one of the alerts, so without them it does nothing.</summary>
-    static void Drops()
-    {
-        using (Hidden a = OpenWatch())
-        {
-            Is(a.drops.Checked && a.G.Drops, "on at first, and with an old file"); a.gear.PerformClick(); a.drops.Checked = false; Is(!a.G.Drops && !new Settings(file).Drops, "off, at once, and saved"); a.drops.Checked = true; Is(a.G.Drops && new Settings(file).Drops, "on again");
-            a.back.PerformClick(); a.alerts.Checked = false; Is(!a.G.Drops && !a.drops.Enabled && a.drops.Checked && new Settings(file).Drops, "without alerts it cannot work, and the choice stays"); a.alerts.Checked = true; Is(a.G.Drops && a.drops.Enabled, "with alerts it works again"); a.drops.Checked = false; a.Close();
-        }
-        using (Hidden a = Open(1, file)) { Is(!a.drops.Checked && !a.G.Drops, "off survives"); a.Close(); }
-        using (Hidden a = OpenWatch())
-        {
-            a.start.PerformClick(); State s = new State { Seen = true, View = View.Gain, Kind = "Qi", Gain = "+13.7T Qi", LastGain = a.Today(), Text = "Cultivating: +13.7T Qi. It was +41.2T before.", Dropped = "Qi gain dropped from +41.2T to +13.7T." };
-            Look(a, s); Is(a.Note.StartsWith(s.Dropped), "the window tells it too: " + a.Note); s.Dropped = null; s.Text = "Cultivating: +13.7T Qi"; Look(a, s); Is(a.Note.StartsWith("Cultivating."), "and only for a while: " + a.Note); a.Close();
-        }
     }
 
     /// <summary>The whole window as one number. The same number means the same picture.</summary>
@@ -1549,7 +1532,7 @@ static class WindowTest
         PictureOf(size, "still-watching", a => { a.calm.Checked = true; Play(a); a.After(1.3); }); PictureOf(size, "still-fire", a => { a.calm.Checked = true; Play(a); Fire(a, .45); });
         PictureOf(size, "still-macro", a => { a.calm.Checked = true; a.M.With("Farm Loop"); a.Go(App.Mimic); a.rounds.Number = 10; a.start.PerformClick(); a.M.See = Turn(3, 10, 15000); a.After(1); });
         PictureOf(size, "settings-key", a => { a.Gear(true); a.chips[2].PerformClick(); });
-        PictureOf(size, "settings", a => a.Gear(true)); PictureOf(size, "settings-alerts-off", a => { a.alerts.Checked = false; a.Gear(true); a.calm.Checked = true; });
+        PictureOf(size, "settings", a => a.Gear(true)); PictureOf(size, "settings-calm", a => { a.Gear(true); a.calm.Checked = true; });
         PictureOf(size, "key-waiting", a => Chip(a, 0));
         PictureOf(size, "key-changed", a => Choose(a, 0, Keys.F8));
         PictureOf(size, "key-refused", a => Choose(a, 0, Keys.G));

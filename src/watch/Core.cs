@@ -171,23 +171,6 @@ namespace Cultivation
             string end = Endings.First(e => string.Equals(e, m.Groups[at + 2].Value, StringComparison.OrdinalIgnoreCase));
             return "+" + m.Groups[at].Value + (m.Groups[at + 1].Success ? "." + m.Groups[at + 1].Value : "") + end + " " + kind;
         }
-        /// <summary>How much of the first gain is left with the second one, such as 0.33, or null when nobody can say.</summary>
-        public static double? Left(string from, string to)
-        {
-            double a, b; string first = Parts(from, out a), second = Parts(to, out b);
-            if (first == second) return b / a;
-            int x = Array.IndexOf(Endings, first), y = Array.IndexOf(Endings, second), odd = Array.IndexOf(Endings, "Qd");
-            // Some games write the one after T as Qd, others the one after Qa. All others are 1000 times the one before.
-            if (x < 0 || y < 0 || x == odd || y == odd) return null;
-            return b / a * Math.Pow(1000, y - x);
-        }
-        /// <summary>From a gain as Exact gives it: the ending, and the number before it.</summary>
-        static string Parts(string gain, out double number)
-        {
-            Match m = Regex.Match(gain, @"^\+([\d.]+)([A-Za-z]+)");
-            double.TryParse(m.Groups[1].Value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out number);
-            return m.Groups[2].Value;
-        }
         /// <summary>A line from a cleaned row. The reader likes to put dots into the wide letters: "S.x".</summary>
         public static string Row(string line) { return Regex.Replace(line, @"s[\W_]*x", "Sx", RegexOptions.IgnoreCase); }
         /// <summary>Only the number of such a line, or null when it is not clear. A gap in it stands for a letter that was lost.</summary>
@@ -233,81 +216,6 @@ namespace Cultivation
             if (last.Count > Close) last.RemoveAt(0);
             IGrouping<string, string> most = last.Where(g => g != null).GroupBy(g => g).OrderByDescending(g => g.Count()).ThenByDescending(g => last.LastIndexOf(g.Key)).FirstOrDefault();
             if (most != null && most.Count() >= (Gain == null ? First : Change)) Gain = most.Key;
-        }
-    }
-
-    /// <summary>The gain got smaller, for example from +41.2T to +13.7T.</summary>
-    public class Drop { public string Kind, From, To; public double Left; }
-
-    /// <summary>Finds out when the gain gets smaller and stays so, because then a boost or a pill has probably run out.</summary>
-    public class DropCheck
-    {
-        /// <summary>A gain counts when it was there for so many seconds. Only the tests change it.</summary>
-        public static double Time = 25;
-        /// <summary>One that looks like the old gain with a wrong or lost letter needs this many times as long.</summary>
-        const double Longer = 2.4;
-        /// <summary>After a pause as long as this, the old gain means nothing any more.</summary>
-        static readonly TimeSpan Forget = TimeSpan.FromMinutes(10);
-        const int Looks = 15;
-
-        class Reading { public double At; public string Gain; public bool Word; }
-        /// <summary>Qi or Physique.</summary>
-        class One
-        {
-            /// <summary>The gain that counts, or null.</summary>
-            public string Usual;
-            public DateTime Seen;
-            /// <summary>Seconds of training. It stands still in a pause.</summary>
-            public double Clock;
-            public readonly List<Reading> Last = new List<Reading>();
-        }
-        readonly Dictionary<string, One> all = new Dictionary<string, One>();
-
-        /// <summary>For each look that showed a gain. `kind`: Qi or Physique, for a line without the word. Gives a drop once, otherwise null.</summary>
-        public Drop Look(DateTime now, string line, string kind)
-        {
-            string word = Popups.Kind(line);
-            // Another word than so far: a mistake, or the change from Qi to Physique. The next look decides.
-            if (kind == null || word != null && word != kind) return null;
-            One one;
-            if (!all.TryGetValue(kind, out one) || now - one.Seen > Forget) all[kind] = one = new One { Seen = now };
-            one.Clock += Math.Max(0, Math.Min(5, (now - one.Seen).TotalSeconds)); one.Seen = now;
-            one.Last.Add(new Reading { At = one.Clock, Gain = Popups.Exact(line, kind), Word = word != null });
-            while (one.Last.Count > 3 * Looks && one.Clock - one.Last[1].At > Longer * Time) one.Last.RemoveAt(0);
-
-            string gain = Stays(one, Time);
-            if (gain == null || gain == one.Usual) return null;
-            if (one.Usual != null && (Alike(one.Usual, gain) || Alike(gain, one.Usual)) && Stays(one, Longer * Time) != gain) return null;
-            double? left = one.Usual == null ? null : Popups.Left(one.Usual, gain);
-            if (left == null || left >= 1) { one.Usual = gain; return null; }
-            // The usual gain stays, so that several small steps add up.
-            if (left > .9) return null;
-            Drop drop = new Drop { Kind = kind, From = one.Usual.Split(' ')[0], To = gain.Split(' ')[0], Left = left.Value };
-            one.Usual = gain;
-            return drop;
-        }
-
-        /// <summary>The gain that most of the looks in the last so many seconds agree on, or null.</summary>
-        static string Stays(One one, double seconds)
-        {
-            // Slow looks: more seconds, but never fewer looks.
-            int least = Math.Min(Looks, (int)(seconds * .6)), from = one.Last.Count - 1;
-            while (from > 0 && (one.Last.Count - from < least || one.Clock - one.Last[from].At < seconds)) from--;
-            List<Reading> last = one.Last.Skip(from).ToList();
-            IGrouping<string, Reading> most = last.Where(l => l.Gain != null).GroupBy(l => l.Gain).OrderByDescending(g => g.Count()).FirstOrDefault();
-            if (last.Count < least || most == null || most.Last().At - most.First().At < seconds * .85 || most.Count() < last.Count * .6) return null;
-            // While the word is missing, the number can belong to the other one.
-            if (most.Count(l => l.Word) * 2 < most.Count()) return null;
-            // The usual gain is hardly ever read by mistake, so it is still there.
-            return most.Key != one.Usual && last.Count(l => l.Gain != null && l.Gain == one.Usual) > 1 ? null : most.Key;
-        }
-
-        /// <summary>Only one letter is different, or some are lost: 41.2 and 11.2, or 41.2 and 1.2. The reader makes such mistakes, and over water it can make the same one for a while.</summary>
-        static bool Alike(string a, string b)
-        {
-            if (a.Length == b.Length) return a.Where((c, n) => c != b[n]).Count() == 1;
-            int at = 0; foreach (char c in a) if (at < b.Length && b[at] == c) at++;
-            return at == b.Length;
         }
     }
 

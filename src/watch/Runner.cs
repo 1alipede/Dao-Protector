@@ -71,8 +71,6 @@ namespace Cultivation
                 ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
                 HttpWebRequest r = (HttpWebRequest)WebRequest.Create(link);
                 r.Method = "POST"; r.UserAgent = "DaoProtector/1.0"; r.Timeout = shot == null ? 15000 : 30000;
-                // Windows allows two at a time, so a message that hangs could hold the next one back.
-                r.ServicePoint.ConnectionLimit = 10;
                 string mark = "watcher" + Guid.NewGuid().ToString("N");
                 r.ContentType = shot == null ? "application/json" : "multipart/form-data; boundary=" + mark;
                 byte[] data = shot == null ? Encoding.UTF8.GetBytes(body) : Form(body, shot, mark);
@@ -91,18 +89,6 @@ namespace Cultivation
             }
             // Such as a connection that is cut in the middle.
             catch (Exception) { return "The message could not be sent to Discord."; }
-        }
-
-        /// <summary>How much is left, in words.</summary>
-        public static string About(double left)
-        {
-            foreach (var p in new[] { new { Of = 2 / 3.0, Word = "two thirds" }, new { Of = .5, Word = "half" }, new { Of = 1 / 3.0, Word = "a third" }, new { Of = .25, Word = "a quarter" }, new { Of = .2, Word = "a fifth" }, new { Of = .1, Word = "a tenth" } })
-                if (Math.Abs(left - p.Of) < .02) return "about " + p.Word + " of before";
-            return left < .01 ? "less than 1% of before" : "about " + Math.Round(left * 100) + "% of before";
-        }
-        public static string Fell(Drop d, string ping)
-        {
-            return Webhook.Body("📉 " + d.Kind + " Gain Dropped", "From **" + d.From + "** to **" + d.To + "**, " + About(d.Left) + ". A boost or pill may have run out.", 0xFAA61A, ping);
         }
 
         public static string Message(Alert alert, bool disconnected, string lastGain, DateTime lastAt, int seconds, string ping)
@@ -124,8 +110,6 @@ namespace Cultivation
     public class State
     {
         public string Text = "", Gain, Kind;
-        /// <summary>For a minute after the gain got smaller: "Qi gain dropped from +41.2T to +13.7T." Otherwise null.</summary>
-        public string Dropped;
         /// <summary>`Seen`: this look showed a gain.</summary>
         public bool Good, Alerted, Seen;
         public View View = View.NoGain;
@@ -148,9 +132,6 @@ namespace Cultivation
         /// <summary>`Body`: the text for a Discord ID to ping.</summary>
         class Message { public Func<string, string> Body; public Shot Shot; }
 
-        /// <summary>Milliseconds until a message that did not arrive is tried again. Only the tests change it.</summary>
-        public static int Again = 15000;
-
         readonly string process;
         readonly int seconds;
         readonly Action<State> tell;
@@ -158,7 +139,7 @@ namespace Cultivation
         readonly Func<IntPtr, Func<bool>, bool> click;
         readonly ManualResetEvent stop = new ManualResetEvent(false);
         /// <summary>Asked at every look, from the thread of this.</summary>
-        public Func<bool> Alchemy = () => false, Brewing = () => false, Drops = () => true;
+        public Func<bool> Alchemy = () => false, Brewing = () => false;
         /// <summary>Off until the window turns it on. It can change while this runs.</summary>
         public readonly AntiAfk Afk = new AntiAfk();
         bool brewed;
@@ -205,7 +186,6 @@ namespace Cultivation
                 Watch watch = new Watch(DateTime.Now, TimeSpan.FromSeconds(seconds));
                 LossCheck loss = new LossCheck();
                 Steady steady = new Steady();
-                DropCheck falls = new DropCheck(); Drop drop = null; DateTime dropped = DateTime.MinValue;
                 int alerts = 0;
                 using (GameWindow game = new GameWindow(process))
                     do
@@ -251,21 +231,13 @@ namespace Cultivation
                             DateTime at = watch.LastGain; bool gone = lost || loss.Sure;
                             Send(who => Sender.Message(alert, gone, lastGain, at, seconds, who), last == null ? null : Picture(last, hidden || DateTime.Now - taken > TimeSpan.FromSeconds(5) ? "The last picture I took, at " + taken.ToString("h:mm:ss tt", System.Globalization.CultureInfo.InvariantCulture) : null), alert == Alert.Back);
                         }
-                        // Looked for also while it is switched off, so that switching it on brings no old news.
-                        Drop fell = seen != null && !held ? falls.Look(DateTime.Now, seen, steady.Kind) : null;
-                        if (fell != null && Drops())
-                        {
-                            drop = fell; dropped = DateTime.Now; alerts++;
-                            Mention(who => Sender.Fell(fell, who), last == null ? null : Picture(last, null));
-                        }
-                        if (!Drops() || DateTime.Now - dropped > TimeSpan.FromMinutes(1)) drop = null;
                         KeepAwake();
                         int quiet = (int)(DateTime.Now - watch.Since).TotalSeconds;
                         string alertText = held ? null : AboutAlert(watch.Alerted);
                         string text = held ? "Paused while alchemy is on." : trouble != null ? trouble : view == View.Closed ? "Roblox is not open." : view == View.Minimized ? "Roblox is minimized. Open its window."
-                            : seen != null || lastGain != null && DateTime.Now - watch.LastGain < TimeSpan.FromSeconds(5) ? (lastGain == null ? "Cultivating." : "Cultivating: " + lastGain + (drop == null || lastGain != drop.To + " " + drop.Kind ? "" : ". It was " + drop.From + " before."))
+                            : seen != null || lastGain != null && DateTime.Now - watch.LastGain < TimeSpan.FromSeconds(5) ? (lastGain == null ? "Cultivating." : "Cultivating: " + lastGain)
                             : loss.Sure ? "Roblox lost its connection." : watch.Alerted ? "Not cultivating." : "No gain seen for " + quiet + " seconds.";
-                        tell(new State { Text = alertText == null ? text : text + " " + alertText, Good = !held && !hidden && !loss.Sure && quiet < 5 && alertText == null, View = view, Gain = lastGain, Kind = steady.Kind, Dropped = drop == null ? null : drop.Kind + " gain dropped from " + drop.From + " to " + drop.To + ".",
+                        tell(new State { Text = alertText == null ? text : text + " " + alertText, Good = !held && !hidden && !loss.Sure && quiet < 5 && alertText == null, View = view, Gain = lastGain, Kind = steady.Kind,
                             LastGain = watch.Since, Alerted = watch.Alerted && !held, Alerts = alerts, Seen = seen != null, NextClick = Afk.Next, ClickFails = Afk.Fails, Held = held });
                     } while (!stop.WaitOne(1000));
             }
@@ -318,21 +290,6 @@ namespace Cultivation
             }
         }
 
-        /// <summary>For the smaller gain, which matters less than the other alerts. It goes its own way, so it never takes the place of one, and none waits for it.
-        /// Without a link it is only shown, and a link that comes later does not get it.</summary>
-        void Mention(Func<string, string> body, Shot shot)
-        {
-            new Thread(() =>
-            {
-                for (int n = 0; n < 20; n++)
-                {
-                    string to, text;
-                    lock (gate) { if (Stopped || !Drops() || link == "") return; to = link; text = body(ping); }
-                    if (post(to, text, shot) == null || stop.WaitOne(Again)) return;
-                }
-            }) { IsBackground = true, Name = "Drop" }.Start();
-        }
-
         /// <summary>The alert is over without a word. If it did not arrive yet, it never will.</summary>
         void Forget() { lock (gate) { newest++; open = null; unsent = null; arrived = false; } }
 
@@ -354,7 +311,7 @@ namespace Cultivation
                         unsent = bad; arrived = bad == null;
                         if (arrived) { open = null; return; }
                     }
-                    if (stop.WaitOne(Again)) return;
+                    if (stop.WaitOne(15000)) return;
                 }
             });
         }
