@@ -82,7 +82,7 @@ The app is not signed, so Windows may show a warning when you open it for the fi
 
 ## The Window
 
-**Cultivation** and **Alchemy** at the top switch between the two parts. **Start** and **Stop** belong to the part that is open, and the other one goes on. The badge on each of the two buttons shows how it is doing: gray is off, in color is running, and blinking red needs a look.
+**Cultivation**, **Alchemy** and **Macro** at the top switch between the three parts. **Start** and **Stop** belong to the part that is open, and the others go on. The sign on each of the three buttons shows how it is doing: gray is off, in color is running, and red needs a look.
 
 | Ring | For Cultivation | For Alchemy |
 |---|---|---|
@@ -92,11 +92,23 @@ The app is not signed, so Windows may show a warning when you open it for the fi
 | **Gold** | Roblox is minimized | Plays a ring, or shows the result |
 | **Red** | You stopped, or Roblox closed or disconnected | |
 
-The bars below the ring show the newest look or the newest grade on the right. For Cultivation, a high bar is a look with a gain. For Alchemy, gold is Perfect, green is Good and red is a Miss.
+The bars below the ring show the newest look or the newest grade on the right. For Cultivation, a high bar is a look with a gain. For Alchemy, gold is Perfect, green is Good and red is a Miss. For a macro, each bar is one round, or shows how much you do while you record.
+
+On the **Macro** tab the ring is violet. It shows how far the macro is, or the time of the recording.
 
 While Cultivation watches, energy in the color of the ring turns inside it: blue for Qi, orange for Physique.
 
-Cultivation has the pages **Watch** and **Discord**. Alchemy has **Play**, **Pills**, **Log** and **Discord**. Rest the mouse on a button, a switch or a slider to read what it does.
+Cultivation has the pages **Watch** and **Discord**. Alchemy has **Play**, **Pills**, **Log** and **Discord**. Macro has **Play** and **Macros**. A big button shows its key next to its name. Rest the mouse on a button, a switch or a slider to read what it does.
+
+### Settings
+
+The gear next to the pin opens the settings:
+
+- **Performance Mode** turns off all animations. The window then changes only when there is something new to show, so it needs less power. The parts themselves work the same.
+- **Anti AFK Clicks Every** sets the time between two clicks of Anti AFK.
+- **Gain Drops** is the alert for a gain that got smaller. It needs **Alerts** switched on.
+- **Log** switches the log of alchemy on or off.
+- **Change** next to a key lets you choose another one.
 
 ### The Emblem
 
@@ -136,7 +148,7 @@ While you stay stopped, it reminds you every 5 minutes, up to 3 times. Without a
 
 ### Anti AFK
 
-Off until you turn it on. Choose 1 to 18 minutes at **Right-Click Every**.
+Off until you turn it on. Choose 1 to 18 minutes at **Anti AFK Clicks Every** in the settings.
 
 - It uses a **right-click**, because a left click could press a button in the game.
 - The first click comes about a minute after it starts, because the app cannot know how long the game was idle before.
@@ -186,7 +198,7 @@ The **Log** page shows what alchemy does, with the newest line at the bottom:
 - **Runs:** when alchemy started and stopped, and why. Also each brew, the fire, each pill, **Check View**, and whether the game is in front.
 - **Errors:** for example a pill card that Discord did not take.
 
-The switch on the page turns the log on and off. It is on at first. Turn the mouse wheel to look back. **Copy** puts all lines on the clipboard.
+A switch in the settings turns the log on and off. It is on at first. Turn the mouse wheel to look back. **Copy** puts all lines on the clipboard.
 
 The app keeps the last 500 lines, only in its memory and only until it closes. It writes them to no file and sends them to nobody. Webhook links, folders and your Windows user name are replaced with **(hidden)**, so you can share the lines when you ask for help.
 
