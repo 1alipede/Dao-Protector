@@ -252,7 +252,8 @@ namespace Cultivation
             brewed = brews;
             if (!Afk.On) return;
             IntPtr h = GameWindow.Find(process);
-            if (!Mouse.CanSee(h)) return;
+            if (h == IntPtr.Zero) return;
+            // The click opens a minimized game and minimizes it again before it returns, so no look ever sees it open.
             if (Mouse.Playing(h)) Afk.Used(DateTime.Now);
             else if (Afk.Due(DateTime.Now, Mouse.Quiet()))
             {

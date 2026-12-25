@@ -236,6 +236,31 @@ static class EmblemTest
         File.WriteAllText(Path.Combine(folder, "card-finished.json"), global::Webhook.Card(some.Concat(new[] { other, some[1] }).ToArray(), "81%", TimeSpan.FromMinutes(71), true, "'Refine again' is greyed out (out of herbs, or inventory full?)."));
     }
 
+    /// <summary>The energy in the ring of the cultivation.</summary>
+    static void Energy()
+    {
+        Color c = Color.FromArgb(255, 112, 61); const int Size = 303; Swirl s = new Swirl();
+        Func<double, double, int[]> look = (degrees, bright) =>
+        {
+            Bitmap b = s.Turned(Size, c, degrees, bright); BitmapData d = b.LockBits(new Rectangle(0, 0, Size, Size), ImageLockMode.ReadOnly, PixelFormat.Format32bppPArgb);
+            int[] p = new int[Size * Size]; Marshal.Copy(d.Scan0, p, 0, p.Length); b.UnlockBits(d); return p;
+        };
+        Func<int, int> alpha = p => (p >> 24) & 255; Func<int[], double> sum = p => p.Average(v => (double)alpha(v));
+        int[] still = look(0, 1), quarter = look(90, 1);
+        double off = 0; for (int y = 1; y < Size - 1; y++) for (int x = 1; x < Size - 1; x++) off = Math.Max(off, Math.Abs(alpha(still[y * Size + x]) - alpha(quarter[x * Size + Size - 1 - y])));
+        Check(off <= 3, "swirl: a quarter turn clockwise moves each pixel to its place, off by " + off);
+        Check(Enumerable.Range(0, 12).All(n => Math.Abs(sum(look(n * 37, 1)) / sum(still) - 1) < .03), "swirl: as bright at every angle");
+        Check(Enumerable.Range(0, 24).All(n => { int[] p = look(n * 15 + 7, 1); return alpha(p[0]) == 0 && alpha(p[Size * Size - 1]) == 0 && Enumerable.Range(0, Size * Size).Where(i => Math.Sqrt(Math.Pow(i % Size - 151, 2) + Math.Pow(i / Size - 151, 2)) < 58).All(i => alpha(p[i]) < 12); }), "swirl: nothing behind the words or in the corners");
+        Check(still.Concat(look(33, .5)).All(p => ((p >> 16) & 255) <= alpha(p) && ((p >> 8) & 255) <= alpha(p) && (p & 255) <= alpha(p)), "swirl: colors that Windows can draw");
+        Check(Math.Abs(sum(look(0, .5)) / sum(still) - .5) < .03 && sum(look(0, 0)) == 0, "swirl: half as bright, and dark");
+        Check(sum(still) > 15, "swirl: there is something to see, " + sum(still));
+        foreach (int size in new[] { 202, 303, 404 }) s.Turned(size, c, 5, 1);
+        System.Diagnostics.Stopwatch w = System.Diagnostics.Stopwatch.StartNew(); double best = 99;
+        for (int n = 0; n < 60; n++) { w.Restart(); s.Turned(404, c, n, 1); best = Math.Min(best, w.Elapsed.TotalMilliseconds); }
+        Console.WriteLine("swirl at 200 %: " + best.ToString("0.0") + " ms"); Check(best < 5, "swirl: cheap enough, " + best + " ms");
+        s.Dispose();
+    }
+
     static int Main(string[] a)
     {
         if (a.Length > 1 && a[0] == "moods")
@@ -249,7 +274,7 @@ static class EmblemTest
         if (a.Length > 1 && a[0] == "messages") { Messages(a[1]); return 0; }
         if (a.Length > 1 && a[0] == "sheet") { Sheet(a[1]); return 0; }
         if (a.Length > 1 && a[0] == "icon") { Emblem.SaveIcon(a[1]); return 0; }
-        EverySize(); Art(); Moods(); Changes(); Icons(); Cheap(); File_();
+        EverySize(); Art(); Moods(); Changes(); Icons(); Cheap(); Energy(); File_();
         Console.WriteLine(all - bad + " of " + all + " passed");
         return bad == 0 ? 0 : 1;
     }

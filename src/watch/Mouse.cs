@@ -28,13 +28,18 @@ namespace Cultivation
         [DllImport("user32.dll")] static extern int GetSystemMetrics(int what);
         [DllImport("user32.dll")] static extern void mouse_event(uint what, int x, int y, uint data, UIntPtr extra);
 
+        [StructLayout(LayoutKind.Sequential)] struct Placement { public int Size, Flags, Show; public Point Min, Max; public Box Normal; }
+        [DllImport("user32.dll")] static extern bool GetWindowPlacement(IntPtr h, ref Placement p);
+        [DllImport("user32.dll")] static extern bool ShowWindowAsync(IntPtr h, int how);
+        [DllImport("user32.dll")] static extern IntPtr SendMessageTimeout(IntPtr h, uint m, IntPtr w, IntPtr l, uint how, uint ms, out IntPtr answer);
+
         static uint Still() { LastInput i = new LastInput { Size = 8 }; return GetLastInputInfo(ref i) ? unchecked((uint)Environment.TickCount - i.Time) : 0; }
         static bool Over(IntPtr h, Point p) { return GetAncestor(WindowFromPoint(p), 2) == h; }
 
         public static bool CanSee(IntPtr h) { return h != IntPtr.Zero && !IsIconic(h); }
 
         /// <summary>Someone, or an auto clicker, uses the game right now.</summary>
-        public static bool Playing(IntPtr h) { Point p; return GetForegroundWindow() == h && Still() < 3000 && GetCursorPos(out p) && Over(h, p); }
+        public static bool Playing(IntPtr h) { Point p; return CanSee(h) && GetForegroundWindow() == h && Still() < 3000 && GetCursorPos(out p) && Over(h, p); }
 
         /// <summary>Nobody types, drags or moves the mouse at this moment.</summary>
         public static bool Quiet()
@@ -60,16 +65,45 @@ namespace Cultivation
             return false;
         }
 
-        /// <summary>Clicks, then puts the mouse and the window in front back. False when it was not safe to click. `wanted`: asked again right before the click.</summary>
+        /// <summary>Opens a minimized game and waits until it answers. False when it does not.</summary>
+        static bool Open(IntPtr h, bool large)
+        {
+            // 9: the way it was, also maximized. 4: open, but without the focus.
+            ShowWindowAsync(h, large ? 9 : 4);
+            for (int n = 0; n < 100; n++)
+            {
+                Box r; IntPtr answer;
+                Thread.Sleep(20);
+                if (IsIconic(h) || !GetClientRect(h, out r) || r.Right <= 0 || r.Bottom <= 0 || SendMessageTimeout(h, 0, IntPtr.Zero, IntPtr.Zero, 2, 500, out answer) == IntPtr.Zero) continue;
+                // Windows still moves it into its place for a moment.
+                Thread.Sleep(250);
+                return !IsIconic(h);
+            }
+            return false;
+        }
+
+        /// <summary>Clicks, then puts the mouse and the window in front back. A minimized game is opened for this and minimized again.
+        /// False when it was not safe to click. `wanted`: asked again right before the click.</summary>
         public static bool Click(IntPtr h, Func<bool> wanted)
         {
-            Box r; Point old, zero = Point.Empty;
-            if (!CanSee(h) || !wanted() || !GetClientRect(h, out r) || !ClientToScreen(h, ref zero) || !GetCursorPos(out old)) return false;
+            Box r; Point old = Point.Empty, zero = Point.Empty;
+            if (h == IntPtr.Zero || !wanted()) return false;
             IntPtr before = GetForegroundWindow();
-            bool done = false;
+            bool done = false, moved = false, opened = false;
             try
             {
-                if (!Front(h)) return false;
+                if (IsIconic(h))
+                {
+                    Placement p = new Placement { Size = 44 };
+                    bool large = GetWindowPlacement(h, ref p) && (p.Flags & 2) != 0, ready;
+                    opened = true;
+                    ready = Open(h, large);
+                    // In front without help from here: the user opened it at the same moment, so it stays open.
+                    if (!large && before != IntPtr.Zero && before != h && GetForegroundWindow() == h && Still() < 1500) { opened = false; before = h; }
+                    if (!ready || !wanted()) return false;
+                }
+                if (!GetClientRect(h, out r) || !ClientToScreen(h, ref zero) || !Front(h) || !GetCursorPos(out old)) return false;
+                moved = true;
                 Thread.Sleep(80);
                 foreach (double x in new[] { .5, .38, .62, .3, .7 })
                 {
@@ -90,8 +124,16 @@ namespace Cultivation
             }
             finally
             {
-                SetCursorPos(old.X, old.Y);
-                if (before != IntPtr.Zero && before != h) Front(before);
+                if (moved) SetCursorPos(old.X, old.Y);
+                bool other = before != IntPtr.Zero && before != h;
+                if (other) Front(before);
+                if (opened)
+                {
+                    // 7: minimized, and the focus stays where it is.
+                    ShowWindowAsync(h, 7);
+                    for (int n = 0; n < 50 && !IsIconic(h); n++) Thread.Sleep(20);
+                    if (other) Front(before);
+                }
             }
             return done;
         }

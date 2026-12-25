@@ -84,7 +84,7 @@ namespace Cultivation
     {
         public const int Least = 1, Most = 18, Usual = 10;
         /// <summary>Wait this long for a moment when nobody uses the mouse or the keyboard, then click anyway.</summary>
-        static readonly TimeSpan Patience = TimeSpan.FromSeconds(60);
+        public static readonly TimeSpan Patience = TimeSpan.FromSeconds(20);
         bool on;
         int minutes = Usual, failed;
         DateTime next;
@@ -107,7 +107,8 @@ namespace Cultivation
         }
         /// <summary>The game was used, by the user or by a click from here.</summary>
         public void Used(DateTime now) { lock (this) { next = now.AddMinutes(minutes); failed = 0; } }
-        public void Failed(DateTime now) { lock (this) { next = now.AddSeconds(10); failed++; } }
+        /// <summary>Three quick tries, then one a minute: each try can open a minimized game.</summary>
+        public void Failed(DateTime now) { lock (this) { failed++; next = now.AddSeconds(failed < 3 ? 10 : 60); } }
         /// <summary>A brew is open or just ended: not in the next ten seconds. After that it waits for a quiet moment again.</summary>
         public void Wait(DateTime now) { lock (this) if (next < now.AddSeconds(10)) next = now.AddSeconds(10); }
         public bool Due(DateTime now, bool quiet) { lock (this) return on && now >= next && (quiet || now - next >= Patience); }

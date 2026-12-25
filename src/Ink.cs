@@ -1,7 +1,10 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.Drawing.Imaging;
 using System.Drawing.Text;
+using System.IO;
 using System.Linq;
 using System.Windows.Forms;
 
@@ -67,6 +70,19 @@ class GlowButton : Button
             g.FillPath(fill, p); g.DrawPath(line, p);
         }
         using (Font f = Ink.Font(15 * k, true)) Ink.Spaced(g, Text.ToUpperInvariant(), f, !Enabled ? Ink.Fade(Ink.Dim, .6) : Strong && Glow != Ink.Bad ? Color.FromArgb(6, 12, 10) : Ink.Text, Width / 2f, (Height - f.Height) / 2f + k, 2 * k, .5f);
+    }
+}
+
+/// <summary>A small button with quiet letters, for something on the side. Always 26 high, times the scale.</summary>
+class SmallButton : GlowButton
+{
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        Graphics g = e.Graphics; Ink.Smooth(g); g.Clear(BackColor);
+        float k = Height / 26f;
+        using (GraphicsPath p = Ink.Cut(new RectangleF(1.5f * k, 1.5f * k, Width - 3 * k, Height - 3 * k), 6 * k)) using (SolidBrush f = new SolidBrush(Ink.Fade(Glow, over && Enabled ? .18 : 0)))
+        using (Pen l = new Pen(!Enabled ? Ink.Line : Focused || over ? Glow : Ink.Fade(Glow, .4), (Focused ? 1.8f : 1.1f) * k)) { g.FillPath(f, p); g.DrawPath(l, p); }
+        using (Font f = Ink.Font(12 * k, true)) Ink.Spaced(g, Text.ToUpperInvariant(), f, !Enabled ? Ink.Fade(Ink.Dim, .6) : over || Focused ? Ink.Text : Ink.Dim, Width / 2f, (Height - f.Height) / 2f + .5f * k, k, .5f);
     }
 }
 
@@ -194,13 +210,22 @@ class TabButton : GlowButton
 /// <summary>What the light of a mode says.</summary>
 enum Light { Off, On, Look }
 
-/// <summary>One of the two large tabs at the top. Its light also shows what the mode does while the other one is open. Always 34 high, times the scale.</summary>
+/// <summary>One of the two large tabs at the top. Its badge also shows what the mode does while the other one is open. Always 40 high, times the scale.</summary>
 class ModeTab : GlowButton
 {
+    /// <summary>Both badges side by side, cultivation first.</summary>
+    static readonly Bitmap Sheet = Load();
+    static Bitmap Load() { using (Stream s = typeof(ModeTab).Assembly.GetManifestResourceStream("modes.png")) using (Bitmap b = new Bitmap(s)) return new Bitmap(b); }
+    /// <summary>How many badges were made since the app started, for the tests.</summary>
+    internal static int Made;
+    readonly Bitmap[] badges = new Bitmap[4];
+    readonly int side;
+    int size;
     bool lit, bright;
     Light light;
     public Light Light { get { return light; } }
-    public ModeTab() { AccessibleRole = AccessibleRole.PageTab; }
+    /// <summary>`side`: which half of the sheet.</summary>
+    public ModeTab(int side) { this.side = side; AccessibleRole = AccessibleRole.PageTab; }
     /// <summary>`words`: what the mode does now, for a screen reader. `bright`: the light beats, and this is the bright half.</summary>
     public void Set(bool lit, Light light, bool bright, string words)
     {
@@ -210,21 +235,46 @@ class ModeTab : GlowButton
         this.lit = lit; this.light = light; this.bright = bright;
         Invalidate();
     }
+
+    /// <summary>The badge with its glow, as large as the tab is high and a little wider. Each one is made once and kept.</summary>
+    Bitmap Badge()
+    {
+        if (size != Height) { Drop(); size = Height; }
+        int n = light == Light.Off ? 0 : light == Light.On ? 1 : bright ? 2 : 3;
+        if (badges[n] != null) return badges[n];
+        // The states differ in how bright they are too, not only in color: gray and dim, in color, and red that beats.
+        float k = Height / 40f, gray = n == 1 ? 0 : 1, much = n == 0 ? .8f : n == 1 ? 1.25f : n == 2 ? 3.2f : 1.7f, other = n < 2 ? 1 : .3f, white = n == 2 ? .05f : 0;
+        float[] sum = { .3f * gray, .59f * gray, .11f * gray };
+        float[][] m = new float[5][];
+        for (int from = 0; from < 3; from++) { m[from] = new float[5]; for (int to = 0; to < 3; to++) m[from][to] = (sum[from] + (from == to ? 1 - gray : 0)) * much * (to == 0 ? 1 : other); }
+        m[3] = new float[] { 0, 0, 0, 1, 0 }; m[4] = new[] { n > 1 ? .16f : 0, white, white, 0, 1 };
+        Bitmap b = new Bitmap((int)Math.Round(48 * k), Height, PixelFormat.Format32bppPArgb); Made++;
+        using (Graphics g = Graphics.FromImage(b)) using (ImageAttributes how = new ImageAttributes()) using (Bitmap half = Sheet.Clone(new Rectangle(side * Sheet.Width / 2, 0, Sheet.Width / 2, Sheet.Height), PixelFormat.Format32bppArgb))
+        {
+            Ink.Smooth(g); g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+            if (n > 0) using (GraphicsPath p = new GraphicsPath())
+            {
+                p.AddEllipse(1 * k, -3 * k, 46 * k, 46 * k);
+                using (PathGradientBrush halo = new PathGradientBrush(p)) { Color c = n == 1 ? Glow : Ink.Bad; halo.CenterColor = Ink.Fade(c, n == 1 ? .5 : n == 2 ? 1 : .4); halo.SurroundColors = new[] { Ink.Fade(c, 0) }; g.FillPath(halo, p); }
+            }
+            how.SetColorMatrix(new ColorMatrix(m)); how.SetWrapMode(WrapMode.TileFlipXY);
+            int large = (int)Math.Round(34 * k); g.DrawImage(half, new Rectangle((b.Width - large) / 2, (b.Height - large) / 2, large, large), 0, 0, half.Width, half.Height, GraphicsUnit.Pixel, how);
+        }
+        return badges[n] = b;
+    }
+    void Drop() { for (int n = 0; n < badges.Length; n++) if (badges[n] != null) { badges[n].Dispose(); badges[n] = null; } }
+    protected override void Dispose(bool all) { if (all) Drop(); base.Dispose(all); }
+
     protected override void OnPaint(PaintEventArgs e)
     {
         Graphics g = e.Graphics; Ink.Smooth(g); g.Clear(Ink.Back);
-        float k = Height / 34f, x = 20 * k, y = Height / 2f; Color c = light == Light.Look ? Ink.Bad : Glow;
+        float k = Height / 40f;
         using (GraphicsPath p = Ink.Cut(new RectangleF(1.5f * k, 1.5f * k, Width - 3 * k, Height - 3 * k), 8 * k))
         using (SolidBrush f = new SolidBrush(Ink.Panel)) using (SolidBrush on = new SolidBrush(Ink.Fade(Glow, lit ? .16 : over ? .07 : 0)))
         using (Pen l = new Pen(lit ? Ink.Fade(Glow, Focused ? 1 : .7) : over || Focused ? Ink.Dim : Ink.Line, (Focused ? 2 : 1.2f) * k)) { g.FillPath(f, p); g.FillPath(on, p); g.DrawPath(l, p); }
-        if (light == Light.Off) using (Pen p = new Pen(Ink.Dim, 1.4f * k)) g.DrawEllipse(p, x - 4 * k, y - 4 * k, 8 * k, 8 * k);
-        else
-        {
-            float r = (light == Light.Look && bright ? 10 : 8) * k;
-            using (SolidBrush halo = new SolidBrush(Ink.Fade(c, bright ? .3 : .1))) g.FillEllipse(halo, x - r, y - r, 2 * r, 2 * r);
-            using (SolidBrush b = new SolidBrush(Ink.Fade(c, bright ? 1 : .45))) g.FillEllipse(b, x - 4.5f * k, y - 4.5f * k, 9 * k, 9 * k);
-        }
-        using (Font f = Ink.Font(14 * k, true)) Ink.Spaced(g, Text.ToUpperInvariant(), f, lit || over ? Ink.Text : Ink.Dim, (Width + 18 * k) / 2f, (Height - f.Height) / 2f + k, 1.8f * k, .5f);
+        Bitmap b = Badge(); GraphicsState was = g.Save(); g.PixelOffsetMode = PixelOffsetMode.None; g.InterpolationMode = InterpolationMode.NearestNeighbor;
+        g.DrawImage(b, new Rectangle((int)Math.Round(2 * k), 0, b.Width, b.Height), 0, 0, b.Width, b.Height, GraphicsUnit.Pixel); g.Restore(was);
+        using (Font f = Ink.Font(14 * k, true)) Ink.Spaced(g, Text.ToUpperInvariant(), f, lit || over ? Ink.Text : Ink.Dim, (Width + 40 * k) / 2f, (Height - f.Height) / 2f + k, 1.8f * k, .5f);
     }
 }
 
@@ -308,5 +358,116 @@ class Slider : Control
         using (SolidBrush halo = new SolidBrush(Ink.Fade(c, Focused ? .45 : .2))) g.FillEllipse(halo, x - 9 * k, y - 9 * k, 18 * k, 18 * k);
         using (SolidBrush dot = new SolidBrush(Enabled ? Ink.Text : Ink.Dim)) g.FillPolygon(dot, new[] { new PointF(x, y - 7 * k), new PointF(x + 7 * k, y), new PointF(x, y + 7 * k), new PointF(x - 7 * k, y) });
         using (Font f = Ink.Font(17 * k, true)) Ink.Spaced(g, number + unit, f, Enabled ? Ink.Text : Ink.Dim, Width - 2 * k, y - f.Height / 2f + k, 0, 1);
+    }
+}
+
+/// <summary>One line of the log.</summary>
+class Entry
+{
+    public DateTime At;
+    public LogKind Kind;
+    /// <summary>`Word`: what it is about, for example "Perfect" or "Pill".</summary>
+    public string Word, Text;
+    /// <summary>The text in as many rows as it needs, or null when that is not known yet.</summary>
+    public string[] Rows;
+    public override string ToString() { return At.ToString("HH:mm:ss") + "  " + Word.PadRight(9) + Text; }
+}
+
+/// <summary>The newest lines of the log, the last one at the bottom. The mouse wheel and the arrow keys look back. Always 102 high, times the scale.</summary>
+class LogView : Control
+{
+    /// <summary>So many lines are kept, and so many rows are seen.</summary>
+    public const int Most = 500, Page = 7;
+    public readonly List<Entry> Lines = new List<Entry>();
+    /// <summary>How many of the newest lines lie below the ones that are seen. 0: it stays at the end.</summary>
+    public int Back { get; private set; }
+    /// <summary>A line came since it was drawn last. The window decides when to draw, because nobody may see it.</summary>
+    public bool Old { get; private set; }
+    string empty = "";
+    /// <summary>What it says without lines.</summary>
+    public string Empty { get { return empty; } set { if (empty != value) { empty = value; Invalidate(); } } }
+    int wheel;
+
+    public LogView()
+    {
+        TabStop = true; BackColor = Ink.Back; AccessibleRole = AccessibleRole.List;
+        SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.Selectable, true);
+    }
+    public void Add(Entry e)
+    {
+        Lines.Add(e); if (Lines.Count > Most) Lines.RemoveAt(0);
+        // Who reads something older keeps it before the eyes.
+        if (Back > 0) Back++;
+        Old = true;
+    }
+    /// <summary>Looks this many lines further back, or forward again.</summary>
+    public void Roll(int lines)
+    {
+        int to; using (Graphics g = CreateGraphics()) to = Math.Max(0, Math.Min(Limit(g), Back + lines));
+        if (to != Back) { Back = to; Invalidate(); }
+    }
+    /// <summary>One step of the wheel is 120. A touchpad sends smaller ones.</summary>
+    public void Wheel(int delta) { wheel += delta; int lines = wheel / 40; wheel -= lines * 40; if (lines != 0) Roll(lines); }
+
+    float Unit { get { return Height / 102f; } }
+    /// <summary>With the oldest line at the top, the page is still full.</summary>
+    int Limit(Graphics g) { int n = 0; for (int rows = 0; n < Lines.Count && rows < Page; n++) rows += Rows(g, Lines[n]).Length; return Lines.Count - n; }
+    string[] Rows(Graphics g, Entry e)
+    {
+        if (e.Rows != null) return e.Rows;
+        List<string> all = new List<string>(); string row = "";
+        using (Font f = Ink.Font(12 * Unit))
+            foreach (string word in e.Text.Replace('\r', ' ').Replace('\n', ' ').Split(' '))
+            {
+                string more = row == "" ? word : row + " " + word;
+                if (row != "" && g.MeasureString(more, f, PointF.Empty, StringFormat.GenericTypographic).Width > Width - 102 * Unit) { all.Add(row); more = word; }
+                row = more;
+            }
+        all.Add(row);
+        return e.Rows = all.ToArray();
+    }
+    protected override void OnResize(EventArgs e) { foreach (Entry n in Lines) n.Rows = null; Invalidate(); base.OnResize(e); }
+    protected override bool IsInputKey(Keys key) { return key >= Keys.PageUp && key <= Keys.Down || base.IsInputKey(key); }
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        int way = e.KeyCode == Keys.Up ? 1 : e.KeyCode == Keys.Down ? -1 : e.KeyCode == Keys.PageUp ? Page - 1 : e.KeyCode == Keys.PageDown ? 1 - Page : e.KeyCode == Keys.Home ? Most : e.KeyCode == Keys.End ? -Most : 0;
+        if (way != 0) Roll(way);
+        base.OnKeyDown(e);
+    }
+    protected override void OnMouseDown(MouseEventArgs e) { Focus(); base.OnMouseDown(e); }
+    protected override void OnGotFocus(EventArgs e) { Invalidate(); base.OnGotFocus(e); }
+    protected override void OnLostFocus(EventArgs e) { Invalidate(); base.OnLostFocus(e); }
+    protected override AccessibleObject CreateAccessibilityInstance() { return new Spoken(this); }
+    class Spoken : ControlAccessibleObject
+    {
+        readonly LogView v;
+        public Spoken(LogView v) : base(v) { this.v = v; }
+        /// <summary>The newest line that is seen.</summary>
+        public override string Value { get { int n = v.Lines.Count - 1 - v.Back; return n < 0 ? v.empty : v.Lines[n].ToString(); } set { } }
+    }
+
+    static Color Of(LogKind kind) { return kind == LogKind.Perfect ? Ink.Gold : kind == LogKind.Good ? Ink.Good : kind == LogKind.Info ? Ink.Dim : Ink.Bad; }
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        Graphics g = e.Graphics; Ink.Smooth(g); g.Clear(Ink.Back); Old = false; base.OnPaint(e);
+        float k = Unit, high = (float)Height / Page;
+        if (Lines.Count == 0) { using (Font f = Ink.Font(13 * k)) Ink.Spaced(g, empty, f, Ink.Dim, Width / 2f, Height / 2f - 9 * k, .2f * k, .5f); return; }
+        int limit = Limit(g); Back = Math.Min(Back, limit);
+        int last = Lines.Count - 1 - Back, first = last + 1, rows = 0;
+        while (first > 0 && rows < Page) rows += Rows(g, Lines[--first]).Length;
+        // The newest one ends at the bottom. Only the oldest page begins at the top.
+        float y = rows <= Page || limit > 0 && Back == limit ? 0 : (Page - rows) * high;
+        using (Font f = Ink.Font(12 * k), bold = Ink.Font(12 * k, true)) using (SolidBrush dim = new SolidBrush(Ink.Dim), text = new SolidBrush(Ink.Text))
+            for (int n = first; n <= last; n++)
+            {
+                Entry a = Lines[n];
+                g.DrawString(a.At.ToString("HH:mm:ss"), f, dim, 0, y, StringFormat.GenericTypographic);
+                using (SolidBrush b = new SolidBrush(Of(a.Kind))) g.DrawString(a.Word, bold, b, 51 * k, y, StringFormat.GenericTypographic);
+                foreach (string row in Rows(g, a)) { g.DrawString(row, f, text, 97 * k, y, StringFormat.GenericTypographic); y += high; }
+            }
+        if (limit == 0) return;
+        // Where this is in the whole log.
+        float bar = Math.Max(12 * k, Height * (float)(Lines.Count - limit) / Lines.Count), at = (Height - bar) * (limit - Back) / limit;
+        using (SolidBrush b = new SolidBrush(Focused ? Ink.Jade : Ink.Line)) g.FillRectangle(b, Width - 3 * k, at, 3 * k, bar);
     }
 }

@@ -36,6 +36,9 @@ public class Status
     public double Ball = -1, ZoneTop = -1, ZoneBottom = -1;
 }
 
+/// <summary>What a line of the log is about. It decides the color.</summary>
+public enum LogKind { Info, Perfect, Good, Miss, Error }
+
 /// <summary>The part that watches the game and plays. The window only talks to this.</summary>
 public interface IPlayer : IDisposable
 {
@@ -47,6 +50,8 @@ public interface IPlayer : IDisposable
     bool Repeat { get; set; }
     /// <summary>The newest moment. Any thread, never null, returns at once.</summary>
     Status Now { get; }
+    /// <summary>Gets each graded or missed ring with its milliseconds, and each error, as one short sentence. It is called on the thread of the player, so it has to return at once. Null: nobody listens.</summary>
+    Action<LogKind, string> Log { get; set; }
     /// <summary>Sets all the counts to zero.</summary>
     void ClearCounts();
 }

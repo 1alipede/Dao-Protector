@@ -46,8 +46,8 @@ public static class HotKey
 /// <summary>What the user chose, in settings.txt next to the program. A broken file counts as an empty one.</summary>
 public class Settings
 {
-    /// <summary>`Alchemy`: this mode was chosen last. `Alerts`, `Cards`: what goes to Discord.</summary>
-    public bool Alchemy, Repeat, OnTop, Afk, Alerts = true, Cards = true;
+    /// <summary>`Alchemy`: this mode was chosen last. `Alerts`, `Cards`: what goes to Discord. `Log`: alchemy keeps a log.</summary>
+    public bool Alchemy, Repeat, OnTop, Afk, Alerts = true, Cards = true, Log = true;
     /// <summary>Seconds without a gain before the alert, and minutes between two clicks against the idle kick.</summary>
     public int Seconds = 60, Minutes = AntiAfk.Usual;
     public const int LeastSeconds = 15, MostSeconds = 300;
@@ -66,7 +66,7 @@ public class Settings
         try
         {
             string[] l = File.ReadAllLines(file); Repeat = l.Contains("repeat on"); OnTop = l.Contains("top on");
-            Alchemy = l.Contains("mode alchemy"); Afk = l.Contains("afk on"); Alerts = !l.Contains("alerts off"); Cards = !l.Contains("cards off");
+            Alchemy = l.Contains("mode alchemy"); Afk = l.Contains("afk on"); Alerts = !l.Contains("alerts off"); Cards = !l.Contains("cards off"); Log = !l.Contains("log off");
             Seconds = Number(l, SecondsLine, LeastSeconds, MostSeconds, Seconds); Minutes = Number(l, MinutesLine, AntiAfk.Least, AntiAfk.Most, Minutes);
             string id = l.FirstOrDefault(s => s.StartsWith(PingLine)); if (id != null && IsId(id.Substring(PingLine.Length))) Ping = id.Substring(PingLine.Length);
             for (int n = 0; n < 2; n++)
@@ -92,7 +92,7 @@ public class Settings
     {
         List<string> l = new List<string> {
             Alchemy ? "mode alchemy" : "mode cultivation", SecondsLine + Seconds, Afk ? "afk on" : "afk off", MinutesLine + Minutes, Repeat ? "repeat on" : "repeat off", Lines[0] + Hot[0], Lines[1] + Hot[1],
-            OnTop ? "top on" : "top off", Alerts ? "alerts on" : "alerts off", Cards ? "cards on" : "cards off" };
+            OnTop ? "top on" : "top off", Alerts ? "alerts on" : "alerts off", Cards ? "cards on" : "cards off", Log ? "log on" : "log off" };
         if (Ping != "") l.Add(PingLine + Ping);
         if (Link != "") l.Add(LinkLine + Convert.ToBase64String(ProtectedData.Protect(Encoding.UTF8.GetBytes(Link), null, DataProtectionScope.CurrentUser)));
         File.WriteAllLines(file, l);
@@ -134,12 +134,12 @@ public partial class App : Form
     enum Face { Idle, Stopped, NoEnglish, Waiting, Watching, Ring, Fire, Skip, Result }
 
     const int W = 440;
-    internal const int High = 752;
+    internal const int High = 738;
     const int CheckSeconds = 15;
     static readonly string[] KeyWords = { "Start / Stop", "Check View" };
-    /// <summary>The two modes, and the pages: Alchemy has Play, Pills and Discord, Cultivation has Watch and Discord.</summary>
-    internal const int Cultivate = 0, Refine = 1, Play = 0, Pills = 1, Discord = 2, Watching = 3;
-    static readonly int[][] PagesOf = { new[] { Watching, Discord }, new[] { Play, Pills, Discord } };
+    /// <summary>The two modes, and the pages: Alchemy has Play, Pills, Log and Discord, Cultivation has Watch and Discord.</summary>
+    internal const int Cultivate = 0, Refine = 1, Play = 0, Pills = 1, Discord = 2, Watching = 3, Logbook = 4;
+    static readonly int[][] PagesOf = { new[] { Watching, Discord }, new[] { Play, Pills, Logbook, Discord } };
 
     readonly IPlayer player;
     readonly IWatcher watcher;
@@ -149,21 +149,26 @@ public partial class App : Form
     readonly int[] open = { Watching, Play };
     internal int page { get { return open[mode]; } }
 
-    internal readonly ModeTab[] modes = { new ModeTab { Text = "Cultivation", Glow = Ink.Qi }, new ModeTab { Text = "Alchemy" } };
-    internal readonly TabButton[] tabs = { new TabButton { Text = "Play" }, new TabButton { Text = "Pills" }, new TabButton { Text = "Discord" }, new TabButton { Text = "Watch" } };
+    internal readonly ModeTab[] modes = { new ModeTab(0) { Text = "Cultivation", Glow = Ink.Qi }, new ModeTab(1) { Text = "Alchemy" } };
+    internal readonly TabButton[] tabs = { new TabButton { Text = "Play" }, new TabButton { Text = "Pills" }, new TabButton { Text = "Discord" }, new TabButton { Text = "Watch" }, new TabButton { Text = "Log" } };
     internal readonly GlowButton start = new GlowButton { Text = "Start", AccessibleName = "Start", Strong = true }, check = new GlowButton { Text = "Check View", AccessibleName = "Check View", Glow = Ink.Gold },
-        trial = new GlowButton { Text = "Send a Test", AccessibleName = "Send a Test Alert" };
+        trial = new GlowButton { Text = "Send a Test" };
     internal readonly Choice game = new Choice { Text = "Minigame Only", AccessibleName = "Minigame Only: you start each brew" }, repeat = new Choice { Text = "Repeat", AccessibleName = "Repeat: refines again until the herbs run out" };
     internal readonly KeyChip[] chips = { new KeyChip(), new KeyChip() };
     internal readonly Slider seconds = new Slider(Settings.LeastSeconds, Settings.MostSeconds, 5, " s") { AccessibleName = "Alert After: seconds without a gain" }, minutes = new Slider(AntiAfk.Least, AntiAfk.Most, 1, " min") { AccessibleName = "Right-Click Every: minutes between two clicks" };
     internal readonly Toggle afk = new Toggle { Text = "Off", AccessibleName = "Anti AFK" }, alerts = new Toggle { Text = "Alerts", AccessibleName = "Alerts to Discord when the gains stop" }, cards = new Toggle { Text = "Pill Cards", AccessibleName = "Pill Cards to Discord, one for each run" };
     internal readonly TextBox link = Field("Discord webhook link", 1000), ping = Field("Discord ID to Ping", 40);
-    internal readonly GlowButton test = new GlowButton { Text = "Send a Test", AccessibleName = "Send a Test Card" };
+    /// <summary>A good link shows only a word and this button. `before`: the link when it was pressed.</summary>
+    internal readonly SmallButton change = new SmallButton { Text = "Change", AccessibleName = "Change the Webhook Link", BackColor = Ink.Panel }, copy = new SmallButton { Text = "Copy", AccessibleName = "Copy the Log" };
+    string before = "";
+    bool field;
+    internal readonly LogView story = new LogView { AccessibleName = "Log of Alchemy" };
+    internal readonly Toggle record = new Toggle { AccessibleName = "Log" };
     /// <summary>What is only there on one page, in the order of `tabs`.</summary>
     readonly Control[][] pages;
     readonly BarButton pin = new BarButton(0), hide = new BarButton(1) { AccessibleName = "Minimize" }, close = new BarButton(2) { AccessibleName = "Close" };
     readonly System.Windows.Forms.Timer clock = new System.Windows.Forms.Timer { Interval = 50 };
-    readonly ToolTip tip = new ToolTip();
+    readonly ToolTip tip = new ToolTip { AutoPopDelay = 25000 };
     readonly Emblem emblem = new Emblem();
     readonly OpenBrew brew = new OpenBrew();
     bool gone;
@@ -197,6 +202,19 @@ public partial class App : Form
     int[] counted = new int[3];
     char grade;
     double gradeAt = -99, lookEnd;
+
+    // The log. `heard`: what the player told since the last tick, from its own thread.
+    readonly List<Entry> heard = new List<Entry>();
+    internal Action<string> ToClipboard = text => Clipboard.SetText(text);
+    /// <summary>What was said already, so that it is not said again: about Discord, saving and the language.</summary>
+    string discordTold = "", saveTold = "";
+    bool englishTold;
+    /// <summary>If the game is in front, since when, and what the log says about it.</summary>
+    bool inFront, frontTold;
+    double frontAt, copiedAt = -99;
+    /// <summary>The brew that goes on now, and the counts when it began.</summary>
+    bool brewing;
+    int brewsBefore, fireIn, fireOut;
 
     // Cultivation. `state`: the newest look, or null.
     State state;
@@ -239,7 +257,7 @@ public partial class App : Form
     public App(IPlayer player, IWatcher watcher, string file = null, float scale = 0, Func<string, string, string, Answer> sender = null)
     {
         this.sender = sender ?? Webhook.Send; courier = new Courier(this.sender);
-        pages = new[] { new Control[] { game, repeat, chips[0], chips[1] }, new Control[0], new Control[] { link, ping, test, alerts, cards }, new Control[] { seconds, afk, minutes } };
+        pages = new[] { new Control[] { game, repeat, chips[0], chips[1] }, new Control[0], new Control[] { link, change, ping, alerts, cards }, new Control[] { seconds, afk, minutes }, new Control[] { story, record, copy } };
         this.player = player; this.watcher = watcher;
         settings = new Settings(file ?? Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "settings.txt"));
         keys = settings.Hot; mode = settings.Alchemy ? Refine : Cultivate;
@@ -247,7 +265,7 @@ public partial class App : Form
         Text = "Dao Protector"; AutoScaleMode = AutoScaleMode.None; FormBorderStyle = FormBorderStyle.None; StartPosition = FormStartPosition.CenterScreen;
         BackColor = Ink.Back; DoubleBuffered = true;
         using (Stream s = typeof(App).Assembly.GetManifestResourceStream("icon.ico")) if (s != null) Icon = new Icon(s);
-        Controls.AddRange(new Control[] { start, check, trial, modes[0], modes[1], tabs[3], tabs[0], tabs[1], tabs[2] });
+        Controls.AddRange(new Control[] { start, check, trial, modes[0], modes[1], tabs[3], tabs[0], tabs[1], tabs[4], tabs[2] });
         foreach (Control[] all in pages) Controls.AddRange(all);
         Controls.AddRange(new Control[] { pin, hide, close });
         ShowMode();
@@ -255,19 +273,29 @@ public partial class App : Form
         Lay();
         (settings.Repeat ? repeat : game).Checked = true; player.Repeat = settings.Repeat;
         seconds.Number = settings.Seconds; minutes.Number = settings.Minutes; afk.Checked = settings.Afk;
-        link.Text = settings.Link; ping.Text = settings.Ping; alerts.Checked = settings.Alerts; cards.Checked = settings.Cards;
+        link.Text = settings.Link; ping.Text = settings.Ping; alerts.Checked = settings.Alerts; cards.Checked = settings.Cards; record.Checked = settings.Log;
         // Both are asked from the thread of the watcher.
         watcher.Alchemy = () => player.On;
         watcher.Brewing = () => (player.On || player.LookOnly) && brew.Look(player.Now, Seconds());
-        Reach(); Awake();
+        Reach(); Awake(); Record();
         TopMost = pin.Lit = settings.OnTop; PinWords();
         tip.SetToolTip(hide, "Minimize"); tip.SetToolTip(close, "Close");
-        tip.SetToolTip(check, "Shows for 15 seconds what it sees. It presses nothing.");
-        tip.SetToolTip(trial, "Sends a test alert with a picture of the game.");
+        Hint(check, "Shows for 15 seconds what it sees. It presses nothing.");
+        Hint(game, "You start each brew. It plays the rings and the fire."); Hint(repeat, "Refines again until the herbs run out.");
+        foreach (KeyChip c in chips) Hint(c, "Works in every window. Click it, then press the new key.");
+        Hint(seconds, "So long without a gain, then the alert goes out. To change it, press Stop first.");
+        Hint(minutes, "How often Anti AFK right-clicks in the game. Roblox closes it after 20 minutes without any input.");
+        Hint(afk, "Right-clicks in the game before Roblox closes it for being idle.\nWhen a click is due, it waits until the mouse and the keyboard rest for 2 seconds, or until the time shown here is over.\nA minimized Roblox is opened for the click and minimized again.\nThe countdown starts over while you play, and it never clicks during a brew.");
+        Hint(alerts, "A message with a picture of the game when the gains stop."); Hint(cards, "One card for each run of alchemy, with its pills.");
+        Hint(ping, "The alerts ping this Discord user. Leave it empty for no ping."); Hint(record, "Keeps what alchemy does until the app closes."); Hint(copy, "Puts all lines on the clipboard.");
         start.Click += (s, e) => { if (mode == Refine) StartStop(); else Watch(!watcher.On); };
         check.Click += (s, e) => Check();
         trial.Click += (s, e) => TryOut();
-        test.Click += (s, e) => TryOut();
+        change.Click += (s, e) => { before = settings.Link; link.Visible = true; ActiveControl = link; link.SelectAll(); Tick(); };
+        link.KeyDown += (s, e) => { if (e.KeyCode == Keys.Escape) { e.SuppressKeyPress = true; if (before != "") link.Text = before; Shut(); } };
+        link.HandleCreated += (s, e) => Wish(link, "Paste the link here"); ping.HandleCreated += (s, e) => Wish(ping, "Optional: your Discord ID");
+        record.CheckedChanged += (s, e) => { settings.Log = record.Checked; Record(); Save(); Tick(); };
+        copy.Click += (s, e) => CopyLog();
         for (int i = 0; i < 2; i++)
         {
             int n = i;
@@ -302,6 +330,7 @@ public partial class App : Form
         if (mode != n)
         {
             if (waiting >= 0) Quiet();
+            if (ActiveControl == link) ActiveControl = start;
             mode = n; settings.Alchemy = n == Refine; Save();
             if (n == Cultivate) level = 0;      // the ring fills up before the eyes of the user
             ShowMode(); PlaceMode();
@@ -312,19 +341,34 @@ public partial class App : Form
     {
         SuspendLayout();
         for (int n = 0; n < tabs.Length; n++) tabs[n].Visible = PagesOf[mode].Contains(n);
-        check.Visible = mode == Refine; trial.Visible = mode == Cultivate;
+        Hint(start, mode == Refine ? "While it is on, it moves the mouse and presses Space in the game." : "It only looks at the game. Only Anti AFK ever clicks in it.");
+        Hint(trial, mode == Refine ? "Sends a small pill card to Discord." : "Sends a test alert with a picture of the game."); trial.AccessibleName = mode == Refine ? "Send a Test Card" : "Send a Test Alert";
         ShowPage();
         ResumeLayout();
         Invalidate();
     }
+    /// <summary>An explanation that shows when the mouse rests on it. A screen reader gets it too.</summary>
+    void Hint(Control c, string text) { tip.SetToolTip(c, text); c.AccessibleDescription = text; }
     internal void Turn(int n)
     {
         open[mode] = n;
+        if (ActiveControl == link) ActiveControl = start;
         if (waiting >= 0) Quiet();
         ShowPage(); Tick();
     }
-    /// <summary>Cultivation has its button for a test at the bottom of every page, so there it needs no second one.</summary>
-    void ShowPage() { for (int i = 0; i < pages.Length; i++) foreach (Control c in pages[i]) c.Visible = i == page && !(c == test && mode == Cultivate); }
+    void ShowPage()
+    {
+        field = !Linked; if (!field) before = "";
+        for (int i = 0; i < pages.Length; i++) foreach (Control c in pages[i]) c.Visible = i == page && (c == link ? field : c == change ? !field : true);
+        // In alchemy the test belongs only to the page of Discord.
+        bool both = mode == Cultivate || page == Discord; trial.Visible = both; check.Visible = !both;
+    }
+    /// <summary>There is a good link, and nobody is about to change it.</summary>
+    bool Linked { get { return settings.Link != "" && ActiveControl != link; } }
+    /// <summary>The user is done with the field of the link. Without a good link it stays.</summary>
+    void Shut() { if (settings.Link == "") return; change.Visible = true; ActiveControl = change; Tick(); }
+    /// <summary>Quiet words in an empty field.</summary>
+    static void Wish(TextBox b, string text) { SendMessage(b.Handle, 0x1501, (IntPtr)1, text); }
 
     // ---- Cultivation
 
@@ -403,6 +447,8 @@ public partial class App : Form
         player.ClearCounts();
         courier.Begin(); run = true; byUser = false; runFrom = runTo = Seconds(); pillsSeen = 0; pillAt = -99;
         player.Repeat = repeat.Checked;
+        brewing = false; inFront = frontTold = true; frontAt = Seconds(); englishTold = false;
+        Put("Start", repeat.Checked ? "Repeat." : "Minigame Only.");
         player.On = wasOn = true;
         Tick();
     }
@@ -410,7 +456,7 @@ public partial class App : Form
     internal void End()
     {
         Quiet();
-        if (player.LookOnly) { player.LookOnly = false; said = "Check stopped."; }
+        if (player.LookOnly) { player.LookOnly = false; said = "Check stopped."; Put("Check", "Stopped."); }
         if (player.On) { player.On = wasOn = false; byUser = true; said = "Stopped."; }
         Tick();
     }
@@ -421,6 +467,7 @@ public partial class App : Form
         if (player.On) return;
         if (player.LookOnly) { End(); return; }
         Quiet(); said = ""; sawGame = sawBrew = wasInFront = false; lookEnd = Seconds() + CheckSeconds;
+        inFront = frontTold = true; frontAt = Seconds(); Put("Check", "Looks for " + CheckSeconds + " seconds and presses nothing.");
         player.LookOnly = true;
         Tick();
     }
@@ -430,7 +477,7 @@ public partial class App : Form
     {
         // The watcher goes on, because an alert too much is better than none.
         try { player.On = player.LookOnly = wasOn = false; byUser = true; } catch (Exception) { }
-        said = "Something went wrong, so it stopped: " + e.Message; Tell("Something went wrong: " + e.Message, true);
+        said = "Something went wrong, so it stopped: " + e.Message; Tell("Something went wrong: " + e.Message, true); Put("Error", "Something went wrong: " + e.Message, LogKind.Error);
         Tick();
     }
 
@@ -438,8 +485,47 @@ public partial class App : Form
     void PinWords() { pin.AccessibleName = "Stay on Top: " + (pin.Lit ? "On" : "Off"); tip.SetToolTip(pin, pin.Lit ? "Stays on top. Click to stop that." : "Stay on top of other windows"); }
     bool Save()
     {
-        try { settings.Save(); return true; }
-        catch (Exception e) { string text = "Could not save your choice: " + e.Message; if (mode == Refine) said = text; else Tell(text, true); return false; }
+        try { settings.Save(); saveTold = ""; return true; }
+        catch (Exception e) { string text = "Could not save your choice: " + e.Message; if (text != saveTold) Put("Error", saveTold = text, LogKind.Error); if (mode == Refine) said = text; else Tell(text, true); return false; }
+    }
+
+    // ---- The log of alchemy
+
+    void Record() { player.Log = settings.Log ? (Action<LogKind, string>)Hear : null; record.Text = settings.Log ? "Log On" : "Log Off"; story.Empty = settings.Log ? "Nothing has happened yet." : "The log is off. Nothing is collected."; }
+    /// <summary>From the thread of the player, in the middle of a ring, so it only leaves the line there.</summary>
+    void Hear(LogKind kind, string text) { if (settings.Log) lock (heard) { if (heard.Count == LogView.Most) heard.RemoveAt(0); heard.Add(new Entry { At = Today(), Kind = kind, Word = kind.ToString(), Text = text }); } }
+    void Collect() { lock (heard) { foreach (Entry e in heard) Add(e); heard.Clear(); } }
+    void Put(string word, string text, LogKind kind = LogKind.Info) { if (!settings.Log) return; Collect(); Add(new Entry { At = Today(), Kind = kind, Word = word, Text = text }); }
+    /// <summary>The only way into the log. The text of an error can hold a folder or the link, and Copy takes it out of the app.</summary>
+    void Add(Entry e) { e.Text = Webhook.Safe(e.Text, settings.Link); story.Add(e); }
+
+    /// <summary>Writes down what changed since the last tick.</summary>
+    void Follow(bool on, bool look, double t)
+    {
+        Collect();
+        string trouble = courier.Trouble; if (trouble != discordTold) { discordTold = trouble; if (trouble != "") Put("Error", trouble, LogKind.Error); }
+        if (!(on && now.On || look && now.LookOnly)) return;
+        if (now.ReaderMissing && !englishTold) { englishTold = true; Put("Error", "Windows cannot read the game's text. English is missing.", LogKind.Error); }
+        if (now.GameInFront != inFront) { inFront = now.GameInFront; frontAt = t; }
+        // The click of Anti AFK shows the game for a moment. That is not worth a line.
+        if (inFront != frontTold && t - frontAt >= 1) { frontTold = inFront; Put("Game", inFront ? "Roblox is in front." : wasInFront ? "Roblox is not in front any more." : "Waiting for Roblox to be in front."); }
+        if (!on) return;
+        if (!brewing && (now.Step == Step.Ring || now.Step == Step.Fire)) { brewing = true; brewsBefore = now.Brews; fireIn = now.FireIn; fireOut = now.FireOut; Put("Brew", "Brew " + (now.Brews + 1) + " begins."); }
+        else if (brewing && now.Brews != brewsBefore)
+        {
+            brewing = false; int good = now.FireIn - fireIn, bad = now.FireOut - fireOut;
+            if (good >= 0 && bad >= 0 && good + bad > 0) Put("Fire", Share(good, bad) + " in the jade.");
+        }
+    }
+    void PutPills(Pill[] made)
+    {
+        foreach (Pill p in made.Skip(pillsSeen)) Put("Pill", Webhook.Times(p.Times) + ", " + (p.Name == "" ? "Unknown pill" : p.Name) + (p.Purity < 0 ? "" : ", " + p.Purity + "% pure") + ".");
+    }
+    void CopyLog()
+    {
+        try { ToClipboard(string.Join("\r\n", story.Lines)); copy.Text = "Copied"; }
+        catch (ExternalException) { copy.Text = "Busy"; /* Another program holds the clipboard. */ }
+        copiedAt = Seconds();
     }
 
     // ---- The pills and Discord
@@ -453,6 +539,7 @@ public partial class App : Form
         Pill[] made = Made;
         bool more = made.Length > pillsSeen;
         if (more) pillAt = t;
+        if (more && (run || !on && t - runTo <= LatePill)) PutPills(made);
         pillsSeen = made.Length;
         if (!run)
         {
@@ -467,7 +554,7 @@ public partial class App : Form
     void EndRun(string why)
     {
         if (!run) return;
-        run = false; ended = why;
+        run = false; ended = why; Put("Stop", byUser ? "Stopped." : "By itself." + (why == "" ? "" : " " + why));
         if (Made.Length > 0) courier.Update(Card(true, why), true);
     }
     string Card(bool done, string why) { return Webhook.Card(Made, Share(now.Perfect, now.Good + now.Miss), TimeSpan.FromSeconds(Math.Max(0, runTo - runFrom)), done, why); }
@@ -498,13 +585,13 @@ public partial class App : Form
             string wrong;
             try { if (alert) wrong = watcher.Test(); else { Answer a = sender("POST", to + "?wait=true", Webhook.Named(Webhook.Test())); wrong = a.Good ? "" : Webhook.Words(a.Code); } }
             catch (Exception) { wrong = "The test could not be sent."; }
-            try { BeginInvoke((Action)(() => { testing = false; if (to == settings.Link) Tried(wrong == "" ? "Test sent. Look in Discord." : wrong, wrong != ""); })); }
+            try { BeginInvoke((Action)(() => { testing = false; if (!alert && wrong != "") Put("Error", wrong, LogKind.Error); if (to == settings.Link) Tried(wrong == "" ? "Test sent. Look in Discord." : wrong, wrong != ""); })); }
             catch (InvalidOperationException) { /* The window is closing. */ }
         });
     }
     void Tried(string note, bool bad) { testNote = note; testBad = bad; testUntil = Seconds() + 20; Tick(); }
 
-    /// <summary>One sentence about Discord. Never the link.</summary>
+    /// <summary>One sentence about Discord, or "" while there is nothing to say. Never the link.</summary>
     internal string DiscordNote(out bool bad)
     {
         string trouble = courier.Trouble; bad = true;
@@ -513,9 +600,7 @@ public partial class App : Form
         if (ping.Text.Trim() != "" && settings.Ping == "") return "A Discord ID has only numbers, 17 to 20 of them. Nobody is pinged.";
         if (settings.Cards && trouble != "") return trouble;
         bad = false;
-        return testNote != "" ? testNote : settings.Link == "" ? "Nothing is sent yet. In Discord: Edit Channel > Integrations > Webhooks > Copy Webhook URL. Then paste it here."
-            : !settings.Alerts && !settings.Cards ? "Both are switched off. Nothing is sent." : !settings.Cards ? "Alerts bring a picture of the game. Pill cards are switched off." : courier.Sent ? "The card of this run is in Discord."
-            : !settings.Alerts ? "Each alchemy run gets one card. Alerts are switched off." : "Alerts bring a picture of the game. Each alchemy run gets one card.";
+        return testNote != "" ? testNote : settings.Link == "" ? "Discord: Edit Channel > Integrations > Webhooks > Copy Webhook URL" : "";
     }
 
     // ---- Choosing another hotkey
@@ -535,7 +620,7 @@ public partial class App : Form
         string no = HotKey.Refuse(k) ?? (k == keys[1 - n] ? HotKey.Name(k) + " is already the key for " + KeyWords[1 - n] + "." : null);
         if (code == Keys.Escape || k == keys[n] && !taken[n]) keyNote = stays.Trim();
         else if (no != null) { keyNote = no + stays; keyBad = true; }
-        else if (!TakeKey(id, k)) { keyNote = HotKey.Name(k) + " is used by another program." + stays; keyBad = true; }
+        else if (!TakeKey(id, k)) { keyNote = HotKey.Name(k) + " is used by another program." + stays; keyBad = true; Put("Error", keyNote, LogKind.Error); }
         else
         {
             // The new key is safe, so the old one can go.
@@ -566,13 +651,17 @@ public partial class App : Form
             {
                 player.LookOnly = look = false;
                 said = sawBrew ? "Check done: it sees the brew. You can press " + StartWords + "." : sawGame ? "Check done: it sees the game, but saw no brew." : "Check done: the game was not in front, so it saw nothing.";
+                Put("Check", sawBrew ? "It sees the brew." : sawGame ? "It sees the game, but saw no brew." : "The game was not in front, so it saw nothing.");
             }
         }
         // It stopped by itself, so its reason counts, and not an older sentence.
         if (wasOn && !on) said = "";
         wasOn = on;
         if (testNote != "" && !testing && t > testUntil) { testNote = ""; testBad = false; }
+        if (page == Discord && field == Linked) ShowPage();
+        if (copy.Text != "Copy" && t > copiedAt + 2) copy.Text = "Copy";
         Count(t);
+        Follow(on, look, t);
         Report(on, t);
         Learn(t);
         wasInFront |= (on || look) && now.GameInFront;
@@ -598,7 +687,7 @@ public partial class App : Form
             SendMessage(Handle, 0x80, IntPtr.Zero, emblem.ToIcon(SystemInformation.SmallIconSize.Width));
             emblemOld = true;
         }
-        bool top = !hidden && (active || Seen(100, 340)), low = top || !hidden && Seen(16, 736);
+        bool top = !hidden && (active || Seen(100, 340)), low = top || !hidden && Seen(16, High - 16);
 
         bool on = mode == Refine ? player.On : watcher.On; string words = on ? "Stop" : "Start";
         Color accent = mode == Refine ? Ink.Jade : state != null && state.Kind == "Physique" ? Ink.Physique : Ink.Qi;
@@ -607,7 +696,9 @@ public partial class App : Form
         if (check.Enabled == player.On) check.Enabled = !player.On;
         if (check.Strong != player.LookOnly) { check.Strong = player.LookOnly; check.Invalidate(); }
         if (seconds.Enabled == watcher.On) seconds.Enabled = !watcher.On;
-        foreach (GlowButton b in new[] { tabs[0], tabs[1], tabs[2], tabs[3], trial, test, pin }) b.Glow = accent;
+        foreach (TabButton b in tabs) b.Glow = accent;
+        trial.Glow = change.Glow = pin.Glow = accent;
+        if (copy.Enabled != story.Lines.Count > 0) copy.Enabled = story.Lines.Count > 0;
         alerts.Glow = cards.Glow = afk.Glow = seconds.Glow = minutes.Glow = accent;
         bool bad; string discord = DiscordNote(out bad);
         for (int n = 0; n < tabs.Length; n++) tabs[n].Set(page == n, n == Pills ? Made.Length : 0, n == Discord && bad);
@@ -625,7 +716,8 @@ public partial class App : Form
             New(1, Note + noteBad, NoteArea);
             New(2, mode + (mode == Refine ? Grades : lookCount + " " + accent), BarArea);
             for (int n = 0; n < 3; n++) New(3 + n, mode + facts[n], FactArea(n));
-            New(6, mode + " " + page + repeat.Checked + afk.Checked + discord + bad + Made.Length, PageArea);
+            New(6, mode + " " + page + field + accent + discord + bad + Made.Length, PageArea);
+            if (page == Logbook && story.Old) story.Invalidate();
         }
         bool moves = top && (active || live);
         if (top && New(0, mode + Big + "|" + Small + "|" + Third, RingArea) || moves) Invalidate(RingArea);
@@ -643,8 +735,10 @@ public partial class App : Form
     {
         DateTime? next = watcher.NextClick; TimeSpan left = next == null ? TimeSpan.Zero : next.Value - Today();
         string words = afk.Checked ? "On" : "Off"; if (afk.Text != words) afk.Text = words;
-        afk.Words = next == null || !afk.Checked ? "" : state != null && state.ClickFails ? "CANNOT CLICK" : left.Ticks <= 0 ? "WAITING" : "NEXT " + (int)left.TotalMinutes + ":" + left.Seconds.ToString("00");
+        afk.Words = next == null || !afk.Checked ? "" : state != null && state.ClickFails ? "CANNOT CLICK" : left.Ticks > 0 ? "NEXT " + Clock(left) : "WAITING " + Clock(left + AntiAfk.Patience);
     }
+
+    static string Clock(TimeSpan left) { if (left.Ticks < 0) left = TimeSpan.Zero; return (int)left.TotalMinutes + ":" + left.Seconds.ToString("00"); }
 
     /// <summary>Finds the new grades. The counts fall when a new round begins.</summary>
     void Count(double t)
@@ -696,6 +790,7 @@ public partial class App : Form
 
     [DllImport("user32.dll")] static extern bool ReleaseCapture();
     [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr h, int m, IntPtr w, IntPtr l);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr SendMessage(IntPtr h, int m, IntPtr w, string l);
     [DllImport("user32.dll")] static extern bool RegisterHotKey(IntPtr h, int id, int mod, int key);
     [DllImport("user32.dll")] static extern bool UnregisterHotKey(IntPtr h, int id);
     [DllImport("user32.dll")] static extern short GetAsyncKeyState(int key);
@@ -721,7 +816,7 @@ public partial class App : Form
         base.OnHandleCreated(e);
         // Round corners, on Windows 11.
         try { int round = 2; DwmSetWindowAttribute(Handle, 33, ref round, 4); } catch (Exception) { }
-        for (int n = 0; n < 2; n++) taken[n] = !TakeKey(ids[n] = ++lastId, keys[n]);
+        for (int n = 0; n < 2; n++) if (taken[n] = !TakeKey(ids[n] = ++lastId, keys[n])) Put("Error", HotKey.Name(keys[n]) + " is used by another program.", LogKind.Error);
         ShowKeys();
     }
     protected override void OnHandleDestroyed(EventArgs e) { for (int n = 0; n < 2; n++) if (!taken[n]) DropKey(ids[n]); base.OnHandleDestroyed(e); }
@@ -757,15 +852,18 @@ public partial class App : Form
     protected override void OnMouseDown(MouseEventArgs e)
     {
         if (waiting >= 0) Ask(-1);
+        if (ActiveControl == link) Shut();
         if (e.Button == MouseButtons.Left) { ReleaseCapture(); SendMessage(Handle, 0xA1, (IntPtr)2, IntPtr.Zero); }
         base.OnMouseDown(e);
     }
+    /// <summary>The wheel turns the log, wherever the mouse is on its page.</summary>
+    protected override void OnMouseWheel(MouseEventArgs e) { if (page == Logbook) story.Wheel(e.Delta); base.OnMouseWheel(e); }
     protected override void OnFormClosed(FormClosedEventArgs e) { Leave0(); base.OnFormClosed(e); }
     protected override void Dispose(bool all)
     {
         if (all) Leave0();
         base.Dispose(all);
-        if (all) { emblem.Free(); Clean(); }
+        if (all) { emblem.Free(); swirl.Dispose(); Clean(); }
     }
     /// <summary>However the window ends, the watcher and the player end too, and only once.</summary>
     void Leave0()

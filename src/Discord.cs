@@ -41,6 +41,17 @@ public static class Webhook
         s = Regex.Replace(Regex.Replace(s ?? "", @"[^\w .,:;'!?%+()/-]|_|(?<![0-9])/|/(?![0-9])", " "), @"\s+", " ").Trim();
         return s.Length > most ? s.Substring(0, most).Trim() + "..." : s;
     }
+    /// <summary>A sentence for the log, without folders, the name of the Windows user and anything of a webhook link. `link`: the one that is used now, or "".</summary>
+    public static string Safe(string s, string link)
+    {
+        const string Gone = "(hidden)"; const RegexOptions Any = RegexOptions.IgnoreCase;
+        // The last part of the link is its password. It is hidden wherever it stands.
+        string key = link.Substring(link.LastIndexOf('/') + 1); if (key.Length > 7) s = Regex.Replace(s, Regex.Escape(key), Gone, Any);
+        s = Regex.Replace(s, @"[^\s'""]*(?:://|%3A%2F%2F|discord(?:app)?\.com|webhooks(?:/|%2F))[^\s'""]*", Gone, Any);
+        // In quotes it is known where a folder ends. Without them it can have spaces, so the rest of the sentence goes.
+        s = Regex.Replace(s, @"(['""])(?:[A-Z]:[\\/]|\\).*?\1", Gone, Any); s = Regex.Replace(s, @"[^\s'""]*(?:\b[A-Z]:/|\\).*", Gone, Any | RegexOptions.Singleline);
+        string user = Environment.UserName; return user.Length < 3 ? s : Regex.Replace(s, Regex.Escape(user), Gone, Any);
+    }
     static string NameOf(Pill p) { string s = Clean(p.Name, 60); return s == "" ? "Unknown Pill" : s; }
     static string About(Pill p)
     {
@@ -71,7 +82,7 @@ public static class Webhook
         fields.Add(Field("Total Made", pills.Count.ToString(), true));
         fields.Add(Field("Perfect Rings", share, true));
         fields.Add(Field("Running Time", Long(ran), true));
-        // A path could hold the name of the Windows user.
+        // A path could hold the name of the Windows user. A card needs no half sentence, so all of it goes.
         why = why.IndexOf('\\') >= 0 ? "" : Clean(why, 200);
         if (done && why != "") fields.Add(Field("Why It Stopped", why, false));
         return Body(new Dictionary<string, object> {

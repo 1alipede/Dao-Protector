@@ -379,6 +379,7 @@ static class PlayerTest
         foreach (int off in new[] { -26, 26 })
         {
             FakeWorld g = new FakeWorld(); Brain b = Make(g); b.On = true; b.PretendStep(Step.Ring);
+            List<KeyValuePair<LogKind, string>> log = new List<KeyValuePair<LogKind, string>>(); b.Log = (kind, text) => log.Add(new KeyValuePair<LogKind, string>(kind, text));
             const double Fast = 200; double from = 10, meet = (250 - 1.182 * 87) / Fast; int[] hits = new int[2]; double worst = 0, own = double.NaN;     // own: the first press. Drawn rings are measured a little differently than real ones
             for (int n = 0; n < 24; n++)
             {
@@ -402,6 +403,8 @@ static class PlayerTest
                 from = g.T + .1;
             }
             Check("the player learns from the words it reads (window " + off + " ms away)", hits[0] >= 5 && hits[1] >= 11 && b.Now.Perfect + b.Now.Good + b.Now.Miss == 24, "Perfect " + hits[0] + " and " + hits[1] + " of 12, at most " + F(worst) + " ms off, read " + b.Now.Perfect + " + " + b.Now.Good + " + " + b.Now.Miss);
+            Check("  and the log has one line for each ring", log.Count == 24 && log.Count(l => l.Key == LogKind.Perfect) == b.Now.Perfect && log.Count(l => l.Key == LogKind.Good) == b.Now.Good && log.Count(l => l.Key == LogKind.Miss) == b.Now.Miss, log.Count + " lines");
+            Check("  with its milliseconds, the plan and the speed", log.All(l => System.Text.RegularExpressions.Regex.IsMatch(l.Value, @"^Space \d+ ms before the circle \(plan \d+\), speed \d\.\d\d$")), log.Count > 0 ? log[0].Value : "");
         }
     }
     static void Timings(bool player)
@@ -709,7 +712,7 @@ static class PlayerTest
         w = Holding(out b); was = w.KeyDown; b.PretendStep(Step.None); w.T = .02; b.Next(.02);
         Check("another step lets go", was && !w.KeyDown);
         w = Holding(out b); was = w.KeyDown; w.FailGrab = true; bool threw = false; w.T = .02;
-        try { b.Next(.02); } catch (Exception) { threw = true; b.Trouble(); }
+        try { b.Next(.02); } catch (Exception e) { threw = true; b.Trouble(e); }
         Check("an exception lets go", was && threw && !w.KeyDown);
         w = Holding(out b); double t = 0;
         while (t < 3) { t += 1 / 30.0; w.T = t; b.Next(t); }
@@ -765,7 +768,7 @@ static class PlayerTest
         Check("closed while a pill is still read: it counts", reading && ended.Now.Pills.Length == 1, reading + ", " + ended.Now.Pills.Length + " pills");
         FakeWorld w = new FakeWorld { RealTime = true, Frame = DrawBar(700, 400, 540, Day) };
         Text(w.Frame, "Space   Hold to feed the fire. Keep it in the jade.", 560, 935, 34, 0xFFFFFF);
-        IPlayer p = new Player(w);
+        IPlayer p = new Player(w); List<string> told = new List<string>(); p.Log = (kind, text) => { lock (told) told.Add(kind + ": " + text); };
         Status first = p.Now;
         Thread.Sleep(400);
         Check("starts Off, Now is never null, nothing pressed", first != null && !p.On && !p.Now.On && w.Keys.Count == 0);
@@ -782,6 +785,7 @@ static class PlayerTest
         Check("ClearCounts", Soon(() => p.Now.FireOut == 0 && p.Now.FireIn == 0));
         p.On = true; Soon(() => w.KeyDown); w.FailGrab = true;
         Check("no picture (exception): lets go and keeps running", Soon(() => !w.KeyDown) && p.On, p.Now.Text);
+        Thread.Sleep(300); Check("  and the log says so, once for the same error", told.Count(s => s == "Error: no picture") == 1, string.Join(" | ", told.ToArray()));
         w.FailGrab = false;
         Check("  and goes on after it", Soon(() => w.KeyDown));
         Check("held in real time, never over 1.2 s", !Soon(() => w.Presses().Any(k => k[1] - k[0] > 1.27), 3000), List(w.Presses().Select(k => k[1] - k[0]).Where(v => !double.IsNaN(v))));

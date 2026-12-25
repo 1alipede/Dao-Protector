@@ -26,37 +26,37 @@ public partial class App
     int P(float n) { return (int)Math.Round(n * k); }
     Rectangle Area(float x, float y, float w, float h) { return new Rectangle(P(x), P(y), P(w), P(h)); }
 
-    static readonly PointF Core = new PointF(220, 224);
+    static readonly PointF Core = new PointF(220, 226);
     /// <summary>The empty ring.</summary>
     static readonly Color Bed = Color.FromArgb(27, 38, 42);
     /// <summary>The parts that are drawn on their own. The tabs of the pages and the buttons lie between and below them.</summary>
-    Rectangle RingArea { get { return Area(82, 86, 276, 275); } }
-    Rectangle NoteArea { get { return Area(20, 361, 400, 42); } }
+    Rectangle RingArea { get { return Area(82, 88, 276, 275); } }
+    Rectangle NoteArea { get { return Area(20, 363, 400, 40); } }
     Rectangle BarArea { get { return Area(20, 403, 400, 25); } }
     Rectangle FactArea(int n) { return Area(21 + 134 * n, 431, 130, 58); }
-    Rectangle PageArea { get { return Area(0, 526, W, 156); } }
+    Rectangle PageArea { get { return Area(0, 526, W, 150); } }
 
     void Lay()
     {
         ClientSize = new Size(P(W), P(High));
         pin.Bounds = Area(320, 6, 34, 32); hide.Bounds = Area(358, 6, 34, 32); close.Bounds = Area(396, 6, 34, 32);
-        for (int n = 0; n < 2; n++) modes[n].Bounds = Area(22 + 202 * n, 50, 194, 34);
+        for (int n = 0; n < 2; n++) modes[n].Bounds = Area(22 + 202 * n, 48, 194, 40);
         PlaceMode();
-        game.Bounds = Area(22, 532, 194, 38); repeat.Bounds = Area(224, 532, 194, 38);
-        chips[0].Bounds = Area(22, 626, 194, 36); chips[1].Bounds = Area(224, 626, 194, 36);
+        game.Bounds = Area(22, 534, 194, 38); repeat.Bounds = Area(224, 534, 194, 38);
+        chips[0].Bounds = Area(22, 608, 194, 36); chips[1].Bounds = Area(224, 608, 194, 36);
         seconds.Bounds = Area(22, 548, 396, 36);
-        afk.Bounds = Area(22, 606, 194, 36); minutes.Bounds = Area(224, 606, 194, 36);
+        afk.Bounds = Area(22, 608, 194, 36); minutes.Bounds = Area(224, 608, 194, 36);
+        story.Bounds = Area(22, 532, 396, 102); record.Bounds = Area(22, 640, 128, 30); copy.Bounds = Area(334, 640, 84, 30);
         foreach (TextBox b in new[] { link, ping }) { Font before = b.Font; b.Font = Ink.Font(15 * k); if (before != Font) before.Dispose(); }
-        link.Bounds = Area(138, 540, 272, 20);
+        link.Bounds = Area(138, 541, 272, 20); ping.Bounds = Area(138, 583, 272, 20); change.Bounds = Area(334, 538, 78, 26);
         // Only as wide as its whole dots, so that none is cut in half at an edge.
         using (TextBox two = new TextBox { UseSystemPasswordChar = true, BorderStyle = BorderStyle.None, Font = link.Font, Width = link.Width, Text = "xx" })
         {
             int dot = two.Handle == IntPtr.Zero ? 0 : two.GetPositionFromCharIndex(1).X - two.GetPositionFromCharIndex(0).X;
             if (dot > 0) link.Width -= link.Width % dot;
         }
-        test.Bounds = Area(290, 572, 128, 34);
-        alerts.Bounds = Area(22, 612, 194, 34); cards.Bounds = Area(224, 612, 194, 34);
-        start.Bounds = Area(22, 685, 226, 42); check.Bounds = trial.Bounds = Area(256, 685, 162, 42);
+        alerts.Bounds = Area(22, 618, 194, 34); cards.Bounds = Area(224, 618, 194, 34);
+        start.Bounds = Area(22, 678, 226, 42); check.Bounds = trial.Bounds = Area(256, 678, 162, 42);
         Clean();
         // Room for one picture of the whole window, so that Windows does not make a new one each time.
         BufferedGraphicsManager.Current.MaximumBuffer = new Size(ClientSize.Width + 1, ClientSize.Height + 1);
@@ -65,9 +65,8 @@ public partial class App
     /// <summary>What has another place in each mode.</summary>
     void PlaceMode()
     {
-        ping.Bounds = Area(114, 580, mode == Refine ? 162 : 296, 20);
-        int[] all = PagesOf[mode]; int wide = all.Length == 2 ? 194 : 128;
-        for (int n = 0; n < all.Length; n++) tabs[all[n]].Bounds = Area(22 + (wide + (all.Length == 2 ? 8 : 6)) * n, 494, wide, 30);
+        int[] all = PagesOf[mode]; float gap = all.Length == 2 ? 8 : 4, wide = (396 - gap * (all.Length - 1)) / all.Length;
+        for (int n = 0; n < all.Length; n++) tabs[all[n]].Bounds = Area(22 + (wide + gap) * n, 494, wide, 30);
     }
 
     /// <summary>What never changes in this mode, drawn only once.</summary>
@@ -92,7 +91,6 @@ public partial class App
             using (Pen track = new Pen(Bed, 11)) g.DrawEllipse(track, Round(108));
             using (Pen line = new Pen(Ink.Line, 1)) g.DrawLine(line, 0, 44, W, 44);
             using (Font f = Ink.Font(14, true)) Ink.Spaced(g, "DAO PROTECTOR", f, Ink.Text, 46, 14, 2.6f, 0);
-            using (Font f = Ink.Font(12)) Ink.Spaced(g, alchemy ? "While it is on, it moves the mouse and presses Space in the game." : "It only looks at the game. Only Anti AFK ever clicks in it.", f, Ink.Dim, Core.X, 732, .1f, .5f);
         }
         return grounds[mode] = b;
     }
@@ -120,7 +118,7 @@ public partial class App
         if (clip.IntersectsWith(NoteArea)) DrawNote(g);
         if (clip.IntersectsWith(BarArea)) Bars(g);
         for (int n = 0; n < 3; n++) if (clip.IntersectsWith(FactArea(n))) Fact(g, n);
-        if (clip.IntersectsWith(PageArea)) { if (page == Play) PlayPage(g); else if (page == Pills) PillPage(g); else if (page == Discord) DiscordPage(g); else WatchPage(g); }
+        if (clip.IntersectsWith(PageArea)) { if (page == Play) PlayPage(g); else if (page == Pills) PillPage(g); else if (page == Discord) DiscordPage(g); else if (page == Watching) WatchPage(g); }
     }
 
     static RectangleF Round(float r) { return new RectangleF(Core.X - r, Core.Y - r, 2 * r, 2 * r); }
@@ -203,14 +201,19 @@ public partial class App
             }
         }
         Arcs(g, Ink.Fade(mood, on ? .5 : .25));
-        // Energy that flows into the core while the gains come.
-        if (on && !alarm && !held) for (int n = 0; n < 16; n++)
-        {
-            double way = (turn * .35 + n * .618) % 1, a = n * 2.4 + way * 2.6; float r = (float)(90 - 62 * way);
-            Dot(g, Ink.Fade(mood, .75 * Math.Sin(way * Math.PI)), Core.X + r * (float)Math.Cos(a), Core.Y + r * (float)Math.Sin(a), (float)(1 + 2.4 * way));
-        }
+        if (on && !alarm && !held) Flow(g, mood, beat, flash);
         if (flash > 0 && !alarm) using (Pen p = new Pen(Ink.Fade(mood, flash * .8), 2)) g.DrawEllipse(p, Round((float)(116 + 19 * (1 - flash))));
-        Words(g, 88, Big.Length > 8 ? 30 : 35, !on ? Ink.Dim : alarm ? mood : Ink.Text, mood, 13, Small.Length > 14 ? 1.8f : 2.6f);
+        Words(g, 62, Big.Length > 8 ? 30 : 35, !on ? Ink.Dim : alarm ? mood : Ink.Text, mood, 13, Small.Length > 14 ? 1.8f : 2.6f);
+    }
+
+    readonly Swirl swirl = new Swirl();
+    /// <summary>The energy between the ring and the words. It turns once in half a minute, breathes a little, and flares up with each gain.</summary>
+    void Flow(Graphics g, Color mood, double beat, double flash)
+    {
+        int size = 2 * P(101);
+        Bitmap b = swirl.Turned(size, mood, turn * 12, .62 + .16 * beat + .22 * flash);
+        GraphicsState was = g.Save(); g.ResetTransform(); g.PixelOffsetMode = PixelOffsetMode.None; g.InterpolationMode = InterpolationMode.NearestNeighbor;
+        g.DrawImage(b, new Rectangle(P(Core.X) - size / 2, P(Core.Y) - size / 2, size, size), 0, 0, size, size, GraphicsUnit.Pixel); g.Restore(was);
     }
 
     /// <summary>Alchemy: the closing ring, the fire, or a light that looks for them.</summary>
@@ -309,7 +312,7 @@ public partial class App
         using (Font f = Ink.Font(21, true)) Ink.Spaced(g, value, f, c, x + 10, 456, 0, 0);
     }
 
-    static void Label(Graphics g, string text, float x, float align = 0, float y = 532) { using (Font f = Ink.Font(11)) Ink.Spaced(g, text, f, Ink.Dim, x, y, 1.4f, align); }
+    static void Label(Graphics g, string text, float x, float align = 0, float y = 534) { using (Font f = Ink.Font(11)) Ink.Spaced(g, text, f, Ink.Dim, x, y, 1.4f, align); }
     static void Box(Graphics g, float x, float y, float w, float h) { using (GraphicsPath p = Ink.Cut(new RectangleF(x, y, w, h), 8)) using (SolidBrush f = new SolidBrush(Ink.Panel)) using (Pen l = new Pen(Ink.Line, 1)) { g.FillPath(f, p); g.DrawPath(l, p); } }
     /// <summary>Text that ends in dots when it is too long.</summary>
     static void Fit(Graphics g, string text, float size, bool bold, Color c, RectangleF r, bool lines = false)
@@ -320,15 +323,13 @@ public partial class App
 
     void PlayPage(Graphics g)
     {
-        using (Font f = Ink.Font(12)) Ink.Spaced(g, repeat.Checked ? "Refines again until the herbs run out." : "You start each brew. It plays the rings and the fire.", f, Ink.Dim, 22, 577, .2f, 0);
-        for (int n = 0; n < 2; n++) Label(g, KeyWords[n].ToUpperInvariant() + " KEY", 22 + 202 * n, 0, 610);
+        for (int n = 0; n < 2; n++) Label(g, KeyWords[n].ToUpperInvariant() + " KEY", 22 + 202 * n, 0, 592);
     }
 
     void WatchPage(Graphics g)
     {
-        Label(g, "ALERT AFTER", 22); Label(g, "WITHOUT A GAIN", W - 22, 1);
-        Label(g, "ANTI AFK", 22, 0, 590); Label(g, "RIGHT-CLICK EVERY", 224, 0, 590);
-        Fit(g, afk.Checked ? "The countdown starts over while you play. It never clicks during a brew." : "Anti AFK right-clicks in the game before Roblox closes it for being idle.", 12, false, Ink.Dim, new RectangleF(20, 648, 402, 32), true);
+        Label(g, "ALERT AFTER", 22);
+        Label(g, "ANTI AFK", 22, 0, 592); Label(g, "RIGHT-CLICK EVERY", 224, 0, 592);
     }
 
     /// <summary>The newest pill on the left, and how many of each multiplier on the right.</summary>
@@ -336,29 +337,30 @@ public partial class App
     {
         Pill[] made = Made;
         Label(g, "NEWEST PILL", 22); Label(g, "HOW MANY OF EACH", 224); Label(g, made.Length.ToString(), W - 22, 1);
-        Box(g, 22, 549, 194, 126);
-        if (made.Length == 0) { Fit(g, "No pill yet.", 13, false, Ink.Dim, new RectangleF(30, 560, 180, 20)); Fit(g, "Nothing to count.", 13, false, Ink.Dim, new RectangleF(221, 552, 190, 20)); return; }
+        Box(g, 22, 551, 194, 118);
+        if (made.Length == 0) { Fit(g, "No pill yet.", 13, false, Ink.Dim, new RectangleF(30, 562, 180, 20)); Fit(g, "Nothing to count.", 13, false, Ink.Dim, new RectangleF(221, 554, 190, 20)); return; }
         Pill p = made[made.Length - 1];
         Fit(g, Webhook.Times(p.Times), p.Times > 0 ? 30 : 22, true, p.Times > 0 ? Ink.Gold : Ink.Dim, new RectangleF(28, 558, 184, 38));
-        Fit(g, p.Name == "" ? "Unknown pill" : p.Name, 13, true, Ink.Text, new RectangleF(30, 599, 182, 19));
-        Fit(g, string.Join(", ", new[] { p.Grade, p.Purity < 0 ? "" : p.Purity + "% pure" }.Where(s => s != "")), 12, false, Ink.Dim, new RectangleF(30, 620, 182, 18));
-        if (p.Lasts != "") Fit(g, "Lasts " + p.Lasts, 12, false, Ink.Dim, new RectangleF(30, 640, 182, 18));
+        Fit(g, p.Name == "" ? "Unknown pill" : p.Name, 13, true, Ink.Text, new RectangleF(30, 598, 182, 19));
+        Fit(g, string.Join(", ", new[] { p.Grade, p.Purity < 0 ? "" : p.Purity + "% pure" }.Where(s => s != "")), 12, false, Ink.Dim, new RectangleF(30, 619, 182, 18));
+        if (p.Lasts != "") Fit(g, "Lasts " + p.Lasts, 12, false, Ink.Dim, new RectangleF(30, 639, 182, 18));
 
         KeyValuePair<int, int>[] all = Webhook.Tally(made); int show = all.Length > 7 ? 6 : all.Length; float most = all.Max(n => n.Value);
         for (int n = 0; n < show; n++)
         {
-            float y = 549 + 18 * n; Color c = all[n].Key == 0 ? Ink.Dim : n == 0 ? Ink.Gold : Ink.Jade;
+            float y = 551 + 17 * n; Color c = all[n].Key == 0 ? Ink.Dim : n == 0 ? Ink.Gold : Ink.Jade;
             using (Font f = Ink.Font(14, true)) { Ink.Spaced(g, Webhook.Times(all[n].Key), f, all[n].Key == 0 ? Ink.Dim : Ink.Text, 224, y, .2f, 0); Ink.Spaced(g, all[n].Value.ToString(), f, Ink.Text, W - 22, y, .2f, 1); }
             using (SolidBrush back = new SolidBrush(Ink.Line)) using (SolidBrush b = new SolidBrush(Ink.Fade(c, .8))) { g.FillRectangle(back, 288, y + 6, 92, 4); g.FillRectangle(b, 288, y + 6, Math.Max(3, 92 * all[n].Value / most), 4); }
         }
-        if (show < all.Length) using (Font f = Ink.Font(12)) { Ink.Spaced(g, "+" + (all.Length - show) + " more", f, Ink.Dim, 224, 658, .2f, 0); Ink.Spaced(g, all.Skip(show).Sum(n => n.Value).ToString(), f, Ink.Dim, W - 22, 658, .2f, 1); }
+        if (show < all.Length) using (Font f = Ink.Font(12)) { Ink.Spaced(g, "+" + (all.Length - show) + " more", f, Ink.Dim, 224, 655, .2f, 0); Ink.Spaced(g, all.Skip(show).Sum(n => n.Value).ToString(), f, Ink.Dim, W - 22, 655, .2f, 1); }
     }
 
     void DiscordPage(Graphics g)
     {
-        Box(g, 22, 532, 396, 34); Label(g, "WEBHOOK LINK", 32, 0, 542);
-        Box(g, 22, 572, mode == Refine ? 262 : 396, 34); Label(g, "ID TO PING", 32, 0, 582);
+        Box(g, 22, 534, 396, 34); Label(g, "WEBHOOK LINK", 32, 0, 545);
+        Box(g, 22, 576, 396, 34); Label(g, "ID TO PING", 32, 0, 587);
+        if (!field) { Dot(g, Ink.Fade(Ink.Jade, .25), 144, 551, 8); Dot(g, Ink.Jade, 144, 551, 4.5f); using (Font f = Ink.Font(15)) Ink.Spaced(g, "Connected", f, Ink.Text, 159, 542, .2f, 0); }
         bool bad; string note = DiscordNote(out bad);
-        Fit(g, note, 12, false, bad ? Ink.Warn : Ink.Dim, new RectangleF(20, 650, 402, 32), true);
+        Fit(g, note, 12, false, bad ? Ink.Warn : Ink.Dim, new RectangleF(20, 657, 402, 17));
     }
 }

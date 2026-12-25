@@ -18,9 +18,9 @@ class FakeGame : Form
     [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int hh, uint flags);
     protected override bool ShowWithoutActivation { get { return true; } }
     protected override CreateParams CreateParams { get { CreateParams p = base.CreateParams; p.ExStyle |= 0x08000000; return p; } }
-    public FakeGame(int gainFor, int quietFor, string lost)
+    public FakeGame(int gainFor, int quietFor, string lost, bool far)
     {
-        Text = "Pretend Game"; StartPosition = FormStartPosition.Manual; Bounds = new Rectangle(100, 80, 1200, 700); BackColor = Color.DarkSlateGray; DoubleBuffered = true;
+        Text = "Pretend Game"; StartPosition = FormStartPosition.Manual; Bounds = new Rectangle(far ? -9000 : 100, 80, 1200, 700); BackColor = Color.DarkSlateGray; DoubleBuffered = true;
         Stopwatch t = Stopwatch.StartNew();
         int n = 0;
         var timer = new System.Windows.Forms.Timer { Interval = 300 };
@@ -86,28 +86,39 @@ class WatchTest
         a.Set(t, true, 10);
         Is(a.Due(t.AddSeconds(59), true), false, "not at once"); Is(a.Due(t.AddSeconds(60), true), true, "first after a minute");
         a.Used(t.AddSeconds(60)); Is(a.Due(t.AddSeconds(659), true), false, "not before ten minutes"); Is(a.Due(t.AddSeconds(660), true), true, "after ten minutes");
-        Is(a.Due(t.AddSeconds(661), false), false, "waits while the user types"); Is(a.Due(t.AddSeconds(720), false), true, "but not longer than a minute");
+        Is(a.Due(t.AddSeconds(661), false), false, "waits while the user types"); Is(a.Due(t.AddSeconds(679), false), false, "also after 19 seconds"); Is(a.Due(t.AddSeconds(680), false), true, "but not longer than 20 seconds"); Is(AntiAfk.Patience.TotalSeconds, 20.0, "the window can show the rest");
         a.Used(t.AddSeconds(660)); a.Set(t.AddSeconds(660), true, 3); Is(a.Due(t.AddSeconds(840), true), true, "shorter works at once");
         a.Used(t); a.Set(t, true, 15); a.Used(t); Is(a.Next, t.AddMinutes(15), "longer after the next click");
         a.Set(t, true, 99); a.Used(t); Is(a.Next, t.AddMinutes(18), "never longer than Roblox allows");
-        for (int n = 0; n < 3; n++) a.Failed(t); Is(a.Fails && a.Next == t.AddSeconds(10), true, "tries again soon"); a.Used(t); Is(a.Fails, false, "good again");
+        for (int n = 0; n < 2; n++) a.Failed(t); Is(a.Next == t.AddSeconds(10), true, "tries again soon"); a.Failed(t); Is(a.Fails && a.Next == t.AddMinutes(1), true, "after three it rests a minute, so that the game does not keep opening"); a.Used(t); Is(a.Fails, false, "good again");
         a.Set(t, false, 10); Is(a.Due(t.AddHours(1), true), false, "off again");
         a.Set(t, true, 10); a.Used(t); a.Wait(t.AddSeconds(30)); Is(a.Next, t.AddMinutes(10), "a brew does not move a click that is far away");
-        a.Wait(t.AddSeconds(900)); Is(a.Due(t.AddSeconds(909), true), false, "not in the ten seconds after a brew"); Is(a.Due(t.AddSeconds(910), true), true, "but then"); Is(a.Due(t.AddSeconds(960), false), false, "and it waits for a quiet moment as always"); Is(a.Due(t.AddSeconds(970), false), true, "for a minute");
+        a.Wait(t.AddSeconds(900)); Is(a.Due(t.AddSeconds(909), true), false, "not in the ten seconds after a brew"); Is(a.Due(t.AddSeconds(910), true), true, "but then"); Is(a.Due(t.AddSeconds(929), false), false, "and it waits for a quiet moment as always"); Is(a.Due(t.AddSeconds(930), false), true, "for 20 seconds");
         Is(Mouse.Click(IntPtr.Zero, () => true), false, "no game, no click");
     }
 
-    /// <summary>One real click into the pretend game. Takes the mouse and the focus for half a second, so watch.sh does it only when asked.</summary>
+    [StructLayout(LayoutKind.Sequential)] struct Placement { public int Size, Flags, Show; public Point Min, Max; public int Left, Top, Right, Bottom; }
+    [DllImport("user32.dll")] static extern bool GetWindowPlacement(IntPtr h, ref Placement p);
+    [DllImport("user32.dll")] static extern bool SetWindowPlacement(IntPtr h, ref Placement p);
+    [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out int process);
+
+    /// <summary>One real click into the pretend game, which was maximized and then minimized. Takes the mouse and the focus for about a second, so watch.sh does it only when asked.</summary>
     static void RealClick()
     {
-        using (Process game = Process.Start(new ProcessStartInfo(Copy(), "game 5 0 \"\"") { UseShellExecute = false, CreateNoWindow = true }))
+        using (Process game = Play(5, 0, ""))
         {
-            Thread.Sleep(2000);
-            IntPtr h = GameWindow.Find(Game), front = GetForegroundWindow(); Point mouse = Cursor.Position;
+            Thread.Sleep(1500); IntPtr h = GameWindow.Find(Game);
+            // 7: minimized without the focus. 2: it was maximized before.
+            Placement p = new Placement { Size = 44 }; GetWindowPlacement(h, ref p); p.Show = 7; p.Flags = 2; SetWindowPlacement(h, ref p); Thread.Sleep(600);
+            IntPtr front = GetForegroundWindow(); int id; GetWindowThreadProcessId(front, out id); string user = ""; try { user = Process.GetProcessById(id).ProcessName; } catch (Exception) { }
+            if (user == "RobloxPlayerBeta" || user == "") { Is(false, true, "not done, because the user plays"); game.WaitForExit(); return; }
+            Point mouse = Cursor.Position; bool large = false, end = false; Thread look = new Thread(() => { while (!end) { Placement q = new Placement { Size = 44 }; if (GetWindowPlacement(h, ref q) && q.Show == 3) large = true; Thread.Sleep(20); } }); look.Start();
             Stopwatch t = Stopwatch.StartNew(); bool done = Mouse.Click(h, () => true); long took = t.ElapsedMilliseconds;
-            Point after = Cursor.Position; Thread.Sleep(300); game.Refresh();
+            Point after = Cursor.Position; IntPtr now = GetForegroundWindow(); end = true; look.Join(); Thread.Sleep(200); game.Refresh();
             Console.WriteLine("click took " + took + " ms, mouse " + mouse + " then " + after);
-            Is(done, true, "clicked"); Is(game.MainWindowTitle, "Clicked Right 1", "one right-click arrived"); Is(front != h && GetForegroundWindow() == front, true, "the old window is in front again");
+            Is(done, true, "clicked"); Is(game.MainWindowTitle, "Clicked Right 1", "one right-click arrived"); Is(front != h && now == front, true, "the old window is in front again");
+            GetWindowPlacement(h, ref p); Is(large + " " + IsIconic(h) + " " + (p.Flags & 2), "True True 2", "opened maximized, then minimized as before");
             game.WaitForExit();
         }
     }
@@ -226,9 +237,9 @@ class WatchTest
         for (Stopwatch t = Stopwatch.StartNew(); t.Elapsed.TotalSeconds < seconds; Thread.Sleep(50)) if (what()) return true;
         return false;
     }
-    static Process Play(int gain, int quiet, string lost)
+    static Process Play(int gain, int quiet, string lost, bool far = false)
     {
-        Process p = Process.Start(new ProcessStartInfo(Copy(), "game " + gain + " " + quiet + " \"" + lost + "\"") { UseShellExecute = false, CreateNoWindow = true });
+        Process p = Process.Start(new ProcessStartInfo(Copy(), "game " + gain + " " + quiet + " \"" + lost + "\"" + (far ? " far" : "")) { UseShellExecute = false, CreateNoWindow = true });
         Until(10, () => GameWindow.Find(Game) != IntPtr.Zero);
         return p;
     }
@@ -268,6 +279,31 @@ class WatchTest
             Until(9, () => Count == 1); Is(t.Elapsed.TotalSeconds > 3, true, "not at once"); Is(All, "L 42 🙈 I Cannot See the Game", "minimized: what came");
             w.On = false; game.WaitForExit();
         }
+    }
+
+    /// <summary>A minimized game is opened for the click. The click itself is refused at the last moment, so this takes neither the mouse nor the focus, and the game is far off the screen.</summary>
+    static void Opens()
+    {
+        int tries = 0; bool front = false, open = false, end = false; Func<IntPtr, Func<bool>, bool> click = (h, wanted) => { tries++; int asked = 0; return Mouse.Click(h, () => ++asked < 2 && wanted()); };
+        using (Process game = Play(20, 0, "", true)) using (Watcher w = new Watcher(Game, Take, click) { Link = "L", Ping = "42", Seconds = 5 })
+        {
+            IntPtr h = GameWindow.Find(Game); Is(Mouse.Click(h, () => false), false, "refused"); Is(IsIconic(h), false, "a game that is open stays open");
+            ShowWindow(h, 7); w.KeepAwake(true, 10); w.On = true; Is(Until(8, () => Now(w).View == View.Minimized), true, "minimized");
+            Thread look = new Thread(() => { while (!end) { if (GetForegroundWindow() == h) front = true; if (!IsIconic(h)) open = true; Thread.Sleep(5); } }); look.Start();
+            string odd = ""; Action<double> watch = s => Until(s, () => { State n = Now(w); if (n.View != View.Minimized || n.Seen || n.Text.Contains("Cultivating")) odd = Look(w); return false; });
+            Action due = () => Next(w, -61);
+            due(); watch(4); Is(tries, 1, "a minimized game is clicked"); Is(open, true, "it was opened for that"); Is(IsIconic(h), true, "and is minimized again, also when the click fails");
+            Is((w.NextClick.Value - DateTime.Now).TotalSeconds > 4, true, "a refused click comes later"); Is(Count <= 1, true, "no alert too much");
+            watch(5); due(); watch(4); Is(tries, 2, "again"); Is(IsIconic(h), true, "minimized again"); end = true; look.Join();
+            Is(front, false, "refused before it came to the front"); Is(odd, "", "the watch never took it for open"); Is(All, "L 42 🙈 I Cannot See the Game without a picture", "one alert as always, and no word that it is back");
+            w.On = false; game.WaitForExit();
+        }
+    }
+    /// <summary>As if the next click was due in so many seconds.</summary>
+    static void Next(Watcher w, int seconds)
+    {
+        var own = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+        typeof(AntiAfk).GetField("next", own).SetValue(((Runner)typeof(Watcher).GetField("runner", own).GetValue(w)).Afk, DateTime.Now.AddSeconds(seconds));
     }
 
     /// <summary>The connection is gone while alchemy is on. That is looked for twice a minute.</summary>
@@ -313,9 +349,8 @@ class WatchTest
         Func<IntPtr, Func<bool>, bool> click = (h, wanted) => { asked++; if (opens) brewing = true; if (!wanted()) return false; clicks++; return true; };
         using (Process game = Play(25, 0, "")) using (Watcher w = new Watcher(Game, Take, click) { Link = "L", Seconds = 60, Brewing = () => brewing })
         {
-            var own = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
-            // As if the click was due so long ago that it does not wait for a quiet moment any more.
-            Action due = () => typeof(AntiAfk).GetField("next", own).SetValue(((Runner)typeof(Watcher).GetField("runner", own).GetValue(w)).Afk, DateTime.Now.AddSeconds(-61));
+            // Due so long ago that it does not wait for a quiet moment any more.
+            Action due = () => Next(w, -61);
             Func<double> left = () => w.NextClick == null ? -1 : (w.NextClick.Value - DateTime.Now).TotalSeconds;
             w.KeepAwake(true, 10); Is(w.NextClick, null, "no click before the start"); w.On = true; Is(left() > 55 && left() <= 60, true, "first click after a minute");
             Is(Until(8, () => w.Now != null), true, "looks"); due(); Thread.Sleep(5000); Is(asked, 0, "no click during a brew"); Is(left() > 7 && left() <= 10, true, "the click waits: " + left());
@@ -329,11 +364,12 @@ class WatchTest
     [STAThread]
     static int Main(string[] a)
     {
-        if (a.Length > 0 && a[0] == "game") { Application.Run(new FakeGame(int.Parse(a[1]), int.Parse(a[2]), a[3])); return 0; }
+        if (a.Length > 0 && a[0] == "game") { Application.Run(new FakeGame(int.Parse(a[1]), int.Parse(a[2]), a[3], a.Length > 4)); return 0; }
         if (a.Length == 0) Rules();
         else if (a[0] == "click") RealClick();
         else if (a[0] == "alchemy") Alchemy();
         else if (a[0] == "minimized") Minimized();
+        else if (a[0] == "opens") Opens();
         else if (a[0] == "lost") Lost();
         else if (a[0] == "links") Links();
         else if (a[0] == "brews") Brews();

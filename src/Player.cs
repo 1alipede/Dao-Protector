@@ -168,8 +168,16 @@ namespace Alchemy
         public Status Now { get { return now; } }
         public void ClearCounts() { clear = true; }
 
-        /// <summary>Gets a line for each graded ring. The player writes them to timing.txt, only when that file lies beside the program.</summary>
-        public Action<string> Log;
+        /// <summary>Gets each graded or missed ring, and each error, as one short sentence. Null: nobody listens.</summary>
+        public volatile Action<LogKind, string> Log;
+        void Tell(LogKind kind, string text, params object[] numbers) { Action<LogKind, string> log = Log; if (log != null) log(kind, string.Format(System.Globalization.CultureInfo.InvariantCulture, text, numbers)); }
+        string lastError = ""; double errorAt = double.NegativeInfinity;
+        /// <summary>The same error can come 20 times a second. Once in 10 seconds is enough.</summary>
+        void TellError(Exception e, double t)
+        {
+            if (e.Message == lastError && t - errorAt < 10) return;
+            lastError = e.Message; errorAt = t; Tell(LogKind.Error, "{0}", e.Message);
+        }
 
         // For the tests.
         public readonly List<double> EndedUnpressed = new List<double>();
@@ -192,7 +200,7 @@ namespace Alchemy
             hands.On = false;
         }
         /// <summary>After an exception.</summary>
-        public void Trouble() { hands.Release(); ring = null; ball = null; text = "Something went wrong. Trying again."; Publish(world.Clock()); }
+        public void Trouble(Exception e) { TellError(e, world.Clock()); hands.Release(); ring = null; ball = null; text = "Something went wrong. Trying again."; Publish(world.Clock()); }
 
         public void Next(double t)
         {
@@ -427,7 +435,7 @@ namespace Alchemy
 
         void EndRing()
         {
-            if (ring != null && !double.IsNaN(ring.Planned) && double.IsNaN(ring.Pressed) && !ring.Done) EndedUnpressed.Add(ring.Planned);
+            if (ring != null && !double.IsNaN(ring.Planned) && double.IsNaN(ring.Pressed) && !ring.Done) { EndedUnpressed.Add(ring.Planned); if (On) Tell(LogKind.Miss, "The ring was gone before Space was due."); }
             ring = null;
         }
 
@@ -463,7 +471,11 @@ namespace Alchemy
                     KeyValuePair<int, string> f = found.Dequeue();
                     if (f.Key <= gradeCounted) continue;        // that ring has its grade
                     gradeCounted = f.Key; grade = f.Value;
-                    if (f.Key == gradeId) { if (Log != null) Log(string.Format(System.Globalization.CultureInfo.InvariantCulture, "{0:0.000}\tspeed {1:0.00}\tplan {2:0}\tlead {3:0}\t{4}", t, pressSpeed, timing.Best(pressSpeed), pressLead, f.Value)); timing.Learn(pressSpeed, pressLead, f.Value); }
+                    LogKind kind = f.Value == "Perfect" ? LogKind.Perfect : f.Value == "Good" ? LogKind.Good : LogKind.Miss;
+                    if (f.Key != gradeId) Tell(kind, "The ring before this one.");
+                    else if (double.IsNaN(pressLead)) Tell(kind, "Space came late, because a look took too long. Speed {0:0.00}", pressSpeed);
+                    else Tell(kind, "Space {0:0} ms before the circle (plan {1:0}), speed {2:0.00}", pressLead, timing.Best(pressSpeed), pressSpeed);
+                    if (f.Key == gradeId) { timing.Learn(pressSpeed, pressLead, f.Value); }
                     if (f.Value == "Perfect") perfect++; else if (f.Value == "Good") good++; else miss++;
                     if (f.Key == gradeId) gradeWaits = false;
                 }
@@ -641,8 +653,6 @@ public class Player : IPlayer
     {
         this.world = world;
         brain = new Alchemy.Brain(world, new Alchemy.Reader(), helper.Try, new Alchemy.Reader(), true);
-        string log = System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "timing.txt");
-        if (System.IO.File.Exists(log)) brain.Log = s => { try { System.IO.File.AppendAllText(log, DateTime.Now.ToString("HH:mm:ss ") + s + "\r\n"); } catch (System.IO.IOException) { } };
         thread = new Thread(Run) { IsBackground = true, Name = "Player" };
         thread.Start();
     }
@@ -651,6 +661,7 @@ public class Player : IPlayer
     public bool LookOnly { get { return brain.LookOnly; } set { brain.LookOnly = value; wake.Set(); } }
     public bool Repeat { get { return brain.Repeat; } set { brain.Repeat = value; } }
     public Status Now { get { return brain.Now; } }
+    public Action<LogKind, string> Log { get { return brain.Log; } set { brain.Log = value; } }
     public void ClearCounts() { brain.ClearCounts(); wake.Set(); }
 
     void Run()
@@ -662,7 +673,7 @@ public class Player : IPlayer
             {
                 int rest; double t = world.Clock();
                 try { brain.Next(t); rest = Math.Max(1, (int)((t + brain.Pace - world.Clock()) * 1000)); }
-                catch (Exception) { brain.Trouble(); rest = 50; }
+                catch (Exception e) { brain.Trouble(e); rest = 50; }
                 wake.WaitOne(rest);
             }
             brain.On = brain.LookOnly = false;
