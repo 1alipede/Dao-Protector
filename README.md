@@ -103,6 +103,8 @@ Cultivation has the pages **Watch** and **Discord**. Alchemy has **Play**, **Pil
 
 ### Small Window
 
+<img src="docs/small.png" alt="The small window during cultivation, alchemy and a macro" width="340">
+
 The button next to minimize shrinks the window to a small bar. It shows what the open part does and has its **Start** and **Stop**, for a macro also **Record**. A click on the small ring goes to the next part. The same button makes the window large again. Everything that runs goes on.
 
 If the bar stays on top of the game, keep it away from the places where a macro clicks. The macro waits while something covers them.
