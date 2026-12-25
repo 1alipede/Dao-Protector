@@ -25,8 +25,32 @@ namespace Macros
         bool Cursor(out int x, out int y);
         /// <summary>The keys that are down at this moment, as Windows numbers them.</summary>
         int[] Held();
+        /// <summary>True while Windows counts this key or button as down.</summary>
+        bool IsDown(Act a);
+        /// <summary>True while the window in front belongs to a program that runs as administrator. Windows says that it took a release then, but drops it.</summary>
+        bool Blocked();
         /// <summary>Sends one input. X and Y are points of the screen here, or the way of a Turn. there: puts the pointer at X, Y first, in one piece with the press, so that nothing can come between. False when Windows did not take it.</summary>
         bool Send(Act a, bool there);
+    }
+
+    /// <summary>A stage on which the game is not in front while Anti AFK visits it, whatever the screen shows.</summary>
+    class Unvisited : IStage
+    {
+        readonly IStage inner; readonly Func<bool> visited;
+        public Unvisited(IStage inner, Func<bool> visited) { this.inner = inner; this.visited = visited; }
+        bool Visited { get { try { return visited(); } catch (Exception) { return false; } } }
+
+        public bool Front(out Box inside) { return inner.Front(out inside) && !Visited; }
+        public bool Free(int x, int y) { return inner.Free(x, y) && !Visited; }
+        public double Clock() { return inner.Clock(); }
+        public void Rest(double seconds, bool exact) { inner.Rest(seconds, exact); }
+        public bool Open() { return inner.Open(); }
+        public bool Cursor(out int x, out int y) { return inner.Cursor(out x, out y); }
+        public int[] Held() { return inner.Held(); }
+        public bool IsDown(Act a) { return inner.IsDown(a); }
+        public bool Blocked() { return inner.Blocked(); }
+        public bool Send(Act a, bool there) { return inner.Send(a, there); }
+        public void Dispose() { inner.Dispose(); }
     }
 
     /// <summary>One input of the user, as it came in.</summary>
@@ -75,6 +99,7 @@ namespace Macros
         [DllImport("user32.dll")] static extern bool GetCursorPos(out Pt p);
         [DllImport("user32.dll")] static extern int GetSystemMetrics(int what);
         [DllImport("user32.dll")] static extern short GetAsyncKeyState(int key);
+        [DllImport("user32.dll")] static extern uint MapVirtualKey(uint code, uint what);
         [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
         [DllImport("user32.dll")] static extern bool EnumWindows(Each each, IntPtr l);
         [DllImport("kernel32.dll")] static extern IntPtr OpenProcess(uint access, bool inherit, uint pid);
@@ -149,6 +174,28 @@ namespace Macros
             return down.ToArray();
         }
 
+        /// <summary>What the keys of the number block are called while Num Lock is on, from 7 on.</summary>
+        static readonly int[] numbers = { 0x67, 0x68, 0x69, 0, 0x64, 0x65, 0x66, 0, 0x61, 0x62, 0x63, 0x60, 0x6E };
+        public bool IsDown(Act a)
+        {
+            if (!a.IsKey) return GetAsyncKeyState(new[] { 1, 2, 4, 5, 6 }[Finger(a.Code)]) < 0;
+            return GetAsyncKeyState((int)MapVirtualKey((uint)a.Code, 3)) < 0 || a.Code >= 0x47 && a.Code <= 0x53 && GetAsyncKeyState(numbers[a.Code - 0x47]) < 0;
+        }
+        public bool Blocked()
+        {
+            IntPtr h = GetForegroundWindow(); uint pid;
+            if (h == IntPtr.Zero) return true;           // the lock screen, or a window is just changing
+            if (IsGame(h)) return false;
+            // The same rule that drops the input also keeps this program from opening such a process.
+            GetWindowThreadProcessId(h, out pid);
+            IntPtr p = OpenProcess(0x400, false, pid);
+            if (p == IntPtr.Zero) return true;
+            CloseHandle(p);
+            return false;
+        }
+        /// <summary>Left and right may be swapped in Windows. The button that the finger is on.</summary>
+        static int Finger(int button) { return button < 2 && GetSystemMetrics(23) != 0 ? 1 - button : button; }
+
         public bool Send(Act a, bool there)
         {
             if (a.IsKey) return Send(new Input { Type = 1, U = new Either { Key = new KeyIn { Scan = (ushort)(a.Code & 0xFF), Flags = 8u | (a.Code > 0xFF ? 1u : 0) | (a.Do == Do.Up ? 2u : 0) } } });   // 8: by the place of the key, which the game reads
@@ -159,8 +206,7 @@ namespace Macros
             if (a.Do == Do.Wheel) press = Mouse(0x800, a.Code);
             else
             {
-                // Left and right may be swapped in Windows. SendInput wants the button that the finger is on.
-                int b = a.Code < 2 && GetSystemMetrics(23) != 0 ? 1 - a.Code : a.Code; bool up = a.Do == Do.Release;
+                int b = Finger(a.Code); bool up = a.Do == Do.Release;
                 press = b > 2 ? Mouse(up ? 0x100u : 0x80u, b - 2) : Mouse((up ? 4u : 2u) << 2 * b, 0);
             }
             return there ? Send(move, press) : Send(press);

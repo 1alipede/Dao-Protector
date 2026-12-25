@@ -91,37 +91,47 @@ namespace Macros
             }
         }
 
-        string Temp { get { return Path.Combine(folder, "~new macro.tmp"); } }
+        /// <summary>A new name each time, because an antivirus program may still hold the last one.</summary>
+        string Temp() { return Path.Combine(folder, "~new macro " + Guid.NewGuid().ToString("N") + ".tmp"); }
         const string CannotWrite = "The app cannot write into its folder \"macros\". Put the app into a folder of your own, such as Documents.";
         /// <summary>Null when a file can be saved. Asked before a recording, so that no work is lost.</summary>
         public string Ready()
         {
             lock (gate)
-                try { Directory.CreateDirectory(folder); File.WriteAllText(Temp, "x"); File.Delete(Temp); return null; }
+                try { string temp = Temp(); Directory.CreateDirectory(folder); File.WriteAllText(temp, "x"); File.Delete(temp); return null; }
                 catch (Exception e) { if (!Files(e)) throw; return CannotWrite; }
         }
 
-        /// <summary>Saves under the first free name. Null, or why not.</summary>
+        /// <summary>Saves under the first free name. Null, or why not. Trouble that lasts less than half a second is waited out.</summary>
         public string Save(Track t, out string name)
         {
+            for (int n = 1; ; n++, Thread.Sleep(100))
+            {
+                if (Write(t, out name)) return null;
+                if (n == 5) return "The recording is not saved yet. Is the disk full, or the folder \"macros\" gone? The app tries again when you record and when it closes.";
+            }
+        }
+        bool Write(Track t, out string name)
+        {
+            string temp = Temp();
             lock (gate)
                 try
                 {
                     Directory.CreateDirectory(folder);
                     // Written completely before it gets its name, so half a macro never appears.
-                    using (FileStream f = File.Create(Temp)) using (StreamWriter w = new StreamWriter(f, new UTF8Encoding(false))) { t.Write(w); w.Flush(); f.Flush(true); }
+                    using (FileStream f = File.Create(temp)) using (StreamWriter w = new StreamWriter(f, new UTF8Encoding(false))) { t.Write(w); w.Flush(); f.Flush(true); }
                     int n = 1;
                     while (File.Exists(PathOf("Macro " + n)) || Directory.Exists(PathOf("Macro " + n))) n++;
-                    File.Move(Temp, PathOf("Macro " + n));               // never replaces a file
+                    File.Move(temp, PathOf("Macro " + n));               // never replaces a file
                     name = "Macro " + n;
                     Look();
-                    return null;
+                    return true;
                 }
                 catch (Exception e)
                 {
                     if (!Files(e)) throw;
-                    try { File.Delete(Temp); } catch (Exception x) { if (!Files(x)) throw; }
-                    name = ""; return "The recording could not be saved. Is the disk full, or the folder \"macros\" gone?";
+                    try { File.Delete(temp); } catch (Exception x) { if (!Files(x)) throw; }
+                    name = ""; return false;
                 }
         }
         string PathOf(string name) { return Path.Combine(folder, name + ".txt"); }
@@ -147,14 +157,12 @@ namespace Macros
         }
         public string Delete(string name)
         {
-            lock (gate)
-            {
-                Entry e = Find(name);
-                if (e == null) return None;
-                bool ok = ToBin(e.Path);
-                Look();
-                return ok ? null : "\"" + e.Name + "\" could not be deleted. Is it open in another program?";
-            }
+            Entry e;
+            lock (gate) e = Find(name);
+            if (e == null) return None;
+            bool ok = ToBin(e.Path);                     // may ask the user something, so nothing else waits for it
+            Look();
+            return ok ? null : "\"" + e.Name + "\" was not deleted. Is it open in another program?";
         }
 
         static string Clean(string s)
@@ -182,8 +190,8 @@ namespace Macros
         public static bool Bin(string path)
         {
             if (!File.Exists(path)) return false;
-            // 3: delete. 0x40: into the bin. The rest: without questions and windows. The list of files ends with an empty one.
-            FileJob job = new FileJob { What = 3, From = path + "\0", Flags = 0x40 | 0x10 | 4 | 0x400 };
+            // 3: delete. 0x40: into the bin. 0x4000: ask first where there is no bin, such as on a USB stick. The rest: no other questions and windows. The list of files ends with an empty one.
+            FileJob job = new FileJob { What = 3, From = path + "\0", Flags = 0x4000 | 0x40 | 0x10 | 4 | 0x400 };
             return SHFileOperation(ref job) == 0 && !job.Aborted && !File.Exists(path);
         }
     }

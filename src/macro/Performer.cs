@@ -9,10 +9,13 @@ namespace Macros
     {
         readonly IStage stage; readonly object gate = new object();
         readonly List<Act> down = new List<Act>();
+        /// <summary>A release that was sent while another window was in front. Task Manager and other programs of an administrator drop it without a word.</summary>
+        class Doubt { public Act A; public int Tries; }
+        readonly List<Doubt> doubts = new List<Doubt>();
         bool closed;
         public Fingers(IStage stage) { this.stage = stage; }
 
-        public bool Empty { get { lock (gate) return down.Count == 0; } }
+        public bool Empty { get { lock (gate) return down.Count == 0 && doubts.Count == 0; } }
 
         /// <summary>One input that is not a release. False when it was not made: closed, the game is not in front, or something covers it there.</summary>
         public bool Make(Act a, bool there)
@@ -24,6 +27,7 @@ namespace Macros
                 if (a.IsClick && (!there && !stage.Cursor(out x, out y) || !stage.Free(x, y))) return false;
                 if (a.Do != Do.Down && a.Do != Do.Press) return stage.Send(a, there);
                 if (down.Exists(d => d.Same(a))) return true;
+                doubts.RemoveAll(d => d.A.Same(a));
                 down.Add(a);                             // first, so that an error in the middle of it does not leave it held
                 if (stage.Send(a, there)) return true;
                 down.RemoveAt(down.Count - 1);
@@ -39,17 +43,35 @@ namespace Macros
                 if (n >= 0 && Up(a, there && !closed && stage.Front(out b))) down.RemoveAt(n);
             }
         }
-        /// <summary>Lets go of everything, the last one first. What Windows does not take stays due.</summary>
+        /// <summary>Lets go of everything, the last one first. What Windows does not take stays due, so this is called again until it is Empty.</summary>
         public void LetGo()
         {
             lock (gate)
+            {
+                if (doubts.Count > 0) Again();
                 for (int n = down.Count - 1; n >= 0; n--)
                     if (Up(down[n], false)) down.RemoveAt(n);
+            }
+        }
+        /// <summary>Looks whether the releases worked, once a window is in front that does not drop them. A key that is down again after three of them is held by the user, so it is left to him.</summary>
+        void Again()
+        {
+            try
+            {
+                if (stage.Blocked()) return;
+                doubts.RemoveAll(d => !stage.IsDown(d.A) || d.Tries++ == 3);
+                foreach (Doubt d in doubts) stage.Send(d.A, false);
+            }
+            catch (Exception) { }                        // the next call tries again
         }
         bool Up(Act a, bool there)
         {
             a.Do = a.IsKey ? Do.Up : Do.Release;
-            try { return stage.Send(a, there); } catch (Exception) { return false; }     // the others still have to be let go
+            try { if (!stage.Send(a, there)) return false; } catch (Exception) { return false; }       // the others still have to be let go
+            Box b; bool sure = false;
+            try { sure = stage.Front(out b); } catch (Exception) { }
+            if (!sure) doubts.Add(new Doubt { A = a });
+            return true;
         }
         public void Close() { lock (gate) closed = true; LetGo(); }
     }
@@ -59,8 +81,6 @@ namespace Macros
     {
         /// <summary>Seconds. It looks at the game at least every Slice, waits Settle after the game is back, and after a pause longer than Behind it does not catch up.</summary>
         const double Slice = .015, Settle = .25, Behind = .5;
-        /// <summary>After so long Anti AFK may click in the game. Its visit is shorter than Visit, and must not wake the macro.</summary>
-        const double Long = 59, Visit = 1.5;
         const string NotInFront = "Waiting until Roblox is in front.", Covered = "Waiting. Something covers the game where the next click belongs.";
 
         readonly IStage stage; readonly Track track; readonly List<Act> acts; readonly int rounds; readonly double speed;
@@ -90,11 +110,11 @@ namespace Macros
             catch (Exception) { Why = "Something went wrong, so the macro stopped."; }
             finally { fingers.Close(); }
         }
-        /// <summary>Ctrl, Alt or Shift of the hotkey that started this may still be down, and would change the first keys. After two seconds they are the user's business.</summary>
+        /// <summary>Ctrl, Alt, Shift or a Windows key may still be down from the hotkey that started this, and would change the first keys. After two seconds they are the user's business.</summary>
         void HandsOff()
         {
             for (double end = stage.Clock() + 2; !stop && stage.Clock() < end; stage.Rest(Slice, false))
-                if (!Array.Exists(stage.Held(), k => k >= 0x10 && k <= 0x12)) return;
+                if (!Array.Exists(stage.Held(), k => k >= 0x10 && k <= 0x12 || k == 0x5B || k == 0x5C)) return;
         }
         /// <summary>Windows does not take a release while its lock screen is open, so it is sent until it does.</summary>
         public void Finish() { while (!fingers.Empty) { stage.Rest(.05, false); fingers.LetGo(); } }
@@ -146,15 +166,18 @@ namespace Macros
             bool there = !Turning; Act s = a;
             switch (a.Do)
             {
-                case Do.Down: if (!fingers.Make(a, false)) return false; hold.Add(a); return true;
+                case Do.Down: if (!fingers.Make(a, false)) return false; Take(a); return true;
                 case Do.Up: hold.RemoveAll(h => h.Same(a)); fingers.LetGo(a, false); return true;
                 case Do.Turn: return fingers.Make(a, false);
                 case Do.Move: if (there) { if (!OnScreen(ref s) || !fingers.Make(s, true)) return false; spot = a; } return true;
                 case Do.Wheel: return OnScreen(ref s) && fingers.Make(s, there);
-                case Do.Press: if (!OnScreen(ref s) || !fingers.Make(s, there)) return false; if (there) spot = a; hold.Add(a); return true;
+                case Do.Press: if (!OnScreen(ref s) || !fingers.Make(s, there)) return false; if (there) spot = a; Take(a); return true;
                 default: hold.RemoveAll(h => h.Same(a)); if (there) spot = a; there &= OnScreen(ref s); fingers.LetGo(s, there); return true;
             }
         }
+
+        /// <summary>A file can press the same key many times, and it is held only once.</summary>
+        void Take(Act a) { if (!hold.Exists(h => h.Same(a))) hold.Add(a); }
 
         /// <summary>Lets go of everything until the game is in front and free for the next input, then takes everything up again. This time does not count. False when it is over.</summary>
         bool Wait(Act? next)
@@ -173,7 +196,7 @@ namespace Macros
                 Tell(round, Math.Max(0, Math.Min(track.Length, (int)((from - start) * speed * 1000))), front && !ready ? Covered : NotInFront);
                 if (!ready) since = double.NaN; else if (double.IsNaN(since)) since = now;
                 // The hands of the user may still be on Alt+Tab or on the click that brought the game back.
-                if (now - since >= (since - from > Long ? Visit : Settle) && TakeUp()) { start += stage.Clock() - from; return true; }
+                if (now - since >= Settle && TakeUp()) { start += stage.Clock() - from; return true; }
             }
         }
         bool Free(Act a) { return OnScreen(ref a) && stage.Free(a.X, a.Y); }

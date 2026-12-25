@@ -16,13 +16,16 @@ public class Macro : IMacro
     Recorder recorder; IListener listener; Performer performer;
     volatile MacroStatus now = new MacroStatus { Text = "Ready." };
     volatile Keys[] own = new Keys[0];
+    volatile Func<bool> visited = No;
+    /// <summary>A recording that could not be saved so far, or null, and whether it missed something.</summary>
+    Track unsaved; bool missed;
     bool disposed;
 
     /// <summary>process: the name of the game's program, without ".exe".</summary>
     public Macro(string process) : this(new Desktop(process), () => new RawListener(), Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "macros")) { }
     internal Macro(IStage stage, Func<IListener> newListener, string folder)
     {
-        this.stage = stage; this.newListener = newListener; shelf = new Shelf(folder);
+        this.stage = new Unvisited(stage, () => visited()); this.newListener = newListener; shelf = new Shelf(folder);
         leave = (s, e) => Stop();
         AppDomain.CurrentDomain.ProcessExit += leave;
         AppDomain.CurrentDomain.UnhandledException += Crash;
@@ -33,6 +36,9 @@ public class Macro : IMacro
     public MacroStatus Now { get { return now; } }
     public MacroInfo[] All { get { return shelf.All; } }
     public Keys[] Own { get { return (Keys[])own.Clone(); } set { own = value == null ? new Keys[0] : (Keys[])value.Clone(); } }
+
+    static bool No() { return false; }
+    public Func<bool> Visited { get { return visited; } set { visited = value ?? No; } }
 
     /// <summary>Null, or why nothing can start now.</summary>
     string Busy()
@@ -45,7 +51,7 @@ public class Macro : IMacro
     {
         lock (gate)
         {
-            string why = Busy() ?? shelf.Ready();
+            string why = Busy() ?? (unsaved != null ? Keep("") : null) ?? shelf.Ready();
             if (why != null) return why;
             Recorder r = recorder = new Recorder(stage, () => own);
             listener = newListener();
@@ -71,19 +77,30 @@ public class Macro : IMacro
     {
         now = new MacroStatus
         {
-            Mode = MacroMode.Recording, Waiting = r.Waiting, Milliseconds = r.Milliseconds, Length = r.Milliseconds, Inputs = r.Inputs,
+            Mode = MacroMode.Recording, Waiting = r.Waiting, Milliseconds = r.Milliseconds, Length = r.Milliseconds, Inputs = r.Inputs, Missed = r.SawInjected,
             Text = r.Waiting ? "Waiting until Roblox is in front." : "Recording. " + r.Inputs + (r.Inputs == 1 ? " input." : " inputs.")
         };
     }
     /// <summary>Ends the recording and saves it. why: when it stops by itself.</summary>
     void Save(string why)
     {
-        Recorder r = recorder; Track t; string name = "", text, failed = null;
-        recorder = null; listener.Stop();
-        try { t = r.Finish(); } catch (Exception) { t = null; why = Broken; }
-        if (t == null) text = r.SawInjected ? "Nothing was recorded. Input from another program or a touchpad does not count." : "Nothing was recorded.";
-        else text = failed = shelf.Save(t, out name);
-        now = new MacroStatus { Name = name, Text = text ?? "Saved as " + name + ".", StoppedWhy = failed ?? why, Inputs = t == null ? 0 : t.Inputs, Milliseconds = t == null ? 0 : t.Length, Length = t == null ? 0 : t.Length };
+        Recorder r = recorder;
+        recorder = null; listener.Stop(); missed = r.SawInjected;
+        try { unsaved = r.Finish(); } catch (Exception) { why = Broken; }
+        if (unsaved != null) Keep(why);
+        else now = new MacroStatus { Text = missed ? "Nothing was recorded. Input from another program or a touchpad does not count." : "Nothing was recorded.", StoppedWhy = why, Missed = missed };
+    }
+    /// <summary>Saves the recording that is not saved yet. When that fails, it stays for the next try. Null, or why not.</summary>
+    string Keep(string why)
+    {
+        string name; Track t = unsaved; string failed = shelf.Save(t, out name);
+        if (failed == null) unsaved = null;
+        now = new MacroStatus
+        {
+            Name = name, StoppedWhy = failed ?? why, Inputs = t.Inputs, Milliseconds = t.Length, Length = t.Length, Missed = missed,
+            Text = failed ?? "Saved as " + name + "." + (missed ? " Clicks of a touchpad or of another program were not recorded." : "")
+        };
+        return failed;
     }
 
     // ------------------------------------------------------------ playing
@@ -127,6 +144,7 @@ public class Macro : IMacro
         lock (gate)
         {
             if (recorder != null) Save("");
+            else if (performer == null && unsaved != null) Keep("");
             if (performer == null) return;
             performer.Stop(); performer = null;
             MacroStatus s = now;
@@ -148,25 +166,25 @@ public class Macro : IMacro
     }
     public string Delete(string name)
     {
-        lock (gate)
-        {
-            string why = InUse(name) ?? shelf.Delete(name);
-            if (why == null) Renamed(name, "");
-            return why;
-        }
+        string why;
+        lock (gate) why = InUse(name);
+        // Windows may ask the user something here, and a macro that plays must not wait for that.
+        why = why ?? shelf.Delete(name);
+        if (why == null) lock (gate) Renamed(name, "");
+        return why;
     }
     /// <summary>The status goes on to name a macro that exists.</summary>
     void Renamed(string from, string to)
     {
         MacroStatus s = now;
         if (s.Mode != MacroMode.Idle || !string.Equals(s.Name, from, StringComparison.OrdinalIgnoreCase)) return;
-        now = new MacroStatus { Name = to, Text = to == "" ? "Deleted." : "Renamed to " + to + ".", StoppedWhy = s.StoppedWhy, Rounds = s.Rounds, Round = s.Round, Length = s.Length, Inputs = s.Inputs, Milliseconds = s.Milliseconds };
+        now = new MacroStatus { Name = to, Text = to == "" ? "Deleted." : "Renamed to " + to + ".", StoppedWhy = s.StoppedWhy, Missed = s.Missed, Rounds = s.Rounds, Round = s.Round, Length = s.Length, Inputs = s.Inputs, Milliseconds = s.Milliseconds };
     }
 
     public void Dispose()
     {
         Stop();
-        lock (gate) { if (disposed) return; disposed = true; }
+        lock (gate) { if (disposed) return; disposed = true; if (unsaved != null) Keep(""); }
         AppDomain.CurrentDomain.ProcessExit -= leave;
         AppDomain.CurrentDomain.UnhandledException -= Crash;
         stage.Dispose();

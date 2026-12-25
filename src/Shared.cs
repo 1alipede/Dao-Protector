@@ -82,6 +82,8 @@ public class MacroStatus
     public int Round, Rounds;
     /// <summary>How far the round is, or how long the recording has gone on, and how many inputs it has.</summary>
     public int Milliseconds, Length, Inputs;
+    /// <summary>During and after a recording: clicks or keys came in that no real keyboard or mouse sent, and they were not recorded. They come from another program, or from a touchpad.</summary>
+    public bool Missed;
 }
 
 /// <summary>Records keys and mouse in Roblox and plays them again. The window only talks to this.</summary>
@@ -93,11 +95,13 @@ public interface IMacro : IDisposable
     MacroInfo[] All { get; }
     /// <summary>The keys of the app itself. They are never recorded.</summary>
     System.Windows.Forms.Keys[] Own { get; set; }
+    /// <summary>True while Anti AFK has the game in front for its click. Then nothing is recorded or pressed, as if the game were not in front. Any thread.</summary>
+    Func<bool> Visited { get; set; }
     /// <summary>Starts a new recording. Null, or one short sentence why not.</summary>
     string Record();
     /// <summary>Plays a saved macro. `rounds` 0: until it is stopped. `speed`: 0.5 to 3. Null, or one short sentence why not.</summary>
     string Play(string name, int rounds, double speed);
-    /// <summary>Ends a recording and saves it under a free name such as "Macro 3", or ends the playing and lets go of every key and button. Does nothing when idle.</summary>
+    /// <summary>Ends a recording and saves it under a free name such as "Macro 3", or ends the playing and lets go of every key and button. When idle, it only tries again to save a recording that could not be saved.</summary>
     void Stop();
     /// <summary>Null, or one short sentence why not.</summary>
     string Rename(string from, string to);

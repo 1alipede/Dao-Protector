@@ -45,6 +45,13 @@ class FakeStage : IStage
     public bool Free(int x, int y) { return InFront && IsOpen && Inside(x, y) && !Covered(x, y); }
     public bool Cursor(out int x, out int y) { x = PointerX; y = PointerY; return true; }
     public int[] Held() { return Keys; }
+    /// <summary>A window of an administrator is in front: Windows says yes to everything, and does nothing.</summary>
+    public volatile bool Admin;
+    /// <summary>Keys that the user holds down himself.</summary>
+    public readonly List<int> User = new List<int>();
+    public int Resent;
+    public bool IsDown(Act a) { lock (All) return !Admin && (Down.Any(d => d.Same(a)) || User.Contains(a.Code)); }
+    public bool Blocked() { return Admin; }
     public bool Send(Act a, bool there)
     {
         lock (All)
@@ -52,6 +59,8 @@ class FakeStage : IStage
             bool up = a.Do == Do.Up || a.Do == Do.Release;
             if (ThrowAt >= 0 && All.Count >= ThrowAt && !up) { ThrowAt = -1; Down.Add(a); throw new InvalidOperationException("no keyboard"); }
             if (Refuse || RefuseUp && up) return false;
+            if (Admin) return true;
+            if (up && User.Contains(a.Code) && !Down.Any(d => d.Same(a))) { Resent++; return true; }
             if (!up && !(InFront && IsOpen)) Wrong.Add(a.Do + " while the game is not in front");
             if (there || a.Do == Do.Move) { PointerX = a.X; PointerY = a.Y; }
             if (a.IsClick && !Free(PointerX, PointerY)) Wrong.Add("a click outside of the game");
@@ -198,15 +207,20 @@ static class MacroTest
             r.Ear.Hear(new Heard { Do = Do.Down, Code = W, Vk = 'W', Injected = true });
             r.Ear.Hear(new Heard { Do = Do.Press, Code = 0, Injected = true });
             r.M.Stop();
-            Check("input of programs is not recorded, and it says so", r.M.All.Length == 0 && r.M.Now.Text.Contains("program"), r.M.Now.Text);
+            Check("input of programs is not recorded, and it says so", r.M.All.Length == 0 && r.M.Now.Text.Contains("program") && r.M.Now.Missed, r.M.Now.Text);
+            r.M.Record(); r.Go(.1); r.Tap(System.Windows.Forms.Keys.A, A); r.Go(.1); bool before = r.M.Now.Missed;
+            r.Ear.Hear(new Heard { Do = Do.Press, Code = 0, Injected = true }); r.Go(.1); bool during = r.M.Now.Missed; Track t = r.Done();
+            Check("also when there was other input, with the name of the macro", !before && during && r.M.Now.Missed && r.M.Now.StoppedWhy == "" && r.M.Now.Text.StartsWith("Saved as Macro 1. ") && r.M.Now.Text.Contains("touchpad") && Sentence(r.M.Now.Text) && t.Inputs == 1, r.M.Now.Text);
+            r.M.Record(); r.Go(.1); r.Tap(System.Windows.Forms.Keys.A, A); r.M.Stop();
+            Check("the next recording starts without it", !r.M.Now.Missed && r.M.Now.Text == "Saved as Macro 2.", r.M.Now.Text);
         });
         With("odd", r =>
         {
             r.M.Record(); r.Go(.1);
-            foreach (int code in new[] { 0xE05B, 0xE05C, 0xE037, 0xE05F, 0xE06C, 0, 0x54, 0x7F, 0xE12A }) r.Key(System.Windows.Forms.Keys.LWin, code, true);
+            foreach (int code in new[] { 0xE037, 0xE05F, 0xE06C, 0, 0x54, 0x7F, 0xE12A }) r.Key(System.Windows.Forms.Keys.Sleep, code, true);
             r.Tap(System.Windows.Forms.Keys.A, A);
             Track t = r.Done();
-            Check("Windows keys, Print Screen, power and mail keys are left out", Keys(t).Length == 2, Text(t));
+            Check("Print Screen, power and mail keys are left out", Keys(t).Length == 2, Text(t));
         });
         With("refuses", r =>
         {
@@ -328,6 +342,24 @@ static class MacroTest
             r.Key(System.Windows.Forms.Keys.ShiftKey, Shift, true); r.Key(System.Windows.Forms.Keys.ShiftKey, Shift, false); r.Key(System.Windows.Forms.Keys.W, W, false);
             Track t = r.Done(); Act[] k = Keys(t);
             Check("a Shift that was used in the game stays, up to the hotkey", k.Length == 4 && Is(k[0], 100, Do.Down, Shift) && Is(k[2], 650, Do.Up, Shift) && k[1].Code == W && Is(k[3], 750, Do.Up, W), Text(t));
+        });
+        With("Win", r =>
+        {
+            r.M.Record(); r.Go(.1); r.Tap(System.Windows.Forms.Keys.A, A);
+            r.Key(System.Windows.Forms.Keys.LWin, 0xE05B, true); r.Go(.02); r.Tap(System.Windows.Forms.Keys.D, 0x20);
+            r.Key(System.Windows.Forms.Keys.ShiftKey, Shift, true); r.Tap(System.Windows.Forms.Keys.S, 0x1F); r.Key(System.Windows.Forms.Keys.S, 0x1F, true);
+            r.Key(System.Windows.Forms.Keys.LWin, 0xE05B, false); r.Key(System.Windows.Forms.Keys.S, 0x1F, true); r.Key(System.Windows.Forms.Keys.S, 0x1F, false); r.Key(System.Windows.Forms.Keys.ShiftKey, Shift, false); r.Go(.1);
+            r.Key(System.Windows.Forms.Keys.ShiftKey, Shift, true); r.Key(System.Windows.Forms.Keys.RWin, 0xE05C, true); r.Tap(System.Windows.Forms.Keys.S, 0x1F); r.Key(System.Windows.Forms.Keys.RWin, 0xE05C, false); r.Key(System.Windows.Forms.Keys.ShiftKey, Shift, false); r.Go(.1);
+            r.Tap(System.Windows.Forms.Keys.R, R);
+            Track t = r.Done();
+            Check("Win+D and Win+Shift+S leave nothing, the keys around them stay", Keys(t).Length == 4 && Keys(t)[0].Code == A && Keys(t)[2].Code == R, Text(t));
+        });
+        With("Win before", r =>
+        {
+            r.Stage.InFront = false; r.M.Record(); r.Go(1); r.Stage.Keys = new[] { 0x5B }; r.Stage.InFront = true; r.Go(.1);
+            r.Tap(System.Windows.Forms.Keys.D, 0x20); r.Key(System.Windows.Forms.Keys.LWin, 0xE05B, false); r.Go(.1); r.Tap(System.Windows.Forms.Keys.D, 0x20);
+            Track t = r.Done();
+            Check("also when the Windows key was down before the game came", Keys(t).Length == 2 && Keys(t)[0].At > 200, Text(t));
         });
         With("windows", r =>
         {
@@ -517,14 +549,39 @@ static class MacroTest
         });
         With("visit", r =>
         {
-            // After a minute Anti AFK brings the game to the front for up to a second. That is not the user coming back.
+            // Anti AFK brings the game to the front for its click. That is not the user coming back.
+            bool visited = false; r.M.Visited = () => visited;
             r.Write("x", 4000, "500 down 11", "3500 up 11"); int sent = -1; double back = 0;
             r.Stage.At(1002, () => r.Stage.InFront = false); r.Stage.At(1003, () => sent = r.Stage.All.Count);
-            r.Stage.At(1070, () => r.Stage.InFront = true); r.Stage.At(1071, () => r.Stage.InFront = false);
-            r.Stage.At(1072, () => { if (r.Stage.All.Count != sent) r.Stage.Wrong.Add("it pressed during the visit"); });
+            r.Stage.At(1070, () => { visited = true; r.Stage.InFront = true; }); r.Stage.At(1074, () => r.Stage.InFront = false); r.Stage.At(1074.1, () => visited = false);
+            r.Stage.At(1075, () => { if (r.Stage.All.Count != sent) r.Stage.Wrong.Add("it pressed during the visit"); });
             r.Stage.At(1080, () => { back = r.Stage.T; r.Stage.InFront = true; });
             r.Play("x"); FakeStage.Sent[] d = r.Stage.Of(Do.Down);
-            Check("presses nothing while Anti AFK visits the game", d.Length == 2 && d[1].T >= back + 1 && d[1].T < back + 2 && r.Clean, r.Info);
+            Check("presses nothing while Anti AFK visits the game", d.Length == 2 && d[1].T >= back + .2 && r.Clean, r.Info);
+            Check("and the user does not wait longer than usual after that", d.Length == 2 && d[1].T < back + .5, r.Info);
+        });
+        With("visit in front", r =>
+        {
+            bool visited = false; r.M.Visited = () => visited; int held = -1;
+            r.Write("x", 4000, "500 down 11", "3500 up 11"); r.Stage.At(1001, () => visited = true); r.Stage.At(1001.1, () => held = r.Stage.Down.Count); r.Stage.At(1003, () => visited = false);
+            r.Play("x");
+            Check("a visit while it plays lets go of everything", held == 0 && r.Stage.Of(Do.Down).Length == 2 && r.Clean, r.Info);
+            Check("Visited is never null", r.M.Visited != null); r.M.Visited = null; Check("not even after null, and then it is false", r.M.Visited != null && !r.M.Visited());
+            r.M.Visited = () => { throw new InvalidOperationException(); }; r.Stage.All.Clear(); r.Play("x");
+            Check("an error in it counts as false", r.Stage.All.Count == 2 && r.M.Now.StoppedWhy == "", r.Info);
+        });
+        With("visit recorded", r =>
+        {
+            bool visited = false; r.M.Visited = () => visited;
+            r.M.Record(); r.Go(.1); r.Tap(System.Windows.Forms.Keys.A, A); r.Go(.1); r.Stage.InFront = false; r.Go(70);
+            visited = true; r.Stage.InFront = true; r.Go(1);
+            Check("the listener stays off during a visit", !r.Ear.Tick() && r.M.Now.Waiting);
+            r.Tap(System.Windows.Forms.Keys.P, 0x19); r.Button(Act.Right, true); r.Button(Act.Right, false); r.Mouse(9, 9); r.Ear.Hear(new Heard { Do = Do.Press, Injected = true });
+            r.Key(System.Windows.Forms.Keys.S, 0x1F, true); r.Stage.Keys = new[] { (int)'S' };
+            visited = false; r.Go(1);                            // the user came to the game in that moment, with the S still down
+            r.Key(System.Windows.Forms.Keys.S, 0x1F, true); r.Key(System.Windows.Forms.Keys.S, 0x1F, false); r.Go(.1); r.Tap(System.Windows.Forms.Keys.R, R);
+            Track t = r.Done();
+            Check("nothing from a visit is stored", Keys(t).Length == 4 && Keys(t)[0].Code == A && Keys(t)[2].Code == R && Of(t, Do.Press).Length == 0 && t.Length < 2000 && !r.M.Now.Missed, Text(t));
         });
         With("start", r =>
         {
@@ -536,8 +593,8 @@ static class MacroTest
         {
             r.Write("x", 200, "0 down 11", "100 up 11"); r.Stage.Keys = new[] { 0x11, 'P' }; r.Stage.At(1000.5, () => r.Stage.Keys = new int[0]);
             r.Play("x"); double first = r.Stage.All[0].T;
-            r.Stage.Keys = new[] { 0x10 }; double t0 = r.Stage.T; r.Play("x");
-            Check("waits until Ctrl, Alt and Shift of the hotkey are let go, but not forever", first >= 1000.5 && first < 1000.6 && r.Stage.All.Count == 4 && r.Stage.All[2].T - t0 < 2.1, F(first) + " " + F(r.Stage.All[2].T - t0));
+            r.Stage.Keys = new[] { 0x5B }; double t0 = r.Stage.T; r.Play("x");
+            Check("waits until Ctrl, Alt, Shift and Win are let go, but not forever", first >= 1000.5 && first < 1000.6 && r.Stage.All.Count == 4 && r.Stage.All[2].T - t0 < 2.1, F(first) + " " + F(r.Stage.All[2].T - t0));
         });
         With("just before", r =>
         {
@@ -592,6 +649,27 @@ static class MacroTest
             r.Stage.RefuseUp = true; r.M.Stop(); int n = r.Stage.Down.Count; Thread.Sleep(200); r.Stage.RefuseUp = false;
             for (int k = 0; k < 100 && r.Stage.Down.Count > 0; k++) Thread.Sleep(10);
             Check("a release that Windows does not take is sent again", n == 4 && r.Clean, n + " " + r.Info);
+        });
+        With("administrator", r =>
+        {
+            r.Write("x", 4000, held.Take(4).Concat(new[] { "3000 up 11" }).ToArray()); int n = -1, later = -1;
+            r.Stage.At(1002, () => { r.Stage.InFront = false; r.Stage.Admin = true; }); r.Stage.At(1060, () => { n = r.Stage.Down.Count; r.Stage.Admin = false; }); r.Stage.At(1060.1, () => later = r.Stage.Down.Count);
+            r.Stage.At(1062, () => r.Stage.InFront = true);
+            r.Play("x");
+            Check("Task Manager in front: lets go as soon as Windows takes it", n == 4 && later == 0 && r.Clean && r.Stage.Of(Do.Down).Length == 4, n + " " + later + " " + r.Info);
+        });
+        With("administrator, stopped", r =>
+        {
+            r.Write("x", 10000, held); r.Stage.RealTime = true; r.M.Play("x", 1, 3); Thread.Sleep(300);
+            r.Stage.InFront = false; r.Stage.Admin = true; Thread.Sleep(100); r.M.Stop(); Thread.Sleep(200); int n = r.Stage.Down.Count; r.Stage.Admin = false;
+            for (int k = 0; k < 100 && r.Stage.Down.Count > 0; k++) Thread.Sleep(10);
+            Check("also when it was stopped there", n == 4 && r.Clean, n + " " + r.Info);
+        });
+        With("user holds", r =>
+        {
+            r.Write("x", 4000, "500 down 11", "3500 up 11"); r.Stage.At(1002, () => { r.Stage.InFront = false; r.Stage.User.Add(W); }); r.Stage.At(1030, () => { r.Stage.User.Clear(); r.Stage.InFront = true; });
+            r.Play("x");
+            Check("a key that the user holds in the other window is left to him", r.Stage.Resent <= 3 && r.Clean, r.Stage.Resent + " " + r.Info);
         });
     }
 
@@ -670,7 +748,9 @@ static class MacroTest
         {
             // Only looks. Nothing is sent.
             Box b; int x, y; double t = d.Clock(); d.Rest(.02, true); double took = d.Clock() - t;
-            d.Front(out b); d.Open(); d.Cursor(out x, out y);
+            d.Front(out b); d.Open(); d.Cursor(out x, out y); d.Blocked();
+            foreach (int code in new[] { W, 0x47, 0x4A, 0x53, 0xE048 }) d.IsDown(new Act { Do = Do.Down, Code = code });
+            for (int n = 0; n < 5; n++) d.IsDown(new Act { Do = Do.Press, Code = n });
             Check("the real clock and window calls work", took >= .02 && took < .2 && !d.Free(-30000, -30000), F(took * 1000) + " ms");
         }
         using (Desktop d = new Desktop("no such game")) { Box b; Check("no window belongs to a game that does not exist", !d.Front(out b) && !d.Open() && !d.Free(b.X, b.Y)); }
@@ -717,7 +797,46 @@ static class MacroTest
         {
             r.M.Record(); r.Go(.1); r.Tap(System.Windows.Forms.Keys.A, A); Directory.Delete(r.Folder, true); File.WriteAllText(r.Folder, "in the way"); r.M.Stop();
             Check("a recording that cannot be saved is told", r.M.Now.Mode == MacroMode.Idle && Sentence(r.M.Now.StoppedWhy) && r.M.Now.Name == "", r.M.Now.StoppedWhy);
-            File.Delete(r.Folder);
+            Check("no new recording while the old one is not safe", Sentence(r.M.Record()) && r.Ears.Count == 1, r.M.Record());
+            r.M.Stop(); Check("a stop that does not help keeps saying it", Sentence(r.M.Now.StoppedWhy));
+            File.Delete(r.Folder); r.M.Stop();
+            Check("the next stop saves it", r.M.Now.Name == "Macro 1" && r.M.Now.StoppedWhy == "" && r.M.Now.Text == "Saved as Macro 1." && Keys(r.Saved()).Length == 2 && r.M.All.Length == 1, r.M.Now.Text);
+            r.M.Stop(); Check("only once", r.M.All.Length == 1);
+        });
+        With("full, then record", r =>
+        {
+            r.M.Record(); r.Go(.1); r.Tap(System.Windows.Forms.Keys.A, A); Directory.Delete(r.Folder, true); File.WriteAllText(r.Folder, "in the way"); r.M.Stop(); File.Delete(r.Folder);
+            Check("the next recording saves the old one first", r.M.Record() == null && File.Exists(r.PathOf("Macro 1")) && r.M.Now.Mode == MacroMode.Recording);
+            r.Go(.1); r.Tap(System.Windows.Forms.Keys.R, R); Directory.Delete(r.Folder, true); File.WriteAllText(r.Folder, "in the way"); r.M.Stop(); File.Delete(r.Folder); r.M.Dispose();
+            Check("so does closing the app", Keys(Track.Read(r.PathOf("Macro 1")))[0].Code == R);
+        });
+        With("full, then play", r =>
+        {
+            r.M.Record(); r.Go(.1); r.Tap(System.Windows.Forms.Keys.A, A); Directory.Delete(r.Folder, true); File.WriteAllText(r.Folder, "in the way"); r.M.Stop(); File.Delete(r.Folder);
+            r.Write("x", 60000, "0 down 11"); r.Stage.RealTime = true; string why = r.M.Play("x", 1, 1); r.M.Dispose();
+            Check("closing the app while another macro plays saves it, too", why == null && File.Exists(r.PathOf("Macro 1")) && r.Clean, r.Info);
+        });
+        With("short trouble", r =>
+        {
+            r.M.Record(); r.Go(.1); r.Tap(System.Windows.Forms.Keys.A, A); Directory.Delete(r.Folder, true); File.WriteAllText(r.Folder, "in the way");
+            new Thread(() => { Thread.Sleep(150); File.Delete(r.Folder); }).Start(); r.M.Stop();
+            Check("trouble for a moment is waited out", r.M.Now.Name == "Macro 1" && r.M.Now.StoppedWhy == "", r.M.Now.Text);
+            r.M.Record(); r.Go(.1); r.Tap(System.Windows.Forms.Keys.A, A);
+            using (new FileStream(Path.Combine(r.Folder, "~new macro.tmp"), FileMode.Create, FileAccess.ReadWrite, FileShare.None)) r.M.Stop();
+            Check("a temporary file that somebody holds is no trouble", r.M.Now.Name == "Macro 2", r.M.Now.Text);
+        });
+        With("hostile", r =>
+        {
+            // It took 49 seconds once. The limits leave room for a busy PC.
+            foreach (string line in new[] { "60000 down 1D", "60000 down 11", "60000 press left 5 5" })
+            {
+                r.Write("x", 60000, Enumerable.Repeat(line, 120000).ToArray()); r.Stage.All.Clear();
+                Stopwatch w = Stopwatch.StartNew(); string why = r.M.Play("x", 1, 1); double start = w.Elapsed.TotalSeconds; bool ended = why == null && r.Idle(); double all = w.Elapsed.TotalSeconds;
+                Check("120,000 times '" + line + "' does not hold anything up", why == null && ended && start < 5 && all < 20 && r.Clean, F(start) + " s to start, " + F(all) + " s in all");
+            }
+            StringBuilder b = new StringBuilder(); for (int n = 0; n < 60000; n++) b.Append("60000 down " + (n % 100 + 1 == 0x54 ? 1 : n % 100 + 1).ToString("X") + "\r\n60000 down E01D\r\n");
+            r.Write("y", 60000, b.ToString()); Stopwatch v = Stopwatch.StartNew(); r.M.Play("y", 1, 1); double s2 = v.Elapsed.TotalSeconds; r.Idle();
+            Check("neither do all keys at once", s2 < 5 && r.Clean, F(s2) + " s to start");
         });
         With("dropped in", r =>
         {

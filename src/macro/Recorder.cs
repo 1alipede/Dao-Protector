@@ -44,16 +44,19 @@ namespace Macros
         /// <summary>The inputs without the main keys of all combinations. The hotkeys may have changed since the recording, and a file may come from somebody else.</summary>
         public static List<Act> Without(List<Act> acts, Keys[] own)
         {
-            List<Act> left = new List<Act>(acts.Count); List<int> mods = new List<int>(), skip = new List<int>();
+            // Sets, and each question only once: a file can hold the same key 120,000 times.
+            List<Act> left = new List<Act>(acts.Count); HashSet<int> mods = new HashSet<int>(), skip = new HashSet<int>(); Dictionary<long, bool> asked = new Dictionary<long, bool>();
             foreach (Act a in acts)
             {
                 if (a.Do == Do.Down)
                 {
                     Keys m = Keys.None; foreach (int c in mods) m |= Mod(c);
-                    if (Hit(own, a.Code, 0, m) != Keys.None) { skip.Add(a.Code); continue; }
+                    bool hit; long key = (long)(uint)m << 20 | (uint)a.Code;
+                    if (!asked.TryGetValue(key, out hit)) asked[key] = hit = Hit(own, a.Code, 0, m) != Keys.None;
+                    if (hit) { skip.Add(a.Code); continue; }
                     if (Mod(a.Code) != Keys.None) mods.Add(a.Code);
                 }
-                else if (a.Do == Do.Up) { if (skip.Remove(a.Code)) continue; mods.RemoveAll(c => c == a.Code); }
+                else if (a.Do == Do.Up) { if (skip.Remove(a.Code)) continue; mods.Remove(a.Code); }
                 left.Add(a);
             }
             return left;
@@ -79,6 +82,8 @@ namespace Macros
     {
         /// <summary>Seconds. Moves: 100 a second are smooth, and the file stays small.</summary>
         const double Every = .0095, Settle = .05, TooOld = .25;
+        /// <summary>The Windows keys. Their places on the keyboard have the same numbers.</summary>
+        const int LWin = 0x5B, RWin = 0x5C;
 
         readonly IStage stage; readonly Func<Keys[]> own;
         readonly Track track = new Track();
@@ -96,7 +101,7 @@ namespace Macros
         public bool Waiting { get { return !front; } }
         public int Inputs { get; private set; }
         public int Milliseconds { get; private set; }
-        /// <summary>A program sent something while the game was in front.</summary>
+        /// <summary>A click or a key came from no real device while the game was in front.</summary>
         public bool SawInjected { get; private set; }
         /// <summary>The game has no window any more.</summary>
         public bool Closed { get; private set; }
@@ -174,6 +179,9 @@ namespace Macros
         void KeyDown(Heard h, double now)
         {
             if (before.Contains(h.Vk) || ignored.Contains(h.Code) || Holds(h)) return;       // Windows repeats a held key
+            // Win+D and the like belong to Windows. Without the Windows key, which is never stored, a plain D would be left.
+            if (h.Vk == LWin || h.Vk == RWin) TakeBack(Keys.Modifiers, now);
+            if (ignored.Contains(0xE000 | LWin) || ignored.Contains(0xE000 | RWin) || before.Contains(LWin) || before.Contains(RWin) || h.Vk == LWin || h.Vk == RWin) { ignored.Add(h.Code); return; }
             Keys mods = Keys.None;
             foreach (Act a in held) if (a.IsKey) mods |= Combos.Mod(a.Code);
             foreach (int c in ignored) mods |= Combos.Mod(c);
