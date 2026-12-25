@@ -247,19 +247,34 @@ class KeyChip : GlowButton
     }
 }
 
-/// <summary>A few words in a box, and at its right end what a click does with them. Always 36 high, times the scale.</summary>
-class LinkChip : GlowButton
+/// <summary>A sign and a word in a box, which leads out of the app. Always 40 high, times the scale.</summary>
+class MarkButton : GlowButton
 {
-    string hint = "";
-    public string Hint { get { return hint; } set { if (hint != value) { hint = value; Invalidate(); } } }
+    /// <summary>The sign, out of Glyph. `Lift`: the word while the mouse is on it. `Copies`: a click copies, so a small sign of that stands at the right end then.</summary>
+    public string Mark = "", Lift = "";
+    public bool Copies;
+    string say = "";
+    /// <summary>What just happened, instead of the word. "" when that is over.</summary>
+    public string Say { get { return say; } set { if (say != value) { say = value; Invalidate(); } } }
+    /// <summary>A click with the mouse leaves the focus here, so the focus alone counts only for the keyboard.</summary>
+    bool Lifted { get { return over || Focused && ShowFocusCues; } }
+    public string Shown { get { return say != "" ? say : Lifted && Lift != "" ? Lift : Text; } }
+    const float Start = 42, Letters = 14;
+    /// <summary>How much stays free at the right of this word.</summary>
+    internal float Room(string text) { float k = Height / 40f; using (Graphics g = CreateGraphics()) using (Font f = Ink.Font(Letters * k, true)) return Width - (Copies ? 34 : 13) * k - Start * k - Ink.Wide(g, text, f, .2f * k); }
     protected override void OnPaint(PaintEventArgs e)
     {
-        Graphics g = e.Graphics; Ink.Smooth(g); g.Clear(Ink.Back); float k = Height / 36f;
-        using (GraphicsPath p = Ink.Cut(new RectangleF(1.5f * k, 1.5f * k, Width - 3 * k, Height - 3 * k), 8 * k))
-        using (SolidBrush f = new SolidBrush(Ink.Panel)) using (SolidBrush on = new SolidBrush(Ink.Fade(Glow, over ? .1 : 0)))
-        using (Pen l = new Pen(Focused ? Glow : over ? Ink.Dim : Ink.Line, (Focused ? 2 : 1.2f) * k)) { g.FillPath(f, p); g.FillPath(on, p); g.DrawPath(l, p); }
-        using (Font f = Ink.Font(14.5f * k, true)) Ink.Spaced(g, Text, f, Ink.Text, 13 * k, (Height - f.Height) / 2f + k, .3f * k, 0);
-        using (Font f = Ink.Font(10.5f * k)) Ink.Spaced(g, Hint.ToUpperInvariant(), f, over || Focused ? Ink.Text : Ink.Dim, Width - 13 * k, (Height - f.Height) / 2f + k, .8f * k, 1);
+        Graphics g = e.Graphics; Ink.Smooth(g); g.Clear(Ink.Back); float k = Height / 40f; bool lit = Lifted, done = say == "Copied"; Color c = say == "" ? Glow : done ? Ink.Jade : Ink.Warn;
+        using (GraphicsPath p = Ink.Cut(new RectangleF(1.5f * k, 1.5f * k, Width - 3 * k, Height - 3 * k), 9 * k))
+        using (SolidBrush f = new SolidBrush(Ink.Panel)) using (SolidBrush on = new SolidBrush(Ink.Fade(c, lit || say != "" ? .16 : 0)))
+        using (Pen l = new Pen(lit || say != "" ? c : Ink.Line, (Focused && lit ? 2 : 1.2f) * k)) { g.FillPath(f, p); g.FillPath(on, p); g.DrawPath(l, p); }
+        Glyph.Mark(g, Mark, new RectangleF(13 * k, 10 * k, 20 * k, 20 * k), say != "" ? c : lit ? Ink.Text : Glow);
+        using (Font f = Ink.Font(Letters * k, true)) Ink.Spaced(g, Shown, f, say != "" ? c : Ink.Text, Start * k, (Height - f.Height) / 2f + .5f * k, .2f * k, 0);
+        if (!Copies || !lit && say == "" || say != "" && !done) return;
+        float x = Width - 26 * k, y = Height / 2f;
+        using (Pen l = new Pen(done ? c : Ink.Text, (done ? 2 : 1.4f) * k) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round })
+            if (done) g.DrawLines(l, new[] { new PointF(x, y), new PointF(x + 4 * k, y + 4 * k), new PointF(x + 12 * k, y - 5 * k) });
+            else { g.DrawLines(l, new[] { new PointF(x + 2.5f * k, y + 3 * k), new PointF(x, y + 3 * k), new PointF(x, y - 6 * k), new PointF(x + 8 * k, y - 6 * k), new PointF(x + 8 * k, y - 3.5f * k) }); g.DrawRectangle(l, x + 3 * k, y - 3 * k, 8 * k, 9 * k); }
     }
 }
 

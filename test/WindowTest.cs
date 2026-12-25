@@ -862,13 +862,20 @@ static class WindowTest
         using (Hidden a = OpenWatch())
         {
             a.After(1); Is(!a.web.Visible && !a.maker.Visible, "not on the other pages"); a.Gear(true); Is(a.web.Visible && a.maker.Visible, "on the page of the settings"); Same(a.Opened + a.Copied, "", "nothing opens by itself");
-            a.web.PerformClick(); Same(a.Opened, "https://github.com/1alipede/Dao-Protector", "the page"); Same(a.Note, "", "nothing to say"); Same(a.maker.Text + " " + a.maker.Hint, "loaf Copy", "the name that people see"); Is(a.Tip(a.maker).Contains("Copies the username alipede"), "says before what it copies"); a.maker.PerformClick(); Same(a.Copied, "alipede", "exactly the username"); Same(a.maker.Text + " " + a.maker.Hint, "alipede Copied", "shows what was copied"); a.After(3); Same(a.maker.Text + " " + a.maker.Hint, "loaf Copy", "and not for ever");
+            Same(a.web.Shown + ", " + a.maker.Shown, "GitHub, loaf", "at rest"); Is(a.web.Mark == Glyph.GitHub && a.maker.Mark == Glyph.Discord, "each with its sign"); Over(a.web, true); Same(a.web.Shown, "GitHub", "the same under the mouse"); Over(a.web, false);
+            a.web.PerformClick(); Same(a.Opened, "https://github.com/1alipede/Dao-Protector", "the page"); Same(a.Note, "", "nothing to say");
+            Is(a.Tip(a.maker).Contains("Copies the username alipede"), "says before what it copies"); Over(a.maker, true); Same(a.maker.Shown, "Add me on Discord", "under the mouse"); a.maker.PerformClick(); Same(a.Copied, "alipede", "exactly the username"); Same(a.maker.Shown, "Copied", "says it in the button");
+            a.After(1); Same(a.maker.Shown, "Copied", "for a moment"); a.After(2); Same(a.maker.Shown, "Add me on Discord", "then as before, while the mouse is there"); Over(a.maker, false); Same(a.maker.Shown, "loaf", "and at rest again");
+            Over(a.maker, true); a.maker.PerformClick(); Over(a.maker, false); Same(a.maker.Shown, "Copied", "also when the mouse leaves at once"); a.After(3); Same(a.maker.Shown, "loaf", "and not for ever");
             a.Browse = url => { throw new System.ComponentModel.Win32Exception(1155); }; a.web.PerformClick(); Same(a.Note, "The browser could not be opened. The page is github.com/1alipede/Dao-Protector", "without a browser"); a.After(9); Same(a.Note, "", "for some seconds");
-            a.ToClipboard = text => { throw new ExternalException(); }; a.maker.PerformClick(); Same(a.maker.Text + " " + a.maker.Hint, "loaf Busy", "another program holds the clipboard"); a.After(3); Same(a.maker.Hint, "Copy", "again");
+            a.ToClipboard = text => { throw new ExternalException(); }; a.maker.PerformClick(); Same(a.maker.Shown, "Try Again", "another program holds the clipboard"); a.After(3); Same(a.maker.Shown, "loaf", "again");
             Is(a.web.AccessibleName.Contains("GitHub") && a.maker.AccessibleName.Contains("Discord") && a.maker.AccessibleName.Contains("loaf") && a.maker.AccessibleName.Contains("alipede"), "for a screen reader: " + a.web.AccessibleName + ", " + a.maker.AccessibleName); Same(App.Release, "Version 1.1.0", "the version");
-            foreach (Control c in new Control[] { a.web, a.maker }) Is(c.TabStop && c.Bottom < a.Height - 60, "in the window, and Tab finds it"); a.Close();
+            foreach (Control c in new Control[] { a.web, a.maker }) Is(c.TabStop && c.Bottom < a.Height - 60, "in the window, and Tab finds it");
+            Is(a.web.Top == a.maker.Top && a.web.Right < a.maker.Left, "next to each other"); foreach (string text in new[] { "loaf", "Add me on Discord", "Copied", "Try Again" }) Is(a.maker.Room(text) >= 0, "there is room for " + text + ": " + a.maker.Room(text)); a.Close();
         }
     }
+    /// <summary>As if the mouse came or left.</summary>
+    static void Over(Control c, bool on) { typeof(Control).GetMethod(on ? "OnMouseEnter" : "OnMouseLeave", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).Invoke(c, new object[] { EventArgs.Empty }); }
 
     static void SmallShape()
     {
@@ -1720,7 +1727,7 @@ static class WindowTest
         PictureOf(size, "still-watching", a => { a.calm.Checked = true; Play(a); a.After(1.3); }); PictureOf(size, "still-fire", a => { a.calm.Checked = true; Play(a); Fire(a, .45); });
         PictureOf(size, "still-macro", a => { a.calm.Checked = true; a.M.With("Farm Loop"); a.Go(App.Mimic); a.rounds.Number = 10; a.start.PerformClick(); a.M.See = Turn(3, 10, 15000); a.After(1); });
         PictureOf(size, "settings-key", a => { a.Gear(true); a.chips[2].PerformClick(); });
-        PictureOf(size, "settings", a => a.Gear(true)); PictureOf(size, "settings-calm", a => { a.Gear(true); a.calm.Checked = true; });
+        PictureOf(size, "settings", a => a.Gear(true)); PictureOf(size, "settings-add", a => { a.Gear(true); Over(a.maker, true); }); PictureOf(size, "settings-copied", a => { a.Gear(true); Over(a.maker, true); a.maker.PerformClick(); }); PictureOf(size, "settings-calm", a => { a.Gear(true); a.calm.Checked = true; });
         PictureOf(size, "key-waiting", a => Chip(a, 0));
         PictureOf(size, "key-changed", a => Choose(a, 0, Keys.F8));
         PictureOf(size, "key-refused", a => Choose(a, 0, Keys.G));

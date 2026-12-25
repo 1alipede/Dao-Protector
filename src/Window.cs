@@ -224,7 +224,7 @@ public partial class App : Form
     /// <summary>The home of the app, and its maker in Discord: the name that people see there, and the username that finds the person. The only place where they stand.</summary>
     internal const string Home = "https://github.com/1alipede/Dao-Protector", Maker = "loaf", MakerId = "alipede";
     internal static string Release { get { return "Version " + typeof(App).Assembly.GetName().Version.ToString(3); } }
-    internal readonly LinkChip web = new LinkChip { Text = "Dao-Protector", Hint = "Open", AccessibleName = "GitHub: open the page of the app" }, maker = new LinkChip { Text = Maker, Hint = "Copy", AccessibleName = "Discord: " + Maker + ", copy the username " + MakerId };
+    internal readonly MarkButton web = new MarkButton { Text = "GitHub", Mark = Glyph.GitHub, Glow = Color.FromArgb(214, 222, 219), AccessibleName = "GitHub: open the page of the app" }, maker = new MarkButton { Text = Maker, Lift = "Add me on Discord", Copies = true, Mark = Glyph.Discord, Glow = Color.FromArgb(124, 136, 255), AccessibleName = "Discord: " + Maker + ", copy the username " + MakerId };
     internal Action<string> Browse = url => { using (Process.Start(new ProcessStartInfo(url) { UseShellExecute = true })) { } };
     double nameAt = -99, lostAt = -99;
     /// <summary>The page of the settings is open, over everything else.</summary>
@@ -470,12 +470,12 @@ public partial class App : Form
         if (saveTold != "") { Note = saveTold; noteBad = true; }
         if (t < lostAt + 8) { Note = "The browser could not be opened. The page is " + Home.Substring(8); noteBad = true; }
         SayMore(t);
-        if (maker.Hint != "Copy" && t > nameAt + 2) { maker.Text = Maker; maker.Hint = "Copy"; }
+        if (maker.Say != "" && t > nameAt + 2) maker.Say = "";
     }
     void Visit() { lostAt = -99; try { Browse(Home); } catch (Exception) { lostAt = Seconds(); } Tick(); }
     void CopyName()
     {
-        try { ToClipboard(MakerId); maker.Text = MakerId; maker.Hint = "Copied"; } catch (ExternalException) { maker.Hint = "Busy"; /* Another program holds the clipboard. */ }
+        try { ToClipboard(MakerId); maker.Say = "Copied"; } catch (ExternalException) { maker.Say = "Try Again"; /* Another program holds the clipboard. */ }
         nameAt = Seconds();
     }
 
