@@ -228,6 +228,16 @@ def log():
     save(Image.open(SHOTS / "log-200.png").convert("RGB").crop((0, 984, 880, 1352)), "log.png", optimize=True)
 
 
+# ---- docs/macro.png: a macro that plays, and the settings
+
+def macro():
+    shots = [Image.open(SHOTS / (n + "-200.png")).convert("RGB") for n in ("macro-play", "settings")]
+    sheet = Image.new("RGB", (shots[0].width * 2 + 32, shots[0].height), BACK)
+    for n, shot in enumerate(shots):
+        sheet.paste(shot, (n * (shot.width + 32), 0))
+    save(sheet.resize((sheet.width * 3 // 4, sheet.height * 3 // 4), Image.LANCZOS), "macro.png", optimize=True)
+
+
 # ---- docs/alerts.png and docs/pills.png: the messages as Discord shows them in dark mode
 
 S = 2                                           # twice as large as it is shown
@@ -364,6 +374,6 @@ def pills():
 
 
 if __name__ == "__main__":
-    every = {"banner": banner, "preview": preview, "log": log, "alerts": alerts, "pills": pills}
+    every = {"banner": banner, "preview": preview, "log": log, "macro": macro, "alerts": alerts, "pills": pills}
     for name in sys.argv[1:] or every:
         every[name]()

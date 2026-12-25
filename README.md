@@ -78,7 +78,7 @@ A **Dao Protector** (护道者) is the one who stands guard while someone else c
 The app is not signed, so Windows may show a warning when you open it for the first time.
 
 > [!WARNING]
-> **Some antivirus programs flag version 1.0.0**, BitDefender among them, and may block or delete the download. Microsoft Defender did not flag it in the scan. This looks like a false alarm. [Why, and what you can do](#why-antivirus-programs-flag-it).
+> **Some antivirus programs flag version 1.1.0**, BitDefender among them, and may block or delete the download. Microsoft Defender did not flag it in the scan. This looks like a false alarm. [Why, and what you can do](#why-antivirus-programs-flag-it).
 
 ## The Window
 
@@ -204,6 +204,10 @@ The app keeps the last 500 lines, only in its memory and only until it closes. I
 ## Macro
 
 A macro repeats what you did in Roblox: the same keys and clicks, with the same timing.
+
+<img src="docs/macro.png" alt="The Macro tab while a macro plays, and the settings" width="600">
+
+<sub>Left: a macro plays. Right: the settings, behind the gear. Example numbers.</sub>
 
 1. Press **F8** or **Record**, then play in Roblox. Press **F8** again to save. The recording gets a name such as **Macro 1**.
 2. Choose how often to repeat it and how fast.
@@ -334,7 +338,7 @@ For the best result:
 
 ## Why Antivirus Programs Flag It
 
-On VirusTotal, 11 of 69 engines flag version 1.0.0. The other 58 detected nothing, including Microsoft, Kaspersky, ESET, Malwarebytes, Avast and Sophos. Scanned on December 25, 2026.
+On VirusTotal, 10 of 69 engines flag version 1.1.0. The other 59 detected nothing, including Microsoft, Kaspersky, ESET, Malwarebytes, Avast and Sophos. Scanned on December 25, 2026.
 
 | Engine | Label |
 |---|---|
@@ -342,24 +346,23 @@ On VirusTotal, 11 of 69 engines flag version 1.0.0. The other 58 detected nothin
 | Emsisoft | `IL:Trojan.MSILZilla.277366 (B)` |
 | Arcabit | `IL:Trojan.MSILZilla.D43B76` |
 | CTX | `Exe.trojan.msilzilla` |
-| Bkav Pro | `W32.Malware.2BDF1947` |
+| Bkav Pro | `W32.Malware.57325554` |
 | SecureAge | `Malicious` |
-| Trapmine | `Suspicious.low.ml.score` |
 
 **Why this looks like a false alarm**
 
-- Eight of the eleven give almost the same label. Several of these programs use the engine of BitDefender, so this is mostly one opinion that is counted many times.
+- Eight of the ten give almost the same label. Several of these programs use the engine of BitDefender, so this is mostly one opinion that is counted many times.
 - `MSIL` is the kind of code that every C# program is made of. The label names a broad family, not something that this app does.
-- The app is new and not signed. It also takes pictures of a window, sends them to Discord, presses keys and clicks. Harmful programs do such things too. Here they are the features of the app, and they only do what this page describes.
+- The app is new and not signed. It also takes pictures of a window, sends them to Discord, presses keys and clicks, and records them for a macro. Harmful programs do such things too. Here they are the features of the app, and they only do what this page describes.
 
 **What you can do**
 
 - **Check it.** The full source is in this repository, and you can [build the app yourself](#build-from-source).
 - **Do not turn your antivirus off for it.** If you are not sure, do not use the app.
 
-[Full report for version 1.0.0](https://www.virustotal.com/gui/file/fb954d45132d1a31bc0da9f89b54594f0764d33986459ea67506afb28788261a). Only a file with this SHA-256 is the original:
+[Full report for version 1.1.0](https://www.virustotal.com/gui/file/5e232caafc19da79bcfe72895ac27eaa688e8c59b0cbc8ae7dae5b3484f53d84). Only a file with this SHA-256 is the original:
 
-`fb954d45132d1a31bc0da9f89b54594f0764d33986459ea67506afb28788261a`
+`5e232caafc19da79bcfe72895ac27eaa688e8c59b0cbc8ae7dae5b3484f53d84`
 
 ## Good to Know
 

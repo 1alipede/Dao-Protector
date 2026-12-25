@@ -220,10 +220,12 @@ static class WindowTest
     /// <summary>Counts how often one of our windows was in front of the game.</summary>
     static void Look() { uint id; GetWindowThreadProcessId(GetForegroundWindow(), out id); if (id != Process.GetCurrentProcess().Id) return; if (focus++ == 0) Console.WriteLine("took the focus after " + good + " checks, " + new StackTrace(true).GetFrame(2).GetMethod().Name); }
 
+    /// <summary>The pictures show the keys that a new user has.</summary>
+    static bool usual;
     static Hidden Open(float scale = 1, string settings = null, Echo macros = null)
     {
         // F8 and F9 belong to the macros at first. Here they are free, so that the tests of the other keys can choose them.
-        if (settings == null) { settings = file; Write("record key F3\r\nplay key F4"); }
+        if (settings == null) { settings = file; Write(usual ? "" : "record key F3\r\nplay key F4"); }
         Hidden a = new Hidden(new Pretend(), new Gaze(), macros ?? new Echo(), new Fake(), settings, scale);
         a.Show(); Application.DoEvents(); a.Tick(); Look();
         return a;
@@ -1487,6 +1489,7 @@ static class WindowTest
 
     static void Pictures(int size)
     {
+        usual = true;
         Signs(size); MacroPictures(size); WatchPictures(size);
         PictureOf(size, "idle", a => { });
         PictureOf(size, "click-the-game", a => a.start.PerformClick());
