@@ -40,7 +40,8 @@ public partial class App
     {
         ClientSize = new Size(P(W), P(High));
         pin.Bounds = Area(320, 6, 34, 32); hide.Bounds = Area(358, 6, 34, 32); close.Bounds = Area(396, 6, 34, 32);
-        for (int n = 0; n < 2; n++) modes[n].Bounds = Area(22 + 202 * n, 48, 194, 40);
+        // As wide as their names need.
+        float[] wide = { 152, 126, 106 }; for (int n = 0, x = 22; n < 3; x += (int)wide[n++] + 6) modes[n].Bounds = Area(x, 48, wide[n], 40);
         PlaceMode();
         game.Bounds = Area(22, 534, 194, 38); repeat.Bounds = Area(224, 534, 194, 38);
         chips[0].Bounds = Area(22, 608, 194, 36); chips[1].Bounds = Area(224, 608, 194, 36);
@@ -55,8 +56,12 @@ public partial class App
             int dot = two.Handle == IntPtr.Zero ? 0 : two.GetPositionFromCharIndex(1).X - two.GetPositionFromCharIndex(0).X;
             if (dot > 0) link.Width -= link.Width % dot;
         }
+        picker.Bounds = Area(22, 530, 396, 34); rounds.Bounds = Area(22, 588, 194, 36); speed.Bounds = Area(224, 588, 194, 36);
+        chips[2].Bounds = Area(22, 634, 194, 34); chips[3].Bounds = Area(224, 634, 194, 34);
+        Named(true); { Font before = title.Font; title.Font = Ink.Font(13.5f * k); if (before != Font) before.Dispose(); }
+        shelf.Bounds = Area(22, 530, 396, 104); rename.Bounds = Area(22, 641, 96, 28); remove.Bounds = Area(322, 641, 96, 28);
         alerts.Bounds = Area(22, 618, 194, 34); cards.Bounds = Area(224, 618, 194, 34);
-        start.Bounds = Area(22, 678, 226, 42); check.Bounds = trial.Bounds = Area(256, 678, 162, 42);
+        start.Bounds = Area(22, 678, 226, 42); check.Bounds = trial.Bounds = rec.Bounds = Area(256, 678, 162, 42);
         Clean();
         // Room for one picture of the whole window, so that Windows does not make a new one each time.
         BufferedGraphicsManager.Current.MaximumBuffer = new Size(ClientSize.Width + 1, ClientSize.Height + 1);
@@ -73,7 +78,6 @@ public partial class App
     Bitmap Ground()
     {
         if (grounds[mode] != null) return grounds[mode];
-        bool alchemy = mode == Refine;
         Bitmap b = new Bitmap(ClientSize.Width, ClientSize.Height, PixelFormat.Format32bppPArgb);
         using (Graphics g = Graphics.FromImage(b))
         {
@@ -82,13 +86,13 @@ public partial class App
             {
                 g.SetClip(new RectangleF(0, 44, W, High));
                 p.AddEllipse(Core.X - 260, Core.Y - 230, 520, 460);
-                using (PathGradientBrush light = new PathGradientBrush(p) { CenterColor = alchemy ? Color.FromArgb(22, 42, 40) : Color.FromArgb(22, 35, 50), SurroundColors = new[] { Ink.Back } }) g.FillPath(light, p);
+                using (PathGradientBrush light = new PathGradientBrush(p) { CenterColor = new[] { Color.FromArgb(22, 35, 50), Color.FromArgb(22, 42, 40), Color.FromArgb(33, 28, 54) }[mode], SurroundColors = new[] { Ink.Back } }) g.FillPath(light, p);
                 g.ResetClip();
             }
             using (Pen grid = new Pen(Ink.Fade(Ink.Dim, .05), 1)) { for (int x = 20; x < W; x += 20) g.DrawLine(grid, x, 44, x, 390); for (int y = 44; y < 390; y += 20) g.DrawLine(grid, 0, y, W, y); }
             using (Font f = new Font("Microsoft YaHei", 128, FontStyle.Bold, GraphicsUnit.Pixel)) using (SolidBrush c = new SolidBrush(Ink.Fade(Ink.Text, .05)))
-            using (StringFormat mid = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center }) g.DrawString(alchemy ? "丹" : "修", f, c, new RectangleF(Core.X - 110, Core.Y - 110, 220, 220), mid);
-            using (Pen track = new Pen(Bed, 11)) g.DrawEllipse(track, Round(108));
+            using (StringFormat mid = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center }) g.DrawString("修丹印"[mode].ToString(), f, c, new RectangleF(Core.X - 110, Core.Y - 110, 220, 220), mid);
+            using (Pen track = new Pen(mode == Mimic ? Color.FromArgb(34, 34, 52) : Bed, 11)) g.DrawEllipse(track, Round(108));
             using (Pen line = new Pen(Ink.Line, 1)) g.DrawLine(line, 0, 44, W, 44);
             using (Font f = Ink.Font(14, true)) Ink.Spaced(g, "DAO PROTECTOR", f, Ink.Text, 46, 14, 2.6f, 0);
         }
@@ -96,13 +100,13 @@ public partial class App
     }
     /// <summary>The scale of the screen that the window is on.</summary>
     float k;
-    readonly Bitmap[] grounds = new Bitmap[2];
+    readonly Bitmap[] grounds = new Bitmap[3];
     Bitmap words;
     string wordsKey;
     void Clean()
     {
-        foreach (Bitmap b in new[] { grounds[0], grounds[1], words }) if (b != null) b.Dispose();
-        grounds[0] = grounds[1] = words = null;
+        foreach (Bitmap b in new[] { grounds[0], grounds[1], grounds[2], words }) if (b != null) b.Dispose();
+        grounds[0] = grounds[1] = grounds[2] = words = null;
     }
 
     protected override void OnPaintBackground(PaintEventArgs e) { }
@@ -114,11 +118,11 @@ public partial class App
         g.CompositingMode = CompositingMode.SourceOver;
         Ink.Smooth(g); g.ScaleTransform(k, k);
         if (clip.Top < P(44)) emblem.Draw(g, new RectangleF(10, 7, 30, 30));
-        if (clip.IntersectsWith(RingArea)) { if (mode == Refine) Cauldron(g); else Energy(g); }
+        if (clip.IntersectsWith(RingArea)) { if (mode == Refine) Cauldron(g); else if (mode == Mimic) Loop(g); else Energy(g); }
         if (clip.IntersectsWith(NoteArea)) DrawNote(g);
         if (clip.IntersectsWith(BarArea)) Bars(g);
         for (int n = 0; n < 3; n++) if (clip.IntersectsWith(FactArea(n))) Fact(g, n);
-        if (clip.IntersectsWith(PageArea)) { if (page == Play) PlayPage(g); else if (page == Pills) PillPage(g); else if (page == Discord) DiscordPage(g); else if (page == Watching) WatchPage(g); }
+        if (clip.IntersectsWith(PageArea)) { if (page == Play) PlayPage(g); else if (page == Pills) PillPage(g); else if (page == Discord) DiscordPage(g); else if (page == Watching) WatchPage(g); else if (page == Replay) ReplayPage(g); }
     }
 
     static RectangleF Round(float r) { return new RectangleF(Core.X - r, Core.Y - r, 2 * r, 2 * r); }
@@ -186,24 +190,51 @@ public partial class App
         float sweep = (float)(360 * level);
         if (sweep > 1 && on && s != null && !alarm)
         {
-            if (!held)
-            {
-                // So faint that nobody sees rough edges, and smooth ones take twice as long.
-                g.SmoothingMode = SmoothingMode.None;
-                foreach (int wide in new[] { 30, 20 }) using (Pen glow = new Pen(Ink.Fade(mood, .07 + .06 * beat + .12 * flash), wide)) g.DrawArc(glow, Round(108), -90, sweep);
-                g.SmoothingMode = SmoothingMode.AntiAlias;
-            }
-            using (Pen p = new Pen(held ? Ink.Fade(mood, .3 + .15 * beat) : mood, 11)) g.DrawArc(p, Round(108), -90, sweep);
-            if (!held)
-            {
-                using (Pen p = new Pen(Ink.Fade(Color.White, .5), 2)) g.DrawArc(p, Round(111), -90, sweep);
-                double end = (sweep - 90) * Math.PI / 180; Dot(g, Color.White, Core.X + 108 * (float)Math.Cos(end), Core.Y + 108 * (float)Math.Sin(end), 4);
-            }
+            if (held) using (Pen p = new Pen(Ink.Fade(mood, .3 + .15 * beat), 11)) g.DrawArc(p, Round(108), -90, sweep);
+            else Sweep(g, mood, sweep, .07 + .06 * beat + .12 * flash);
         }
         Arcs(g, Ink.Fade(mood, on ? .5 : .25));
         if (on && !alarm && !held) Flow(g, mood, beat, flash);
         if (flash > 0 && !alarm) using (Pen p = new Pen(Ink.Fade(mood, flash * .8), 2)) g.DrawEllipse(p, Round((float)(116 + 19 * (1 - flash))));
         Words(g, 62, Big.Length > 8 ? 30 : 35, !on ? Ink.Dim : alarm ? mood : Ink.Text, mood, 13, Small.Length > 14 ? 1.8f : 2.6f);
+    }
+
+    /// <summary>The ring as far as it is full, with a glow and a light at its end.</summary>
+    static void Sweep(Graphics g, Color mood, float sweep, double strong)
+    {
+        // So faint that nobody sees rough edges, and smooth ones take twice as long.
+        g.SmoothingMode = SmoothingMode.None;
+        foreach (int wide in new[] { 30, 20 }) using (Pen glow = new Pen(Ink.Fade(mood, strong), wide)) g.DrawArc(glow, Round(108), -90, sweep);
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        using (Pen p = new Pen(mood, 11)) g.DrawArc(p, Round(108), -90, sweep);
+        using (Pen p = new Pen(Ink.Fade(Color.White, .5), 2)) g.DrawArc(p, Round(111), -90, sweep);
+        double end = (sweep - 90) * Math.PI / 180; Dot(g, Color.White, Core.X + 108 * (float)Math.Cos(end), Core.Y + 108 * (float)Math.Sin(end), 4);
+    }
+
+    /// <summary>Macro: the ring is the round that plays, or the minute that is recorded. Calm waves run inward while it takes something in, and outward while it plays.</summary>
+    void Loop(Graphics g)
+    {
+        MacroStatus s = doing; bool idle = s.Mode == MacroMode.Idle, tape = s.Mode == MacroMode.Recording, runs = !idle && !s.Waiting;
+        Color mood = Broken || !idle && s.Waiting ? Ink.Warn : idle && !done ? Ink.Dim : Ink.Violet;
+        double beat = .5 + .5 * Math.Sin(turn * 2), flash = Math.Max(0, 1 - (Seconds() - roundAt) / .9);
+        Marks(g, mood); Arcs(g, Ink.Fade(mood, idle ? .25 : .5));
+        if (Broken || idle && done) using (Pen p = new Pen(Ink.Fade(mood, done ? .9 : .5), 11)) g.DrawEllipse(p, Round(108));
+        if (!idle && s.Waiting) Seek(g, mood);
+        if (runs)
+        {
+            for (int n = 0; n < 3; n++)
+            {
+                double way = (turn * .16 + n / 3.0) % 1, r = tape ? 96 - 40 * way : 56 + 40 * way;
+                using (Pen p = new Pen(Ink.Fade(mood, .34 * Math.Sin(way * Math.PI)), 1.6f)) g.DrawEllipse(p, Round((float)r));
+            }
+            float sweep = (float)(360 * (tape ? s.Milliseconds % 60000 / 60000.0 : Swept));
+            if (tape && s.Milliseconds >= 60000) using (Pen p = new Pen(Ink.Fade(mood, .3), 11)) g.DrawEllipse(p, Round(108));
+            if (sweep > 1) Sweep(g, mood, sweep, .07 + .06 * beat + .12 * flash);
+        }
+        if (flash > 0) using (Pen p = new Pen(Ink.Fade(mood, flash * .8), 2)) g.DrawEllipse(p, Round((float)(116 + 19 * (1 - flash))));
+        Words(g, runs ? 62 : 80, Big.Length > 8 ? 30 : 35, Broken ? mood : idle && !done ? Ink.Dim : Ink.Text, mood, 13, Small.Length > 14 ? 1.8f : 2.6f);
+        // The red light that every recorder has.
+        if (tape && runs) Dot(g, Ink.Fade(Ink.Bad, .45 + .55 * beat), Core.X - 27, Core.Y + 16.5f, 3.6f);
     }
 
     readonly Swirl swirl = new Swirl();
@@ -296,19 +327,21 @@ public partial class App
         for (int n = 0; n < Count; n++)
         {
             float h = 4; Color c = Ink.Fade(Ink.Line, .6); double strong = .45 + .55 * n / Count;
-            int i = (mode == Refine ? Grades.Length : Looks.Count) - Count + n;
+            int i = (mode == Refine ? Grades.Length : mode == Mimic ? Wave.Count : Looks.Count) - Count + n;
             if (i >= 0 && mode == Refine) { char w = Grades[i]; h = w == 'P' ? 22 : w == 'G' ? 14 : 8; c = Ink.Fade(Of(w), strong); }
+            else if (i >= 0 && mode == Mimic) { h = 4 + 18 * (float)Wave[i]; c = Ink.Fade(Ink.Violet, Wave[i] > 0 ? strong : .3); }
             else if (i >= 0) { h = Looks[i] ? 22 : 8; c = Looks[i] ? Ink.Fade(mood, strong) : Ink.Fade(Ink.Bad, .6); }
             using (SolidBrush b = new SolidBrush(c)) g.FillRectangle(b, 22 + n * 6, 427 - h, 4, h);
         }
     }
-    static readonly string[][] FactNames = { new[] { "SESSION", "LOOKS WITH A GAIN", "ALERTS" }, new[] { "BREWS", "PERFECT RINGS", "FIRE IN THE JADE" } };
+    static readonly string[][] FactNames = { new[] { "SESSION", "LOOKS WITH A GAIN", "ALERTS" }, new[] { "BREWS", "PERFECT RINGS", "FIRE IN THE JADE" }, new[] { "LENGTH", "INPUTS", "TOTAL TIME" } };
     void Fact(Graphics g, int n)
     {
         float x = 22 + n * 134; string value = Facts()[n];
-        Color c = value == "–" ? Ink.Dim : mode == Cultivate ? (n == 2 && value != "0" ? Ink.Bad : Ink.Text) : n == 1 ? Ink.Gold : n == 2 ? Ink.Jade : Ink.Text;
+        Color c = value == "–" ? Ink.Dim : mode == Cultivate ? (n == 2 && value != "0" ? Ink.Bad : Ink.Text) : mode == Mimic ? (n == 2 ? Ink.Violet : Ink.Text) : n == 1 ? Ink.Gold : n == 2 ? Ink.Jade : Ink.Text;
+        string name = mode == Mimic && n == 2 && doing.Mode == MacroMode.Playing ? "TIME LEFT" : FactNames[mode][n];
         Box(g, x, 432, 128, 56);
-        using (Font f = Ink.Font(10)) Ink.Spaced(g, FactNames[mode][n], f, Ink.Dim, x + 10, 440, .6f, 0);
+        using (Font f = Ink.Font(10)) Ink.Spaced(g, name, f, Ink.Dim, x + 10, 440, .6f, 0);
         using (Font f = Ink.Font(21, true)) Ink.Spaced(g, value, f, c, x + 10, 456, 0, 0);
     }
 
@@ -324,6 +357,15 @@ public partial class App
     void PlayPage(Graphics g)
     {
         for (int n = 0; n < 2; n++) Label(g, KeyWords[n].ToUpperInvariant() + " KEY", 22 + 202 * n, 0, 592);
+    }
+
+    void ReplayPage(Graphics g)
+    {
+        int x = 22; foreach (Slider s in new[] { rounds, speed })
+        {
+            Label(g, s == rounds ? "REPEAT" : "SPEED", x, 0, 577.5f);
+            using (Font f = Ink.Font(14, true)) Ink.Spaced(g, s.Said, f, s.Enabled ? Ink.Text : Ink.Dim, x + 192, 575.5f, .2f, 1); x += 202;
+        }
     }
 
     void WatchPage(Graphics g)
