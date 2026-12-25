@@ -15,7 +15,6 @@ using Cultivation;
 using View = Cultivation.View;
 
 // As the real program, whose version stands in Main.cs.
-[assembly: System.Reflection.AssemblyVersion("1.1.0.0")]
 
 /// <summary>Stands in for Discord. Each new card gets the next number.</summary>
 class Fake
