@@ -123,7 +123,7 @@ namespace Cultivation
     {
         // "+34.2Sx Qi" or "+104.6Sx Physique". The reader often mistakes a letter, so the number with its short ending is enough,
         // or a short ending and the word after a number. "+25% Physique" and "2x Physique" are boosts, not gains.
-        const string Ending = "(?:k|m|b|t|q[adt]?|s[xyp]|o[ct]|no|n|dc?)", Word = "(?:qi|p?hys|phy|ysiqu)";
+        const string Ending = "(?:k|m|b|t|q[adt]?|s[xyp]|o[ct]|no|n|dc?)", Word = "(?:q[il1|!]|p?hys|phy|ysiqu)";
         static readonly Regex Gain = new Regex(
             @"\+\s?\d[\d.,\s]*" + Ending + @"(?:(?![a-z])|(?=[^\w%]{0,3}" + Word + "))" +
             @"|\+\s?\d[\d.,\s]*[a-z]{2,3}[^\w%]{0,3}(?:" + Word + @"|[o0]i\b)" +
@@ -134,24 +134,35 @@ namespace Cultivation
         static readonly string[] Endings = { "K", "M", "B", "T", "Qa", "Qd", "Sx", "Sp", "Oc", "No", "Dc" };
         // The reader sometimes turns the dot into a space. A thin 4 becomes a 0 or is lost, so a number never starts with 0,
         // and with a gap after the plus only three digits are sure to be complete.
-        static readonly Regex Number = new Regex(@"\+(?=[1-9]|\s[1-9]\d\d)\s?(\d{1,3})(?:[.,\s](\d{1,2}))?[.,]?\s?(k|m|b|t|qa|qd|sx|sp|oc|no|dc)(?![a-z]{3})|\+(?=[1-9]|\s[1-9]\d\d)\s?(\d{1,3})(?:[.,\s](\d{1,2}))?[.,]?\s?(k|m|b|t|qa|qd|sx|sp|oc|no|dc)[^\w%]{0,3}(?=" + Word + ")", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        // A 3 can look like a B: in "+1B.3T" the ending is not the end, so nothing but the word may follow it.
+        static readonly Regex Clear = new Regex(@"\+(?=[1-9]|\s[1-9]\d\d)\s?(\d{1,3})(?:[.,\s](\d{1,2}))?[.,]?\s?(k|m|b|t|qa|qd|sx|sp|oc|no|dc)(?=[\W_]*(?:$|[qp]|[o0(]i\b))|\+(?=[1-9]|\s[1-9]\d\d)\s?(\d{1,3})(?:[.,\s](\d{1,2}))?[.,]?\s?(k|m|b|t|qa|qd|sx|sp|oc|no|dc)[^\w%]{0,3}(?=" + Word + ")", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
         static readonly Regex Lost = new Regex(@"disconnected|reconnect|error code", RegexOptions.IgnoreCase);
 
         public static bool IsGain(string line) { return Gain.IsMatch(line); }
         /// <summary>The gain, such as "+137.8Sx Physique", or null when the number is not clear. `known`: Qi or Physique, for when only the number was read.</summary>
         public static string Exact(string line, string known)
         {
-            Match m = Number.Match(line);
+            // "+18 1.Sx" was +184Sx: with a dot behind it, the gap is no dot.
+            if (Regex.IsMatch(line, @"\d\s+\d+\.")) return null;
+            Match m = Clear.Match(line);
             string kind = Kind(line) ?? known;
             if (!m.Success || kind == null) return null;
             int at = m.Groups[1].Success ? 1 : 4;
             string end = Endings.First(e => string.Equals(e, m.Groups[at + 2].Value, StringComparison.OrdinalIgnoreCase));
             return "+" + m.Groups[at].Value + (m.Groups[at + 1].Success ? "." + m.Groups[at + 1].Value : "") + end + " " + kind;
         }
+        /// <summary>A line from a cleaned row. The reader likes to put dots into the wide letters: "S.x".</summary>
+        public static string Row(string line) { return Regex.Replace(line, @"s[\W_]*x", "Sx", RegexOptions.IgnoreCase); }
+        /// <summary>Only the number of such a line, or null when it is not clear. A gap in it stands for a letter that was lost.</summary>
+        public static string Number(string line)
+        {
+            string gain = Regex.IsMatch(line, @"\d\s+[\d.,]") ? null : Exact(line, "Qi");
+            return gain == null ? null : gain.Split(' ')[0];
+        }
         /// <summary>Qi, Physique, or null when only the number was read.</summary>
         public static string Kind(string line)
         {
-            return Regex.IsMatch(line, "ph|hys|hss|siq", RegexOptions.IgnoreCase) ? "Physique" : Regex.IsMatch(line, @"qi", RegexOptions.IgnoreCase) ? "Qi" : null;
+            return Regex.IsMatch(line, "ph|hys|hss|siq", RegexOptions.IgnoreCase) ? "Physique" : Regex.IsMatch(line, @"q[il1|!]", RegexOptions.IgnoreCase) ? "Qi" : null;
         }
         public static bool IsDisconnected(string text) { return Lost.IsMatch(text); }
         /// <summary>The message of Roblox itself. It has at least two of these words, a line in the chat hardly ever.</summary>

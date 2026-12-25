@@ -212,6 +212,121 @@ namespace Cultivation
             return b;
         }
 
+        /// <summary>The rows of the gains alone, dark on white, the oldest first. Each gain has a cream-colored icon on its left,
+        /// a yin-yang or an arm. Trees, ice and the icons themselves confuse the reader, so they stay out.</summary>
+        public static List<Bitmap> Rows(Bitmap game, Rectangle part)
+        {
+            const int Most = 5;
+            // The word of the last letters may stand outside of the part, the icon does not.
+            int inside = part.Width; part.Width = Math.Min(game.Width - part.X, part.Width * 7 / 5);
+            int w = part.Width, h = part.Height; byte[] c = new byte[4 * w * h];
+            BitmapData d = game.LockBits(part, ImageLockMode.ReadOnly, PixelFormat.Format32bppRgb);
+            for (int y = 0; y < h; y++) Marshal.Copy(IntPtr.Add(d.Scan0, y * d.Stride), c, 4 * w * y, 4 * w);
+            game.UnlockBits(d);
+            List<Rectangle> rows = new List<Rectangle>(); bool[] seen = new bool[w * h]; Stack<int> next = new Stack<int>();
+            for (int i = 0; i < w * h; i++)
+            {
+                if (seen[i] || i % w >= inside || !Cream(c, i)) continue;
+                int left = w, right = 0, top = h, bottom = 0, size = 0; seen[i] = true; next.Push(i);
+                while (next.Count > 0)
+                {
+                    int at = next.Pop(), x = at % w, y = at / w; size++;
+                    left = Math.Min(left, x); right = Math.Max(right, x); top = Math.Min(top, y); bottom = Math.Max(bottom, y);
+                    if (x > 0) Reach(c, seen, next, at - 1);
+                    if (x < w - 1) Reach(c, seen, next, at + 1);
+                    if (y > 0) Reach(c, seen, next, at - w);
+                    if (y < h - 1) Reach(c, seen, next, at + w);
+                }
+                int wide = right - left + 1, high = bottom - top + 1;
+                if (high < 11 || high > h / 6 || wide < high / 2 || wide > high * 3 / 2 || size * 4 < wide * high) continue;
+                // The letters stand a little lower than the icon.
+                Rectangle row = Rectangle.Intersect(new Rectangle(left + high * 11 / 10, top, high * 8, high * 31 / 20), new Rectangle(0, 0, w, h));
+                if (row.Width > high * 2 && row.Height > high / 2 && rows.Count < Most) rows.Add(row);
+            }
+            return rows.Select(r => Ink(c, w, r)).ToList();
+        }
+        /// <summary>One page for the reader with rows below each other, or with one row twice side by side. `icon`: how high the icon would be.</summary>
+        static Bitmap Page(IList<Bitmap> rows, int icon, bool twice)
+        {
+            const int Gap = 24; int high = icon * 31 / 20, wide = icon * 8 + 2 * Gap;
+            Bitmap page = new Bitmap(twice ? wide * 2 : wide, rows.Count * (high + Gap) + Gap, PixelFormat.Format32bppRgb);
+            using (Graphics g = Graphics.FromImage(page))
+            {
+                g.Clear(Color.White); g.InterpolationMode = InterpolationMode.HighQualityBicubic; g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+                for (int n = 0; n < rows.Count; n++)
+                {
+                    Rectangle to = new Rectangle(Gap, Gap + n * (high + Gap), rows[n].Width * high / rows[n].Height, high);
+                    g.DrawImage(rows[n], to);
+                    if (twice) { to.X += wide * 6 / 10; g.DrawImage(rows[n], to); }
+                }
+            }
+            return page;
+        }
+        /// <summary>The gain in the rows, or null. One reading often misses a letter, and it is quick, so several vote, until two agree.</summary>
+        string Vote(IList<Bitmap> rows)
+        {
+            List<string> all = new List<string>(), votes = new List<string>();
+            for (int pass = 0; pass < 4; pass++)
+            {
+                IEnumerable<IList<Bitmap>> pages = pass == 0 ? new[] { rows } : rows.Select(r => (IList<Bitmap>)new[] { r });
+                foreach (IList<Bitmap> page in pages)
+                    using (Bitmap b = Page(page, pass == 0 || pass == 3 ? 72 : 56, pass > 1))
+                    {
+                        List<string> found = Lines(b).Select(Popups.Row).ToList(); all.AddRange(found);
+                        IEnumerable<string> clear = found.Select(Popups.Number).Where(n => n != null);
+                        votes.AddRange(pass > 1 ? clear.Distinct() : clear);
+                    }
+                if (votes.GroupBy(n => n).Any(g => g.Count() > 1)) break;
+            }
+            string kind = all.Select(Popups.Kind).Where(k => k != null).GroupBy(k => k).OrderByDescending(g => g.Count()).Select(g => " " + g.Key).FirstOrDefault();
+            // The new gain at the bottom still grows, so the number of most rows counts, else the oldest one.
+            string best = votes.GroupBy(n => n).OrderByDescending(g => g.Count()).Select(g => g.Key).FirstOrDefault();
+            return best != null ? best + kind : all.FirstOrDefault(Popups.IsGain);
+        }
+        static bool Cream(byte[] c, int i) { i *= 4; return c[i + 2] > 200 && c[i + 1] > 185 && c[i] > 160 && c[i + 2] >= c[i]; }
+        static void Reach(byte[] c, bool[] seen, Stack<int> next, int at) { if (!seen[at] && Cream(c, at)) { seen[at] = true; next.Push(at); } }
+        /// <summary>One row, dark letters on white. The letters are pale, the ground is not: its smallest color is low, whether sea, fire or stone.</summary>
+        static Bitmap Ink(byte[] c, int w, Rectangle r)
+        {
+            int[] pale = new int[r.Width * r.Height], many = new int[256];
+            for (int y = 0; y < r.Height; y++) for (int x = 0; x < r.Width; x++)
+            {
+                int i = 4 * ((r.Y + y) * w + r.X + x), v = Math.Min(c[i], Math.Min(c[i + 1], c[i + 2]));
+                pale[y * r.Width + x] = v; many[v]++;
+            }
+            int ground = Level(many, pale.Length / 2), letter = Math.Max(ground + 40, Level(many, pale.Length * 96 / 100));
+            double low = ground + .3 * (letter - ground), high = ground + .8 * (letter - ground);
+            for (int i = 0; i < pale.Length; i++) pale[i] = (int)Math.Max(0, Math.Min(255, 255 * (pale[i] - low) / (high - low)));
+            Letters(pale, r.Width, r.Height);
+            Bitmap b = new Bitmap(r.Width, r.Height, PixelFormat.Format32bppRgb); byte[] to = new byte[4 * pale.Length];
+            for (int i = 0; i < pale.Length; i++) to[4 * i] = to[4 * i + 1] = to[4 * i + 2] = (byte)(255 - pale[i]);
+            BitmapData d = b.LockBits(new Rectangle(0, 0, b.Width, b.Height), ImageLockMode.WriteOnly, b.PixelFormat);
+            Marshal.Copy(to, 0, d.Scan0, to.Length); b.UnlockBits(d); return b;
+        }
+        /// <summary>Takes away what is no letter: what reaches in from outside, such as a tree or the icon, what is only a little pale, and the golden line below.</summary>
+        static void Letters(int[] ink, int w, int h)
+        {
+            const int Solid = 90; bool[] seen = new bool[ink.Length], keep = new bool[ink.Length]; List<int> piece = new List<int>();
+            for (int i = 0; i < ink.Length; i++)
+            {
+                if (seen[i] || ink[i] < Solid) continue;
+                piece.Clear(); piece.Add(i); seen[i] = true; int most = 0, left = w, right = 0, top = h, bottom = 0;
+                for (int n = 0; n < piece.Count; n++)
+                {
+                    int at = piece[n], x = at % w, y = at / w; most = Math.Max(most, ink[at]);
+                    left = Math.Min(left, x); right = Math.Max(right, x); top = Math.Min(top, y); bottom = Math.Max(bottom, y);
+                    foreach (int to in new[] { x > 0 ? at - 1 : at, x < w - 1 ? at + 1 : at, y > 0 ? at - w : at, y < h - 1 ? at + w : at })
+                        if (!seen[to] && ink[to] >= Solid) { seen[to] = true; piece.Add(to); }
+                }
+                bool line = right - left > h / 2 && bottom - top < h / 4;
+                if (line || most < 170 || left == 0 || top == 0 || bottom == h - 1) continue;
+                // With the soft edge around it.
+                foreach (int at in piece) foreach (int to in new[] { at, at - 1, at + 1, at - w, at + w }) if (to >= 0 && to < keep.Length) keep[to] = true;
+            }
+            for (int i = 0; i < ink.Length; i++) if (!keep[i]) ink[i] = 0;
+        }
+        static int Level(int[] many, int count) { int v = 0; for (int sum = many[0]; sum < count && v < 255; sum += many[++v]) { } return v; }
+
         /// <summary>The line with a gain above the character, or null. Reads the picture in several ways, because each one misses some.</summary>
         public string FindGain(Bitmap game)
         {
@@ -219,6 +334,11 @@ namespace Cultivation
             Rectangle part = new Rectangle((int)(game.Width * .41), (int)(game.Height * .07), (int)(game.Width * .19), (int)(game.Height * .42));
             // A smaller window has smaller letters.
             double fit = Math.Min(2, Math.Max(1, 1000.0 / game.Height));
+            List<Bitmap> rows = Rows(game, part);
+            string gain = rows.Count == 0 ? null : Vote(rows);
+            foreach (Bitmap row in rows) row.Dispose();
+            if (gain != null) return gain;
+            // No icon in sight, or none of the rows is clear: the whole part.
             // A gain without a clear number is a gain, but two more ways may read the number.
             string unclear = null; int more = 2;
             foreach (Way way in ways)

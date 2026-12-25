@@ -373,15 +373,21 @@ class WatchTest
         }
     }
 
-    /// <summary>Thin pale letters over bright water at night, cut out of the real game at 1920 x 1040. The 4 was read as a 0.</summary>
+    /// <summary>Hard grounds, cut out of the real game: bright water, ice and a tree at night, and red ground, where only the gain itself has to be seen.</summary>
     static void Water()
     {
-        string[] files = Directory.GetFiles("test/water", "*.png"); Is(files.Length, 3, "pictures of the water");
+        string[] files = Directory.GetFiles("test/water", "*.png"); Is(files.Length, 9, "pictures of hard grounds");
         foreach (string f in files) using (Bitmap p = new Bitmap(f)) using (Bitmap b = new Bitmap(1920, 1040, System.Drawing.Imaging.PixelFormat.Format32bppRgb))
         {
             using (Graphics g = Graphics.FromImage(b)) { g.Clear(Color.FromArgb(8, 72, 96)); g.DrawImage(p, new Rectangle(787, 72, p.Width, p.Height), 0, 0, p.Width, p.Height, GraphicsUnit.Pixel); }
-            Is(Popups.Exact(new Reader().FindGain(b), "Qi"), "+41.2T Qi", "the gain over water in " + Path.GetFileName(f));
+            string name = Path.GetFileName(f), got = new Reader().FindGain(b);
+            if (name[0] == '+') Is(got == null ? null : Popups.Exact(got, "Qi"), name.Substring(0, name.LastIndexOf(' ')), "the number in " + name);
+            else Is(got != null && Popups.IsGain(got), true, "a gain in " + name + ": " + got);
         }
+        using (Bitmap b = new Bitmap(1920, 1040)) Is(new Reader().FindGain(b), null, "nothing in an empty picture");
+        foreach (string wrong in new[] { "+1B.3T_Qi", "+1 B FT Qi", "+1B.\"TQi", "6 +1t3.7TQi", "+18 1.Sx" }) Is(Popups.Exact(wrong, "Qi"), null, "not a clear number: " + wrong);
+        Is(Popups.Exact("+41.2TQl", null), "+41.2T Qi", "Qi with an i like an l"); Is(Popups.Exact("+13.7TQ1", null), "+13.7T Qi", "Qi with an i like a 1");
+        Is(Popups.Number(Popups.Row("+184S.x")), "+184Sx", "dots inside the ending"); Is(Popups.Number("+ 1 84Sx"), null, "a gap is a lost letter");
     }
 
     [STAThread]
