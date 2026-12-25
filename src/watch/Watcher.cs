@@ -45,6 +45,7 @@ namespace Cultivation
         public State Now { get { return now; } }
         public int Seconds { get; set; }
         public bool Drops { get; set; }
+        public bool Visiting { get { return false; } }
         public string Link { get { lock (gate) return link; } set { lock (gate) { link = value ?? ""; if (runner != null) runner.Reach(link, ping); } } }
         public string Ping { get { lock (gate) return ping; } set { lock (gate) { ping = value ?? ""; if (runner != null) runner.Reach(link, ping); } } }
         public Func<bool> Alchemy { get { return alchemy; } set { alchemy = value; } }

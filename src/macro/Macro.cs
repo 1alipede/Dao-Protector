@@ -32,6 +32,7 @@ public class Macro : IMacro
 
     public MacroStatus Now { get { return now; } }
     public MacroInfo[] All { get { return shelf.All; } }
+    public Func<bool> Visited { get; set; }
     public Keys[] Own { get { return (Keys[])own.Clone(); } set { own = value == null ? new Keys[0] : (Keys[])value.Clone(); } }
 
     /// <summary>Null, or why nothing can start now.</summary>

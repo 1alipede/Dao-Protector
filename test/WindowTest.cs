@@ -76,6 +76,8 @@ class Gaze : IWatcher
     public string Link { get; set; }
     public string Ping { get; set; }
     public bool Drops { get; set; }
+    public bool Visit;
+    public bool Visiting { get { return Visit; } }
     public void KeepAwake(bool on, int minutes) { Awake = on + " " + minutes; }
     public DateTime? NextClick { get { return on ? Next : null; } }
     public Func<bool> Alchemy { get; set; }
@@ -92,10 +94,13 @@ class Echo : IMacro
     /// <summary>What it was asked for, in order, and the sentence that refuses the next thing, or null.</summary>
     public readonly List<string> Asked = new List<string>();
     public string No;
+    /// <summary>What the recording left out, in words.</summary>
+    public string Left = "";
     public int Disposed;
     Keys[] own = new Keys[0];
     public MacroStatus Now { get { return See; } }
     public MacroInfo[] All { get { return Kept.OrderBy(m => m.Name, StringComparer.OrdinalIgnoreCase).ToArray(); } }
+    public Func<bool> Visited { get; set; }
     public Keys[] Own { get { return own; } set { own = value; } }
     string Do(string what) { if (No != null) return No; Asked.Add(what); return null; }
     public string Record() { string no = Do("record"); if (no == null) See = new MacroStatus { Mode = MacroMode.Recording, Waiting = true }; return no; }
@@ -115,7 +120,7 @@ class Echo : IMacro
     {
         MacroStatus s = See; string name = s.Name;
         if (s.Mode == MacroMode.Recording && s.Inputs > 0) { int n = 1; while (Kept.Any(k => k.Name == "Macro " + n)) n++; Kept.Add(new MacroInfo { Name = name = "Macro " + n, Milliseconds = s.Milliseconds, Inputs = s.Inputs }); }
-        See = new MacroStatus { StoppedWhy = why, Name = name };
+        See = new MacroStatus { StoppedWhy = why, Name = name, Missed = Left != "", Text = s.Mode == MacroMode.Playing ? "Stopped." : (name == "" ? "Nothing was recorded." : "Saved as " + name + ".") + Left };
     }
     public string Rename(string from, string to)
     {
@@ -254,7 +259,7 @@ static class WindowTest
             // Only the pictures.
             if (args.Length > 0 && args[0] == "dots") { WholeDots(); Console.WriteLine(good + " good, " + bad + " bad"); return bad; }
             if (args.Length > 0 && args[0] == "pictures") { foreach (int size in args.Length > 1 ? args.Skip(1).Select(int.Parse) : new[] { 100, 150, 200 }) Pictures(size); Console.WriteLine(good + " good, " + bad + " bad"); return bad + errors; }
-            SettingsSurvive(); Buttons(); Modes(); Badges(); Cultivate(); KeepAwake(); Together(); Left(); Alerts(); LinkRow(); Story(); Allowed(); HotKeys(); Rebind(); Macros(); Recorder(); Rounds(); OneAtATime(); LongWait(); MacroKeys(); MacroSettings(); Settings0(); Drops(); Performance(); Shelf(); CheckView(); Notes(); Counts(); Hidden.Ghost = true; Minimized(); Parts(); StoryCost(); Cost(); MacroCost(); PerformanceCost(); Hidden.Ghost = false; Closing(); Covered(); OnlyOne(); Sizes(); Controls();
+            SettingsSurvive(); Buttons(); Modes(); Badges(); Cultivate(); KeepAwake(); Together(); Left(); Alerts(); LinkRow(); Story(); Allowed(); HotKeys(); Rebind(); Macros(); Recorder(); Rounds(); OneAtATime(); LongWait(); StopKeys(); MacroKeys(); MacroSettings(); Settings0(); Drops(); Performance(); Shelf(); CheckView(); Notes(); Counts(); Hidden.Ghost = true; Minimized(); Parts(); StoryCost(); Cost(); MacroCost(); PerformanceCost(); Hidden.Ghost = false; Closing(); Covered(); OnlyOne(); Sizes(); Controls();
             Links(); Cards(); Sending(); Internet(); WholeDots(); PillsInWindow();
             foreach (int size in new[] { 100, 150, 200 }) Pictures(size);
         }
@@ -587,6 +592,14 @@ static class WindowTest
             a.rec.PerformClick(); a.M.See = Tape(9000, 4); a.After(.1); a.M.End("Roblox was closed."); a.After(.1); Same(Words(a) + ", " + a.Note, "STOPPED, BY ITSELF, Roblox was closed.", "it stopped by itself"); Same(a.picker.Text, "Macro 2", "what was recorded is kept and chosen"); Same(a.modes[App.Mimic].Light, Light.Look, "the sign warns"); a.After(5); Same(a.Note, "Roblox was closed.", "the reason stays");
             Asked(a); a.M.No = "The disk is full."; a.rec.PerformClick(); Same(a.Note, "The disk is full.", "refused: says why"); Same(a.rec.Text, "Record", "and nothing records"); a.M.No = null; a.rec.PerformClick(); Same(a.modes[App.Mimic].Light, Light.On, "a new start ends the warning"); a.Close();
         }
+        // Which one is new says the engine. A file that comes into the folder meanwhile is not it.
+        using (Hidden a = OpenMacro("Farm Loop"))
+        {
+            a.rec.PerformClick(); a.M.See = Tape(9000, 4); a.M.With("A Gift"); a.rec.PerformClick(); a.After(.1); a.After(2); Same(a.picker.Text + ", " + a.Note, "Macro 1, Saved as Macro 1.", "the recording is chosen, not the other new file");
+            a.rec.PerformClick(); a.After(.1); a.M.With("Another Gift"); a.rec.PerformClick(); a.After(.1); a.After(2); Same(a.picker.Text + ", " + a.Note, "Macro 1, Nothing was recorded.", "nothing was saved, so the choice stays");
+            a.M.Left = " Clicks of a touchpad or of another program were not recorded."; a.rec.PerformClick(); a.M.See = Tape(9000, 4); a.rec.PerformClick(); a.After(.1); Same(a.Note, "Saved as Macro 2." + a.M.Left, "says what is missing"); Same(a.picker.Text, "Macro 2", "and chooses it");
+            a.rec.PerformClick(); a.M.See = Tape(9000, 4); a.After(.1); a.M.End("Roblox was closed."); a.After(.1); Is(a.Note.StartsWith("Roblox was closed.") && a.Note.Contains("touchpad"), "also when it stopped by itself: " + a.Note); a.Close();
+        }
         // The strip shows how busy each half second was.
         using (Hidden a = OpenMacro())
         {
@@ -630,6 +643,29 @@ static class WindowTest
         }
     }
 
+    /// <summary>A macro can hold Shift, Ctrl or Alt itself, or the user does. Windows then no longer sees the plain key, so the other combinations are taken too while it runs.</summary>
+    static void StopKeys()
+    {
+        Func<Hidden, string> extra = a => string.Join(" ", a.Held.Values.Where(k => (k & Keys.Modifiers) != 0).Select(HotKey.Name).OrderBy(n => n, StringComparer.Ordinal));
+        const string all = "Alt+F8 Alt+F9 Alt+Shift+F8 Alt+Shift+F9 Ctrl+Alt+F8 Ctrl+Alt+F9 Ctrl+Alt+Shift+F8 Ctrl+Alt+Shift+F9 Ctrl+F8 Ctrl+F9 Ctrl+Shift+F8 Ctrl+Shift+F9 Shift+F8 Shift+F9";
+        foreach (bool tape in new[] { false, true }) foreach (Keys with in new[] { Keys.Shift, Keys.Control, Keys.Alt, Keys.Shift | Keys.Control | Keys.Alt }) using (Hidden a = OpenMacro("Farm Loop"))
+        {
+            Same(extra(a), "", "only the four keys while nothing runs"); Hit(a, tape ? Keys.F8 : Keys.F9); Same(extra(a), all, "every combination while it runs"); a.M.See = tape ? Tape(900, 3) : Turn(1, 0, 900); a.After(1); Asked(a);
+            Hit(a, with | (tape ? Keys.F8 : Keys.F9)); Same(Asked(a), "stop", "stops with " + HotKey.Name(with | Keys.F9)); Same(extra(a), "", "given back at once"); Same(a.Held.Count, 4, "the four keys stay"); a.Close();
+        }
+        // The macro ends by itself, in the middle of it another key is chosen, and the window closes.
+        using (Hidden a = OpenMacro("Farm Loop"))
+        {
+            Hit(a, Keys.F9); a.M.See = Turn(1, 1, 900); a.After(1); a.M.End(""); a.After(1); Same(extra(a), "", "given back when it ends by itself"); Hit(a, Keys.F9); Choose(a, 3, Keys.Shift | Keys.F8); Same(a.Keys4(), "F6 F7 F8 Shift+F8", "a key that was only borrowed can be chosen");
+            Same(string.Join(" ", a.Held.Values.Select(HotKey.Name).GroupBy(n => n).Where(g => g.Count() > 1).Select(g => g.Key)), "", "no combination twice"); a.M.See = Turn(1, 0, 900); a.After(1); Asked(a); Hit(a, Keys.Control | Keys.F8); Same(Asked(a), "stop", "one that fits both keys ends what runs"); Hit(a, Keys.Shift | Keys.F8); a.Close(); Same(a.Held.Count, 0, "all are free after closing");
+        }
+        // Another hotkey of the app keeps its meaning, and what another program has is left out.
+        File.WriteAllText(file, "mode macro\r\nstart key F9, Shift\r\ncheck key F7"); Hidden.Taken.Add(Keys.F8 | Keys.Control);
+        using (Hidden a = Open(1, file, new Echo().With("Farm Loop"))) { Hit(a, Keys.F9); Is(!extra(a).Contains("Ctrl+F8") && extra(a).Contains("Ctrl+F9"), "one that is taken is left out"); Same(a.Held.Values.Count(k => k == (Keys.F9 | Keys.Shift)), 1, "the key of alchemy stays"); a.M.See = Turn(1, 0, 900); a.After(.1); Hit(a, Keys.F9 | Keys.Shift); Is(a.M.See.Mode == MacroMode.Playing && !a.P.On && a.mode == App.Refine, "and does what it always does"); a.Close(); }
+        Hidden.Taken.Clear();
+        File.WriteAllText(file, "mode macro\r\nplay key F4"); using (Hidden a = Open(1, file, new Echo().With("Farm Loop"))) { Hit(a, Keys.F4); Is(!extra(a).Split(' ').Contains("Alt+F4") && extra(a).Split(' ').Contains("Shift+F4"), "Alt+F4 still closes windows: " + extra(a)); a.Close(); }
+    }
+
     /// <summary>A macro that waits for the game presses nothing there, so after a minute Anti AFK may click again. Otherwise Roblox would close the game for being idle.</summary>
     static void LongWait()
     {
@@ -638,11 +674,11 @@ static class WindowTest
             string how = tape ? ", recording" : ", playing"; Action<bool> game = waits => a.M.See = tape ? Tape(900, 3, waits) : Turn(1, 0, 900, 24000, waits); Action key = () => Hit(a, tape ? Keys.F8 : Keys.F9);
             // The watcher asks about once a second.
             Func<int, string> wait = n => { int yes = 0, late = 0; for (int i = 0; i < n; i++) { a.Time += 1; if (a.G.Brewing()) yes++; else if (yes == 0) late++; } return yes + " after " + late; };
-            // As in Mouse.Click: it asks, shows the game for a moment, and asks again right before the click. A recording notices the game at once, a macro that plays only after a while.
-            Func<bool> click = () => { if (a.G.Brewing()) return false; if (tape) game(false); a.Time += .2; bool ok = !a.G.Brewing(); a.Time += .3; ok &= !a.G.Brewing(); game(true); return ok; };
+            // As in Mouse.Click: it asks, shows the game for a moment, and asks again right before the click. The engine knows about the visit and waits on.
+            Is(!a.M.Visited(), "no visit now"); Func<bool> click = () => { if (a.G.Brewing()) return false; a.G.Visit = true; Is(a.M.Visited(), "the engine knows about the visit"); a.Time += .2; bool ok = !a.G.Brewing(); a.Time += .3; ok &= !a.G.Brewing(); a.G.Visit = false; return ok; };
             key(); game(false); Same(wait(200), "200 after 0", "while it runs, no click" + how); game(true); Same(wait(60), "60 after 0", "nor in the first minute of waiting" + how); Is(!click(), "really" + how); wait(2); Same(wait(300), "0 after 300", "then it may click" + how);
             for (int n = 0; n < 3; n++) { Is(click(), "the click works, although it shows the game" + how); Same(wait(600), "0 after 600", "and the macro does not hold it back after that" + how); }
-            game(false); Same(wait(5), tape ? "3 after 2" : "5 after 0", "it goes on: no click any more" + how); game(true); Same(wait(20), "20 after 0", "a short wait changes nothing" + how); game(false); Same(wait(3), "3 after 0", "it goes on again" + how);
+            game(false); Same(wait(5), "5 after 0", "it goes on: no click any more" + how); game(true); Same(wait(20), "20 after 0", "a short wait changes nothing" + how); game(false); Same(wait(3), "3 after 0", "it goes on again" + how);
             // Cultivation was off for a while, so nobody asked.
             game(true); wait(70); a.Time += 3600; Is(a.G.Brewing(), "the first answer after a long time is careful" + how); wait(62); Is(!a.G.Brewing(), "but only for a minute" + how); key(); Is(!a.G.Brewing(), "stopped" + how); key(); game(true); Same(wait(50), "50 after 0", "a new start waits for its own minute" + how); a.Close();
         }

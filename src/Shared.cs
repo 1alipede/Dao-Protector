@@ -76,6 +76,8 @@ public class MacroStatus
     public string Text = "";
     /// <summary>Why it stopped by itself, or "". Set while Mode is Idle again.</summary>
     public string StoppedWhy = "";
+    /// <summary>The recording is not complete, and Text says what was left out, for example the clicks of a touchpad.</summary>
+    public bool Missed;
     /// <summary>The macro that plays, or was recorded last.</summary>
     public string Name = "";
     /// <summary>The round that plays, from 1, and how many there will be, 0 until it is stopped.</summary>
@@ -93,6 +95,8 @@ public interface IMacro : IDisposable
     MacroInfo[] All { get; }
     /// <summary>The keys of the app itself. They are never recorded.</summary>
     System.Windows.Forms.Keys[] Own { get; set; }
+    /// <summary>True while Anti AFK has the game in front for its click. Then nothing is recorded or pressed.</summary>
+    Func<bool> Visited { get; set; }
     /// <summary>Starts a new recording. Null, or one short sentence why not.</summary>
     string Record();
     /// <summary>Plays a saved macro. `rounds` 0: until it is stopped. `speed`: 0.5 to 3. Null, or one short sentence why not.</summary>

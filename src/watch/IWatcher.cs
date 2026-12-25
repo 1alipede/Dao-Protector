@@ -22,6 +22,8 @@ namespace Cultivation
         DateTime? NextClick { get; }
         /// <summary>True while alchemy is switched on. Then nobody can cultivate, so a missing gain is no reason for an alert. A closed, minimized or disconnected game still is.</summary>
         Func<bool> Alchemy { get; set; }
+        /// <summary>True while Anti AFK has the game in front for its click.</summary>
+        bool Visiting { get; }
         /// <summary>True while a brew is open in the game. Then it never clicks.</summary>
         Func<bool> Brewing { get; set; }
         /// <summary>Sends a test alert with a picture of the game. Takes a while. "" when it arrived, otherwise one plain sentence for the user.</summary>

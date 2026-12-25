@@ -162,8 +162,8 @@ class OpenMacro
     public bool Look(MacroStatus s, double t)
     {
         if (s.Mode == MacroMode.Idle) { away.Forget(); return false; }
-        // A recording goes on as soon as the game is in front, also during the click. A macro that plays goes on only when the user is back.
-        return !away.Look(!s.Waiting, t, s.Mode == MacroMode.Recording ? 2 : 0);
+        // The macros know about the click and wait on during it, so they go on only when the user is back.
+        return !away.Look(!s.Waiting, t, 0);
     }
     /// <summary>Another macro begins.</summary>
     public void Forget() { away.Forget(); }
@@ -240,6 +240,10 @@ public partial class App : Form
     readonly int[] ids = new int[4];
     readonly bool[] taken = new bool[4];
     int lastId;
+    /// <summary>While a macro runs: more combinations for its two keys, by the number that Windows knows them by.</summary>
+    readonly Dictionary<int, Keys> spare = new Dictionary<int, Keys>();
+    /// <summary>What ran when they were taken.</summary>
+    MacroMode spareFor;
     /// <summary>The chip that waits for a key, and the key that was just chosen and is still held down. -1: none.</summary>
     int waiting = -1, fresh = -1;
     /// <summary>A sentence about the keys, for a few seconds.</summary>
@@ -303,9 +307,7 @@ public partial class App : Form
     string answer = "";
     /// <summary>`halted`: the user stopped it. `done`: all rounds were played.</summary>
     bool halted, done;
-    /// <summary>The names before a recording. After it, until `findUntil`, a name that is not among them is the new one.</summary>
-    string[] had = new string[0];
-    double findUntil = -1, roundAt = -99;
+    double roundAt = -99;
     /// <summary>The strip: how busy each half second of the recording was, or each finished round. From 0 to 1.</summary>
     internal readonly List<double> Wave = new List<double>();
     int waveAt, waveInputs, roundsSeen;
@@ -364,6 +366,8 @@ public partial class App : Form
         link.Text = settings.Link; ping.Text = settings.Ping; alerts.Checked = settings.Alerts; cards.Checked = settings.Cards; record.Checked = settings.Log;
         calm.Checked = settings.Performance; Perform(); drops.Checked = settings.Drops;
         rounds.Number = settings.Rounds == 0 ? Settings.MostRounds + 1 : settings.Rounds; speed.Number = settings.Speed;
+        // The game comes to the front for the click too, and a macro must not take that for the user.
+        macro.Visited = () => watcher.Visiting;
         // Both are asked from the thread of the watcher.
         watcher.Alchemy = () => player.On;
         watcher.Brewing = () => (player.On || player.LookOnly) && brew.Look(player.Now, Seconds()) || hold.Look(macro.Now, Seconds());
@@ -667,9 +671,7 @@ public partial class App : Form
         if (m == MacroMode.Recording) { Halt(); return; }
         if (m == MacroMode.Playing) { Aside("The macro is still playing. Stop it first, then record."); Tick(); return; }
         if (!Free("record")) return;
-        saved = macro.All; string[] names = saved.Select(i => i.Name).ToArray();
-        if (Refused(macro.Record())) return;
-        had = names; Begun();
+        if (!Refused(macro.Record())) Begun();
     }
     /// <summary>Plays the chosen macro, or ends that.</summary>
     internal void PlayStop()
@@ -683,13 +685,13 @@ public partial class App : Form
         if (!Refused(macro.Play(i.Name, settings.Rounds, settings.Speed / 100.0))) Begun();
     }
     bool Refused(string why) { if (why == null) return false; Aside(why); Tick(); return true; }
-    void Begun() { answer = ""; halted = done = false; findUntil = -1; Wave.Clear(); waveAt = waveInputs = roundsSeen = 0; Swept = 0; hold.Forget(); Tick(); }
+    void Begun() { answer = ""; halted = done = false; Wave.Clear(); waveAt = waveInputs = roundsSeen = 0; Swept = 0; hold.Forget(); Tick(); }
     void Halt() { Quiet(); halted = true; answer = "Stopped."; macro.Stop(); Tick(); }
 
     /// <summary>Takes in the newest moment of the macros.</summary>
     void Mind(double t, double past)
     {
-        MacroStatus was = doing; doing = macro.Now; saved = macro.All;
+        MacroStatus was = doing; doing = macro.Now; saved = macro.All; Spare(doing.Mode);
         if (doing.Mode == MacroMode.Recording)
         {
             // A few inputs fill a bar. While it waits for the game the time stands still, and so does the strip.
@@ -700,27 +702,24 @@ public partial class App : Form
         int finished = doing.Mode == MacroMode.Playing ? doing.Round - 1 : roundsSeen;
         if (was.Mode != MacroMode.Idle && doing.Mode == MacroMode.Idle)
         {
-            if (was.Mode == MacroMode.Recording) findUntil = t + 1;
+            if (was.Mode == MacroMode.Recording) Taped();
             else if (!halted && doing.StoppedWhy == "") { done = true; finished = was.Rounds; }
         }
         for (int n = Math.Min(100, finished - roundsSeen); n > 0; n--) Wave.Add(1);
         if (finished > roundsSeen) { roundsSeen = finished; roundAt = t; Swept = 0; }
         if (Wave.Count > 100) Wave.RemoveRange(0, Wave.Count - 100);
-        if (findUntil >= 0) Find(t);
 
         double want = doing.Mode == MacroMode.Playing && doing.Length > 0 ? Math.Min(1, (double)doing.Milliseconds / doing.Length) : 0;
         Swept = Still || want < Swept ? want : Swept + (want - Swept) * (1 - Math.Exp(-14 * past));
         if (unsure != null && (t > askedAt + 5 || doing.Mode != MacroMode.Idle)) unsure = null;
         if (naming != null && ActiveControl != title) Named(true);
     }
-    /// <summary>A new recording is chosen at once, so that Start plays it.</summary>
-    void Find(double t)
+    /// <summary>A recording has ended. It is chosen at once, so that Start plays it. Without a name nothing was saved.</summary>
+    void Taped()
     {
-        MacroInfo m = saved.FirstOrDefault(i => !had.Contains(i.Name)); bool self = !halted && doing.StoppedWhy != "";
-        if (m == null && t <= findUntil) return;
-        findUntil = -1;
-        if (m != null) { settings.Macro = m.Name; Save(); }
-        if (!self) answer = m != null ? "Saved as " + m.Name + "." : doing.StoppedWhy != "" ? doing.StoppedWhy : doing.Text != "" ? doing.Text : "Nothing was recorded, so nothing was saved.";
+        if (doing.Name != "") { settings.Macro = doing.Name; Save(); }
+        // When it stopped by itself, the reason counts more.
+        if (halted || doing.StoppedWhy == "") answer = doing.Text;
     }
 
     /// <summary>Opens the field for a new name, in the row of the chosen macro.</summary>
@@ -779,11 +778,11 @@ public partial class App : Form
         MacroStatus s = doing; MacroInfo m = Chosen; bool tape = s.Mode == MacroMode.Recording; string clock = Clock(TimeSpan.FromMilliseconds(s.Milliseconds)); Third = ""; noteBad = false;
         if (s.Mode == MacroMode.Idle)
         {
-            if (Broken) { Say("STOPPED", "BY ITSELF", s.StoppedWhy); noteBad = true; }
+            if (Broken) { Say("STOPPED", "BY ITSELF", s.StoppedWhy + (s.Missed ? " " + s.Text : "")); noteBad = true; }
             else if (done) Say("DONE", roundsSeen + (roundsSeen == 1 ? " ROUND" : " ROUNDS"), "Start plays it again.");
             else if (m == null) Say("IDLE", "", answer != "" ? answer : "Press Record, then play in Roblox.");
             else Say("IDLE", "", answer != "" ? answer : "Press Start to play " + m.Name + ".");
-            noteBad |= answer.StartsWith("Something");
+            noteBad |= answer.StartsWith("Something") || s.Missed && answer == s.Text;
             if (answer == "" && !done && !Broken) TakenNote(2);
         }
         else if (s.Waiting)
@@ -949,7 +948,8 @@ public partial class App : Form
     {
         Keys code = k & Keys.KeyCode;
         if (waiting < 0 || code == Keys.ControlKey || code == Keys.ShiftKey || code == Keys.Menu || code == Keys.LWin || code == Keys.RWin) return;
-        int n = waiting, id = lastId + 1, other = Array.IndexOf(keys, k); string stays = " " + HotKey.Name(keys[n]) + " stays.";
+        MacroMode runs = spareFor; Spare(MacroMode.Idle);         // one of these may be the new key
+        int n = waiting, id = ++lastId, other = Array.IndexOf(keys, k); string stays = " " + HotKey.Name(keys[n]) + " stays.";
         waiting = -1; keyBad = false;
         string no = HotKey.Refuse(k) ?? (other >= 0 && other != n ? HotKey.Name(k) + " is already the key for " + KeyWords[other] + "." : null);
         if (code == Keys.Escape || k == keys[n] && !taken[n]) keyNote = stays.Trim();
@@ -959,14 +959,31 @@ public partial class App : Form
         {
             // The new key is safe, so the old one can go.
             if (!taken[n]) DropKey(ids[n]);
-            ids[n] = lastId = id; keys[n] = k; taken[n] = false; fresh = n; macro.Own = keys.ToArray();
+            ids[n] = id; keys[n] = k; taken[n] = false; fresh = n; macro.Own = keys.ToArray();
             keyNote = HotKey.Name(k) + " is now the key for " + KeyWords[n] + ".";
             if (!Save()) { said = ""; keyBad = true; keyNote += " It could not be saved, so it is gone after closing."; }
         }
+        Spare(runs);
         keyUntil = Seconds() + 6;
         ShowKeys(); Tick();
     }
 
+    /// <summary>Windows gives a hotkey only when exactly its Ctrl, Alt and Shift are down. A macro can hold one of them itself, and then nobody could stop it.
+    /// So while one runs, its two keys work with all the others too. Alchemy presses only Space and does not need this.</summary>
+    void Spare(MacroMode now, bool anew = false)
+    {
+        if (now == spareFor && !anew) return;
+        foreach (int id in spare.Keys) DropKey(id);
+        spare.Clear(); spareFor = now;
+        if (now == MacroMode.Idle) return;
+        // The key that stops it comes first, if both are the same but for these three.
+        foreach (int n in now == MacroMode.Recording ? new[] { 2, 3 } : new[] { 3, 2 }) for (int with = 0; with < 8 && !taken[n]; with++)
+        {
+            Keys k = keys[n] & Keys.KeyCode | ((with & 1) != 0 ? Keys.Shift : 0) | ((with & 2) != 0 ? Keys.Control : 0) | ((with & 4) != 0 ? Keys.Alt : 0);
+            if (keys.Contains(k) || spare.ContainsValue(k) || HotKey.Refuse(k) != null) continue;
+            if (TakeKey(++lastId, k)) spare[lastId] = k;
+        }
+    }
     void ShowKeys() { for (int n = 0; n < 4; n++) chips[n].Set(KeyWords[n], HotKey.Name(keys[n]), waiting == n, taken[n]); }
 
     // ---- What happens now
@@ -1182,7 +1199,7 @@ public partial class App : Form
         for (int n = 0; n < 4; n++) if (taken[n] = !TakeKey(ids[n] = ++lastId, keys[n])) Put("Error", HotKey.Name(keys[n]) + " is used by another program.", LogKind.Error);
         ShowKeys();
     }
-    protected override void OnHandleDestroyed(EventArgs e) { for (int n = 0; n < 4; n++) if (!taken[n]) DropKey(ids[n]); base.OnHandleDestroyed(e); }
+    protected override void OnHandleDestroyed(EventArgs e) { Spare(MacroMode.Idle); for (int n = 0; n < 4; n++) if (!taken[n]) DropKey(ids[n]); base.OnHandleDestroyed(e); }
     /// <summary>A hotkey in every program. 0x4000: only once while it is held down.</summary>
     internal virtual bool TakeKey(int id, Keys key)
     {
@@ -1195,7 +1212,12 @@ public partial class App : Form
     {
         if (m.Msg == 0x312)
         {
-            int n = Array.IndexOf(ids, (int)m.WParam);
+            int n = Array.IndexOf(ids, (int)m.WParam); Keys more;
+            if (n < 0 && spare.TryGetValue((int)m.WParam, out more))
+            {
+                if (waiting >= 0) { Press(more); return; }
+                foreach (int i in spareFor == MacroMode.Recording ? new[] { 2, 3 } : new[] { 3, 2 }) if (n < 0 && (keys[i] & Keys.KeyCode) == (more & Keys.KeyCode)) n = i;
+            }
             // While a chip waits, a hotkey is only a key. And the press that chose a key does not count as its first use.
             if (n < 0 || waiting < 0 && fresh == n) return;
             if (waiting >= 0) { Press(keys[n]); return; }
