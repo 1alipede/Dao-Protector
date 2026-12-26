@@ -88,7 +88,7 @@ A **Dao Protector** (护道者) is the one who stands guard while someone else c
 The app is not signed, so Windows may show a warning when you open it for the first time.
 
 > [!WARNING]
-> **Some antivirus programs flag version 1.1.0**, among them Microsoft Defender (`Trojan:Win32/Wacatac.C!ml`) and BitDefender. So Windows may block or delete the download. This looks like a false alarm. [Why, and what you can do](#why-antivirus-programs-flag-it).
+> **Some antivirus programs flag this app**, among them BitDefender. Microsoft Defender flags 1.1.0 (`Trojan:Win32/Wacatac.C!ml`), but found nothing in 1.1.1 Beta. So Windows may block or delete the download. This looks like a false alarm. [Why, and what you can do](#why-antivirus-programs-flag-it).
 
 ## The Window
 
@@ -459,7 +459,7 @@ For the best result:
 
 ## Why Antivirus Programs Flag It
 
-On VirusTotal, 10 of 68 engines flag version 1.1.0. The other 58 detected nothing, including Kaspersky, ESET, Malwarebytes, Avast and Sophos. Scanned on December 25, 2026.
+On VirusTotal, 10 of 70 engines flag version **1.1.1 Beta**. The other 60 detected nothing, including Microsoft, Kaspersky, ESET, Malwarebytes, Avast and Sophos. Scanned on December 26, 2026.
 
 | Engine | Label |
 |---|---|
@@ -467,19 +467,21 @@ On VirusTotal, 10 of 68 engines flag version 1.1.0. The other 58 detected nothin
 | Emsisoft | `IL:Trojan.MSILZilla.277366 (B)` |
 | Arcabit | `IL:Trojan.MSILZilla.D43B76` |
 | CTX | `Exe.trojan.msilzilla` |
-| Microsoft | `Trojan:Win32/Wacatac.C!ml` |
 | SecureAge | `Malicious` |
+| Trapmine | `Suspicious.low.ml.score` |
+
+Version 1.1.0 was flagged by 10 of 68 on December 25, 2026: the same ones without Trapmine, and Microsoft with `Trojan:Win32/Wacatac.C!ml`.
 
 **Why this looks like a false alarm**
 
 - Eight of the ten give almost the same label. Several of these programs use the engine of BitDefender, so this is mostly one opinion that is counted many times.
-- The `!ml` in the label of Microsoft stands for machine learning: a model rated the file as suspicious. It is not a match with a known virus.
+- The `ml` in the labels of Trapmine and Microsoft stands for machine learning: a model rated the file as suspicious. It is not a match with a known virus.
 - `MSIL` is the kind of code that every C# program is made of. The label names a broad family, not something that this app does.
 - The app is new and not signed. It also takes pictures of a window, sends them to Discord, presses keys and clicks, and records them for a macro. Harmful programs do such things too. Here they are the features of the app, and they only do what this page describes.
 
 ### What VirusTotal Lists Under Behavior
 
-The [Behavior](https://www.virustotal.com/gui/file/dd2c93967c7040ed2e19ceeb0a63cc6f921551be4a87b0805e94adcaeb1a9ffa/behavior) page lists what a program is able to do, and describes it as if every program were harmful. All 18 entries have the lowest level, "info". This is what the ones that sound bad mean here:
+The [Behavior](https://www.virustotal.com/gui/file/e57dd638c38ce0818044044a69387b78104df1638875d4a769ce5fbe1bf0d366/behavior) page lists what a program is able to do, and describes it as if every program were harmful. All 18 entries have the lowest level, "info". This is what the ones that sound bad mean here:
 
 | VirusTotal says | What it is in this app |
 |---|---|
@@ -495,7 +497,7 @@ The [Behavior](https://www.virustotal.com/gui/file/dd2c93967c7040ed2e19ceeb0a63c
 | **Hide graphical window** | Anti AFK opens a minimized Roblox and minimizes it again. |
 | **Analysis Tool Discovery** | A match with some text in the file. The app does not look for such tools. |
 
-VirusTotal found no network traffic, no dropped files and no matches with its attack rules (IDS and Sigma). That says little, because the app closed with an error in the one sandbox that had finished on December 25, 2026.
+VirusTotal found no network traffic, no dropped files and no matches with its attack rules (IDS and Sigma). That says little: some of its sandboxes had not finished on December 26, 2026, and the game does not run there.
 
 **Is it safe?** Yes, for what this page describes. The app has no code that steals passwords or files, reads the memory of other programs, installs itself or starts with Windows. You do not have to take my word for it: everything is in the source.
 
@@ -504,9 +506,12 @@ VirusTotal found no network traffic, no dropped files and no matches with its at
 - **Check it.** The full source is in this repository, and you can [build the app yourself](#build-from-source).
 - **Do not turn your antivirus off for it.** If you are not sure, do not use the app.
 
-[Full report for version 1.1.0](https://www.virustotal.com/gui/file/dd2c93967c7040ed2e19ceeb0a63cc6f921551be4a87b0805e94adcaeb1a9ffa). Only a file with this SHA-256 is the original:
+Only files with these SHA-256 values are the original:
 
-`dd2c93967c7040ed2e19ceeb0a63cc6f921551be4a87b0805e94adcaeb1a9ffa`
+| Version | SHA-256 | Report |
+|---|---|---|
+| **1.1.1 Beta** | `e57dd638c38ce0818044044a69387b78104df1638875d4a769ce5fbe1bf0d366` | [VirusTotal](https://www.virustotal.com/gui/file/e57dd638c38ce0818044044a69387b78104df1638875d4a769ce5fbe1bf0d366) |
+| **1.1.0** | `dd2c93967c7040ed2e19ceeb0a63cc6f921551be4a87b0805e94adcaeb1a9ffa` | [VirusTotal](https://www.virustotal.com/gui/file/dd2c93967c7040ed2e19ceeb0a63cc6f921551be4a87b0805e94adcaeb1a9ffa) |
 
 ## Good to Know
 
