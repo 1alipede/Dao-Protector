@@ -55,10 +55,12 @@ public partial class App
         PlaceMode();
         // Two columns on every page: 22 to 212, and 228 to 418.
         game.Bounds = Area(22, 540, 396, 38); repeat.Bounds = Area(22, 588, 396, 38);
-        seconds.Bounds = Area(22, 552, 396, 36); afk.Bounds = Area(22, 608, 396, 36);
+        seconds.Bounds = Area(22, 552, 396, 36); afk.Bounds = Area(22, 608, 396, 34);
+        // The boosts have their own place even while they are not there, so that nothing moves away below the mouse.
+        feed.Bounds = Area(22, 532, 396, 34); for (int n = 0; n < 4; n++) { wishes[n].Bounds = Area(n % 2 == 0 ? 22 : 228, 573 + 37 * (n / 2), 190, 30); needs[n].Bounds = Rectangle.FromLTRB(P(22 + 100.5f * n), P(647), n == 3 ? wishes[1].Right : P(116.5f + 100.5f * n), P(669)); }
         story.Bounds = Area(22, 534, 396, 102); copy.Bounds = Area(334, 643, 84, 26);
         back.Bounds = Area(22, 58, 84, 28);
-        Control[] row = { calm, minutes, chips[0], chips[1], record, chips[2], chips[3] }; for (int n = 0; n < row.Length; n++) row[n].Bounds = Area(228, Rows[n] - 18, 190, 36); web.Bounds = Area(22, Rows[7] - 18, 190, 36); maker.Bounds = Area(228, Rows[7] - 18, 190, 36);
+        Control[] row = { calm, minutes, often, chips[0], chips[1], record, chips[2], chips[3] }; for (int n = 0; n < row.Length; n++) row[n].Bounds = Area(228, Rows[n] - 18, 190, 36); web.Bounds = Area(22, Rows[8] - 18, 190, 36); maker.Bounds = Area(228, Rows[8] - 18, 190, 36);
         Letters(link, 15 * k); Letters(ping, 15 * k);
         link.Bounds = Area(138, 541, 272, 20); ping.Bounds = Area(138, 583, 272, 20); change.Bounds = Area(334, 538, 78, 26);
         // Only as wide as its whole dots, so that none is cut in half at an edge.
@@ -67,11 +69,24 @@ public partial class App
             int dot = two.Handle == IntPtr.Zero ? 0 : two.GetPositionFromCharIndex(1).X - two.GetPositionFromCharIndex(0).X;
             if (dot > 0) link.Width -= link.Width % dot;
         }
+        stats.Bounds = Area(22, 534, 396, 34); herbs.Bounds = Area(22, 576, 396, 34);
         picker.Bounds = Area(22, 540, 396, 36); rounds.Bounds = Area(22, 608, 190, 36); speed.Bounds = Area(228, 608, 190, 36);
         Named(true); Letters(title, 13.5f * k);
         shelf.Bounds = Area(22, 532, 396, 104); rename.Bounds = Area(22, 643, 96, 26); remove.Bounds = Area(322, 643, 96, 26);
-        alerts.Bounds = Area(22, 618, 190, 34); cards.Bounds = Area(228, 618, 190, 34);
+        Signs();
         start.Bounds = Area(22, 678, 190, 42); check.Bounds = trial.Bounds = rec.Bounds = Area(228, 678, 190, 42);
+    }
+    /// <summary>The signs that explain. On the window each one stands behind the name that is drawn there.</summary>
+    void Signs()
+    {
+        Control[] lines = { calm, minutes, often, chips[0], chips[1], record, chips[2], chips[3] }; about.K = tip.K = k; using (Graphics g = Graphics.FromHwnd(IntPtr.Zero)) using (Font name = Ink.Font(14 * k)) using (Font small = Ink.Font(11 * k)) foreach (Info i in Infos)
+        {
+            i.K = k; if (i.Parent != this) { i.Place(); continue; }
+            int row = Array.IndexOf(lines, i.Of); Slider s = i.Of as Slider;
+            if (row >= 0) i.Bounds = Area(22 + (int)(Ink.Wide(g, RowNames[row], name, .2f * k) / k) + 5, Rows[row] - 11, 22, 22);
+            else if (s != null) i.Bounds = Area(s.Left / k + 4 + Ink.Wide(g, i.Title.ToUpperInvariant(), small, 1.4f * k) / k, s == seconds ? 538 : 594, 20, 14);
+            else i.Bounds = Area(111, i.Of == link ? 540 : 582, 22, 22);
+        }
     }
     /// <summary>A control keeps its old font when the new one is equal, so then the old one must not be thrown away.</summary>
     void Letters(Control c, float size)
@@ -83,6 +98,8 @@ public partial class App
     /// <summary>What has another place in each mode.</summary>
     void PlaceMode()
     {
+        // In cultivation the alerts are alone in their row.
+        alerts.Bounds = Area(22, 618, mode == Cultivate ? 396 : 190, 34); cards.Bounds = Area(228, 618, 190, 34);
         int[] all = PagesOf[mode]; float gap = all.Length == 2 ? 16 : 6, wide = (396 - gap * (all.Length - 1)) / all.Length;
         for (int n = 0; n < all.Length; n++) tabs[all[n]].Bounds = Area(22 + (wide + gap) * n, 494, wide, 30);
     }
@@ -116,17 +133,17 @@ public partial class App
         using (Pen track = new Pen(mode == Mimic ? Color.FromArgb(34, 34, 52) : Bed, 11)) g.DrawEllipse(track, Round(108));
     }
     /// <summary>The middle of each row of the settings, and what stands there. The controls are on the right.</summary>
-    static readonly int[] Rows = { 150, 230, 310, 353, 396, 476, 519, 599 };
-    static readonly string[] RowNames = { "Performance Mode", "Anti AFK Clicks Every", "Start / Stop", "Check View", "Log", "Record", "Play" };
+    static readonly int[] Rows = { 144, 224, 267, 347, 390, 433, 513, 556, 636 };
+    static readonly string[] RowNames = { "Performance Mode", "Anti AFK Clicks Every", "Status Card Every", "Start / Stop", "Check View", "Log", "Record", "Play" };
     static readonly string[] Heads = { "GENERAL", "CULTIVATION", "ALCHEMY", "MACRO", "ABOUT" };
     static void SetupGround(Graphics g)
     {
         using (Font f = Ink.Font(15, true)) Ink.Spaced(g, "SETTINGS", f, Ink.Text, W / 2, Ink.Middle(f, 72), 2.6f, .5f);
-        int[] first = { 0, 1, 2, 5, 7 }; Color[] of = { Ink.Dim, Ink.Qi, Ink.Jade, Ink.Violet, Ink.Dim };
+        int[] first = { 0, 1, 3, 6, 8 }; Color[] of = { Ink.Dim, Ink.Qi, Ink.Jade, Ink.Violet, Ink.Dim };
         for (int n = 0; n < first.Length; n++) using (Font f = Ink.Font(11, true)) Ink.Spaced(g, Heads[n], f, of[n], 22, Rows[first[n]] - 39, 1.4f, 0);
-        using (Font f = Ink.Font(12)) Ink.Spaced(g, Release, f, Ink.Dim, W - 22, Rows[7] - 40, .3f, 1);
+        using (Font f = Ink.Font(12)) Ink.Spaced(g, Release, f, Ink.Dim, W - 22, Rows[8] - 40, .3f, 1);
         for (int n = 0; n < RowNames.Length; n++) using (Font f = Ink.Font(14)) Ink.Spaced(g, RowNames[n], f, Ink.Text, 22, Ink.Middle(f, Rows[n]), .2f, 0);
-        using (Pen line = new Pen(Ink.Line, 1)) foreach (int n in new[] { 1, 2, 5, 7 }) g.DrawLine(line, 22, Rows[n] - 49, 418, Rows[n] - 49);
+        using (Pen line = new Pen(Ink.Line, 1)) foreach (int n in new[] { 1, 3, 6, 8 }) g.DrawLine(line, 22, Rows[n] - 49, 418, Rows[n] - 49);
     }
     /// <summary>The scale of the screen that the window is on.</summary>
     float k;
@@ -452,7 +469,7 @@ public partial class App
 
     void DiscordPage(Graphics g)
     {
-        Box(g, 22, 534, 396, 34); Label(g, "WEBHOOK LINK", 32, 0, 545);
+        Box(g, 22, 534, 396, 34); Label(g, "WEBHOOK", 32, 0, 545);
         Box(g, 22, 576, 396, 34); Label(g, "ID TO PING", 32, 0, 587);
         if (!field) { Dot(g, Ink.Fade(Ink.Jade, .25), 144, 551, 8); Dot(g, Ink.Jade, 144, 551, 4.5f); using (Font f = Ink.Font(15)) Ink.Spaced(g, "Connected", f, Ink.Text, 159, 542, .2f, 0); }
         bool bad; string note = DiscordNote(out bad);

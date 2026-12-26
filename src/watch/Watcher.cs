@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Drawing;
 
 namespace Cultivation
 {
@@ -9,19 +10,22 @@ namespace Cultivation
         readonly string process;
         readonly Func<string, string, Shot, string> post;
         readonly Func<IntPtr, Func<bool>, bool> click;
+        readonly Func<IntPtr, PointF, Func<bool>, bool> press;
         Runner runner;
         /// <summary>One for all sessions, because a click can still go on for a moment after Stop.</summary>
         readonly Visit visit = new Visit();
+        readonly Func<IntPtr, Func<Bitmap>, Reader, Func<bool>, Trip> trip;
+        readonly Taker take; readonly Gardener garden;
         volatile State now;
         volatile Func<bool> alchemy, brewing;
         string link = "", ping = "";
         bool awake, gone;
         int minutes = AntiAfk.Usual;
 
-        /// <summary>`process`: the game. Only the tests give the other two. `post`: link, message and picture, and gives what went wrong or null.
-        /// `click`: the window of the game, and if the click is still wanted, and gives if it clicked.</summary>
-        public Watcher(string process, Func<string, string, Shot, string> post = null, Func<IntPtr, Func<bool>, bool> click = null)
-        { this.process = process; this.post = post ?? Sender.Post; this.click = click ?? Mouse.Click; Seconds = 60; }
+        /// <summary>`process`: the game. Only the tests give the others. `post`: link, message and picture, and gives what went wrong or null.
+        /// `click`: the window of the game, and if the click is still wanted, and gives if it clicked. `press`: the same for one place in the game. `trip`: reads the boosts and the profile. `take`: takes pills. `garden`: reads the garden.</summary>
+        public Watcher(string process, Func<string, string, Shot, string> post = null, Func<IntPtr, Func<bool>, bool> click = null, Func<IntPtr, PointF, Func<bool>, bool> press = null, Func<IntPtr, Func<Bitmap>, Reader, Func<bool>, Trip> trip = null, Taker take = null, Gardener garden = null)
+        { this.garden = garden ?? Trip.Garden; this.take = take ?? Trip.Pills; this.trip = trip ?? Trip.Take; this.process = process; this.post = post ?? Sender.Post; this.click = click ?? Mouse.Click; this.press = press ?? Mouse.Press; Seconds = 60; }
 
         public bool On
         {
@@ -34,9 +38,9 @@ namespace Cultivation
                     now = null;
                     if (!value) { runner.Stop(); runner = null; return; }
                     Runner mine = null;
-                    mine = new Runner(process, Seconds, s => { lock (gate) if (runner == mine) now = s; }, post, click, visit) { Alchemy = () => Ask(alchemy), Brewing = () => Ask(brewing) };
+                    mine = new Runner(process, Seconds, s => { lock (gate) if (runner == mine) now = s; }, post, click, press, visit, trip) { Alchemy = () => Ask(alchemy), Brewing = () => Ask(brewing), Pills = pills, Take = take, Garden = herbs, Look = garden };
                     mine.Reach(link, ping);
-                    mine.Afk.Set(DateTime.Now, awake, minutes);
+                    mine.Afk.Set(DateTime.Now, awake, minutes); mine.Clock.Set(DateTime.Now, reports, every); mine.Goal = cards;
                     runner = mine;
                     mine.Start();
                 }
@@ -57,6 +61,21 @@ namespace Cultivation
         }
         public DateTime? NextClick { get { lock (gate) return runner == null ? null : runner.Afk.Next; } }
 
+        bool reports; int every = Cultivation.Report.Usual;
+        public void Report(bool on, int minutes) { lock (gate) { reports = on; every = minutes; if (runner != null) runner.Clock.Set(DateTime.Now, on, minutes); } }
+        /// <summary>One for all sessions, because a round of pills lasts for hours.</summary>
+        readonly PillKeeper pills = new PillKeeper();
+        public void Pills(bool on) { pills.Set(on); }
+        public void Wish(PillWishes w) { pills.Wish(w); }
+        public string PillWords { get { State s = now; return s == null ? "" : pills.Words(DateTime.Now, s.Kind); } }
+        /// <summary>One for all sessions too: herbs grow for hours.</summary>
+        readonly Herbs herbs = new Herbs();
+        public void Herbs(bool on) { herbs.Set(on); }
+        public string HerbWords { get { return herbs.Words(DateTime.Now); } }
+        string cards = "";
+        public string Cards { get { lock (gate) return cards; } set { lock (gate) { cards = value ?? ""; if (runner != null) runner.Goal = cards; } } }
+        public DateTime? NextReport { get { lock (gate) return runner == null || cards == "" ? null : runner.Clock.Next; } }
+
         public bool Visiting { get { return visit.On(DateTime.Now, Mouse.InFront); } }
 
         public string Test()
@@ -64,7 +83,7 @@ namespace Cultivation
             string to, who;
             lock (gate) { to = link; who = ping; }
             if (to == "") return "Paste your webhook link first.";
-            return post(to, Webhook.Body("🔔 Test", "Alerts from Dao Protector come here.", 0x4FD8FF, who), Shot.Now(process)) ?? "";
+            return post(to, Webhook.Body("🔔 The Test Works", "Alerts from Dao Protector will come to this channel.", 0x4FD8FF, who), Shot.Now(process)) ?? "";
         }
 
         public void Dispose() { lock (gate) { On = false; gone = true; } }

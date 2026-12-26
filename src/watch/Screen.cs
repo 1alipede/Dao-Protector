@@ -132,6 +132,9 @@ namespace Cultivation
         }
     }
 
+    /// <summary>One word and where it stands in the picture.</summary>
+    public class Word { public string Text; public Rectangle At; }
+
     /// <summary>Reads text from a picture with the reader that Windows brings along. Nothing leaves this PC.</summary>
     public class Reader
     {
@@ -176,6 +179,26 @@ namespace Cultivation
             using (DataWriter to = new DataWriter()) { to.WriteBytes(bytes); data = to.DetachBuffer(); }
             using (SoftwareBitmap soft = SoftwareBitmap.CreateCopyFromBuffer(data, BitmapPixelFormat.Bgra8, b.Width, b.Height, BitmapAlphaMode.Ignore))
                 return Wait(engine.RecognizeAsync(soft)).Lines.Select(l => l.Text).ToList();
+        }
+
+        /// <summary>Like Lines, but word by word, with the place of each in the picture.</summary>
+        public virtual List<Word> Words(Bitmap b)
+        {
+            byte[] bytes = new byte[4 * b.Width * b.Height];
+            BitmapData d = b.LockBits(new Rectangle(0, 0, b.Width, b.Height), ImageLockMode.ReadOnly, PixelFormat.Format32bppRgb);
+            Marshal.Copy(d.Scan0, bytes, 0, bytes.Length);
+            b.UnlockBits(d);
+            IBuffer data;
+            using (DataWriter to = new DataWriter()) { to.WriteBytes(bytes); data = to.DetachBuffer(); }
+            using (SoftwareBitmap soft = SoftwareBitmap.CreateCopyFromBuffer(data, BitmapPixelFormat.Bgra8, b.Width, b.Height, BitmapAlphaMode.Ignore))
+                return Wait(engine.RecognizeAsync(soft)).Lines.SelectMany(l => l.Words).Select(w => new Word { Text = w.Text, At = Place(w) }).ToList();
+        }
+        /// <summary>The compiler cannot see inside of the rectangle without one more file of Windows, so it is asked while the program runs.</summary>
+        static Rectangle Place(OcrWord w)
+        {
+            object at = typeof(OcrWord).GetProperty("BoundingRect").GetValue(w, null);
+            Func<string, int> side = name => (int)Math.Round(Convert.ToDouble(at.GetType().GetProperty(name).GetValue(at, null)));
+            return new Rectangle(side("X"), side("Y"), side("Width"), side("Height"));
         }
 
         /// <summary>One way to prepare a picture for reading: how much larger, and which colors stay.</summary>
@@ -296,12 +319,41 @@ namespace Cultivation
             }
             int ground = Level(many, pale.Length / 2), letter = Math.Max(ground + 40, Level(many, pale.Length * 96 / 100));
             double low = ground + .3 * (letter - ground), high = ground + .8 * (letter - ground);
+            // On snow the ground is almost as pale as the letters, so their color has to tell them apart.
+            if (ground > 75 && Salmon(c, w, r, pale)) { low = 200; high = 800; }
+            else if (ground > 75 && Snow(c, w, r, pale, ground + .7 * (Level(many, pale.Length * 98 / 100) - ground))) { low = 300; high = 550; }
             for (int i = 0; i < pale.Length; i++) pale[i] = (int)Math.Max(0, Math.Min(255, 255 * (pale[i] - low) / (high - low)));
             Letters(pale, r.Width, r.Height);
             Bitmap b = new Bitmap(r.Width, r.Height, PixelFormat.Format32bppRgb); byte[] to = new byte[4 * pale.Length];
             for (int i = 0; i < pale.Length; i++) to[4 * i] = to[4 * i + 1] = to[4 * i + 2] = (byte)(255 - pale[i]);
             BitmapData d = b.LockBits(new Rectangle(0, 0, b.Width, b.Height), ImageLockMode.WriteOnly, b.PixelFormat);
             Marshal.Copy(to, 0, d.Scan0, to.Length); b.UnlockBits(d); return b;
+        }
+        /// <summary>The letters of Physique are salmon, which is darker than snow. Puts into `pale` how much each place has that color, up to 1000. False when there is too little of it for a gain.</summary>
+        static bool Salmon(byte[] c, int w, Rectangle r, int[] pale)
+        {
+            int[] red = new int[pale.Length]; int sure = 0;
+            for (int i = 0; i < red.Length; i++)
+            {
+                int at = 4 * ((r.Y + i / r.Width) * w + r.X + i % r.Width), b = c[at], g = c[at + 1], v = c[at + 2];
+                red[i] = Math.Max(0, Math.Min(1000, Math.Min((v - 130) * 1000 / 90, (v - Math.Max(g, b) - 15) * 1000 / 50))); if (red[i] > 700) sure++;
+            }
+            if (sure * 100 < red.Length * 4) return false; Array.Copy(red, pale, red.Length); return true;
+        }
+        /// <summary>Puts into `pale` how much the color goes from the ground, 0, to the letters, 1000. `sure`: what is paler than this is a letter.
+        /// The bright line around the dark border of the letters has the color of the ground, so the brightness counts less. False when there is no clear difference.</summary>
+        static bool Snow(byte[] c, int w, Rectangle r, int[] pale, double sure)
+        {
+            double[] from = new double[3], to = new double[3]; List<int> at = Enumerable.Range(0, pale.Length).Select(i => 4 * ((r.Y + i / r.Width) * w + r.X + i % r.Width)).ToList();
+            List<int> letters = at.Where((p, i) => pale[i] > sure).ToList(); if (letters.Count < 5) return false;
+            for (int k = 0; k < 3; k++) { int[] many = new int[256], best = new int[256]; foreach (int p in at) many[c[p + k]]++; foreach (int p in letters) best[c[p + k]]++; from[k] = Level(many, at.Count / 2); to[k] = Level(best, letters.Count / 2) - from[k]; }
+            const double Light = .3; double gray = to.Average(), all = 3 * Light * gray * gray + to.Sum(v => (v - gray) * (v - gray)); if (gray <= 0 || all < 600) return false;
+            for (int i = 0; i < pale.Length; i++)
+            {
+                double x = c[at[i]] - from[0], y = c[at[i] + 1] - from[1], z = c[at[i] + 2] - from[2], m = (x + y + z) / 3;
+                pale[i] = (int)(1000 * (3 * Light * m * gray + (x - m) * (to[0] - gray) + (y - m) * (to[1] - gray) + (z - m) * (to[2] - gray)) / all);
+            }
+            return true;
         }
         /// <summary>Takes away what is no letter: what reaches in from outside, such as a tree or the icon, what is only a little pale, and the golden line below.</summary>
         static void Letters(int[] ink, int w, int h)
@@ -334,7 +386,8 @@ namespace Cultivation
             Rectangle part = new Rectangle((int)(game.Width * .41), (int)(game.Height * .07), (int)(game.Width * .19), (int)(game.Height * .42));
             // A smaller window has smaller letters.
             double fit = Math.Min(2, Math.Max(1, 1000.0 / game.Height));
-            List<Bitmap> rows = Rows(game, part);
+            // Who trains Physique lies down, and then the icon is further to the left.
+            int left = (int)(game.Width * .05); List<Bitmap> rows = Rows(game, new Rectangle(part.X - left, part.Y, part.Width + left, part.Height));
             string gain = rows.Count == 0 ? null : Vote(rows);
             foreach (Bitmap row in rows) row.Dispose();
             if (gain != null) return gain;

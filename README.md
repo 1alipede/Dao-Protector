@@ -8,7 +8,7 @@
 ![C#](https://img.shields.io/badge/C%23-.NET%20Framework%204-FFD262?style=flat-square&labelColor=090D0E)
 ![Dependencies](https://img.shields.io/badge/dependencies-none-EAF2EE?style=flat-square&labelColor=090D0E)
 
-[**Download**](https://github.com/1alipede/Dao-Protector/releases/latest) · [Quick Start](#quick-start) · [Cultivation](#cultivation) · [Alchemy](#alchemy) · [Macro](#macro) · [Working Together](#working-together) · [Discord](#discord) · [Frame Rate and Ping](#frame-rate-and-ping) · [Privacy](#privacy-and-safety) · [Build](#build-from-source)
+[**Download 1.1.0**](https://github.com/1alipede/Dao-Protector/releases/latest) · [**Try 1.1.1 Beta**](https://github.com/1alipede/Dao-Protector/releases/tag/v1.1.1-beta) · [Quick Start](#quick-start) · [Cultivation](#cultivation) · [Alchemy](#alchemy) · [Macro](#macro) · [Working Together](#working-together) · [Discord](#discord) · [Frame Rate and Ping](#frame-rate-and-ping) · [Privacy](#privacy-and-safety) · [Build](#build-from-source)
 
 <img src="docs/preview.gif" alt="The window while it watches the training and plays a brew" width="352">
 
@@ -21,6 +21,11 @@ A **Dao Protector** (护道者) is the one who stands guard while someone else c
 > [!WARNING]
 > Roblox or the game may not allow macros or automatic clicking. Check the rules first. You use this at your own risk.
 
+> [!IMPORTANT]
+> **1.1.1 is a beta, and this page describes it.** Alchemy still needs work: on the fast rings of high grades, a ring can come out Good instead of Perfect. Make a cheap pill first, and keep good herbs for later.
+>
+> Only the beta has Status Card, Auto Pills, Herb Timer, Back to Training and the small **i** signs. For the regular version, take [1.1.0](https://github.com/1alipede/Dao-Protector/releases/latest).
+
 ## Features
 
 ### For Cultivation
@@ -31,6 +36,10 @@ A **Dao Protector** (护道者) is the one who stands guard while someone else c
 | **In the background** | Works while other windows cover the game, as long as it is not minimized |
 | **Discord alerts** | A ping with a picture of your game when your gains stop, or when Roblox is minimized, closed or disconnected |
 | **Anti AFK** | An optional right-click before the 20-minute idle kick, also while Roblox is minimized |
+| **Back to training** | When your training stops, Anti AFK presses Physique or Qi in the toolbar again, whichever you trained last |
+| **Status Card** | Your boosts, their time left and a picture of your stats in Discord, every 5 to 180 minutes |
+| **Auto Pills** | Takes your Supreme pills while you train: the weak ones first, a strong one on top, then it lets them run out. A message tells what it took |
+| **Herb Timer** | Reads your garden and tells you in Discord when the herbs are ready to harvest |
 
 ### For Alchemy
 
@@ -67,8 +76,8 @@ A **Dao Protector** (护道者) is the one who stands guard while someone else c
 > [!IMPORTANT]
 > Close Cultivation Watcher and Cauldron Keeper first. If one of them runs next to this app, you get double alerts and double key presses.
 
-1. [**Download the app**](https://github.com/1alipede/Dao-Protector/releases/latest) and put it in a folder of its own. There is nothing to install.
-2. For messages on your phone, [create a webhook](#create-a-webhook) in Discord and paste its link into **Webhook Link** on the **Discord** page. To be pinged, also enter [your Discord ID](#get-your-discord-id) into **ID to Ping**.
+1. Download [**1.1.0**](https://github.com/1alipede/Dao-Protector/releases/latest) or [**1.1.1 Beta**](https://github.com/1alipede/Dao-Protector/releases/tag/v1.1.1-beta) and put it in a folder of its own. There is nothing to install.
+2. For messages on your phone, [create a webhook](#create-a-webhook) in Discord and paste its link into **Webhook** on the **Discord** page. To be pinged, also enter [your Discord ID](#get-your-discord-id) into **ID to Ping**.
 3. **To watch your training:** start Roblox and begin to train. Choose **Cultivation** at the top of the app and press **Start**.
 4. **To brew:** go to the cauldron. Choose **Alchemy** at the top of the app, then **Minigame Only** or **Repeat**. Press **F6** or **Start**, then start the brew in the game. Press **F6** again to stop.
 5. **To record a macro:** choose **Macro** at the top of the app and press **F8**. Do in Roblox what you want to repeat, and press **F8** again. **F9** plays it.
@@ -99,7 +108,7 @@ On the **Macro** tab the ring is violet. It shows how far the macro is, or the t
 
 While Cultivation watches, energy in the color of the ring turns inside it: blue for Qi, orange for Physique.
 
-Cultivation has the pages **Watch** and **Discord**. Alchemy has **Play**, **Pills**, **Log** and **Discord**. Macro has **Play** and **Macros**. A big button shows its key next to its name. Rest the mouse on a button, a switch or a slider to read what it does.
+Cultivation has the pages **Watch**, **Pills**, **Cards** and **Discord**. Alchemy has **Play**, **Pills**, **Log** and **Discord**. Macro has **Play** and **Macros**. A big button shows its key next to its name. Rest the mouse on the small **i** beside a function to read what it does. Buttons explain themselves when the mouse rests on them.
 
 ### Small Window
 
@@ -115,6 +124,7 @@ The gear next to the pin opens the settings:
 
 - **Performance Mode** turns off all animations. The window then changes only when there is something new to show, so it needs less power. The parts themselves work the same.
 - **Anti AFK Clicks Every** sets the time between two clicks of Anti AFK.
+- **Status Card Every** sets the time between two status cards.
 - **Log** switches the log of alchemy on or off.
 - **Change** next to a key lets you choose another one.
 - **About** shows the version, opens this page on GitHub, and copies my Discord username.
@@ -159,7 +169,7 @@ While you stay stopped, it reminds you every 5 minutes, up to 3 times. Without a
 
 Off until you turn it on. Choose 1 to 18 minutes at **Anti AFK Clicks Every** in the settings.
 
-- It uses a **right-click**, because a left click could press a button in the game.
+- Against the idle kick it uses a **right-click**, because a left click could press a button in the game.
 - The first click comes about a minute after it starts, because the app cannot know how long the game was idle before.
 - The countdown starts over while you play, so it does not click then.
 - When a click is due, it waits until you leave the mouse and keyboard alone for 2 seconds, for up to about 20 seconds. The switch counts that down, for example **WAITING 0:14**. After that it clicks anyway, and a key you press at that moment can go to the game.
@@ -169,8 +179,105 @@ Off until you turn it on. Choose 1 to 18 minutes at **Anti AFK Clicks Every** in
 - It runs only while Cultivation is started.
 - It cannot click in a game that is closed.
 
+**When your training stops**, Anti AFK also goes back to it:
+
+- It presses **Physique** or **Qi** in the toolbar, whichever you trained last. The slot does not matter, because the app finds the square by its picture. Keep it in the toolbar.
+- It presses about 6 seconds after the last gain, and only a white square. A golden square trains already, and a press would stop it.
+- It waits until you have not played for 15 seconds and leave the mouse and keyboard alone. To stop on purpose and stay away, switch Anti AFK off.
+- If the gains do not come back, it tries again, 8 times at most.
+- It does not press while alchemy is on, while a macro records or plays, or while Roblox is minimized.
+
 > [!NOTE]
 > Anti AFK does not need the game to be open on your screen, but the watch does. The app cannot read the gains while Roblox is minimized, so you get the alert **I Cannot See the Game**. To train, leave the game open behind your other windows.
+
+### Status Card
+
+A message in Discord that tells how your training goes, without a ping. Off until you turn on **Status Card** on the **Cards** page of Cultivation. Choose 5 to 180 minutes at **Status Card Every** in the settings.
+
+<img src="docs/status.png" alt="The status card in Discord" width="440">
+
+<sub>Example numbers.</sub>
+
+| On the card | |
+|---|---|
+| **At the top** | What you train and the last gain, how long the watch runs, and how often the training stopped and started again |
+| **Pills** | Refined Qi Pill, Refined Body Pill and others, each with its multiplier and time left, or **paused**, **ready to use** or **not active** |
+| **Server Boosts** | 2x Qi and 2x Physique with their time left |
+| **Admin Abuse** | What it boosts, and for how long |
+| **Garden** | How many herbs grow and when they are ready, if **Herb Timer** is on |
+| **Your stats** | A picture of your profile in the game |
+
+- To read them, the app brings the game to the front for some seconds. It opens the list of your boosts and your profile, closes both, and puts your window and mouse back.
+- It presses only the buttons that open and close these two pages. It never clicks inside the list, because a click on a pill would pause it.
+- It starts only when you leave the mouse and keyboard alone and have not played for 10 seconds. **Move the mouse and it stops at once.** It tries again a minute later.
+- The first card comes about a minute after you press **Start**.
+- The game shows the button for its list only when you have more than five boosts. With fewer, the card says that the list could not be read.
+- It waits while alchemy is on, and while a macro records or plays.
+- The picture shows your name and stats to everyone who can read the channel.
+
+### Auto Pills
+
+Takes the Supreme pills out of your Medicine Pouch while you train. Off until you turn on **Auto Pills** on the **Pills** page of Cultivation. **It uses up your real pills.**
+
+It goes in rounds, one for Qi and one for Physique:
+
+1. **The weakest first.** It takes your Supreme pills with the lowest multiplier until at least 3 hours 20 minutes are on the clock.
+2. **The strongest on top.** Then it takes one with the highest multiplier. The game holds 4 hours at most. If that pill does not fit yet, the app waits until it does, so no minute is lost.
+3. **Let it run out.** It takes nothing more until the time is over. Then it begins again.
+
+**The clock can jump down when a stronger pill goes on top.** The game counts the time of the weaker pill for less then: 1:05:46 of 7.75x become 0:54:48 of 9.1x. Nothing is lost, your training gets about the same out of it.
+
+If all your pills have the same multiplier, it does the same with those.
+
+The game refuses a pill that is weaker than the one that runs. The app leaves those out until the time is over.
+
+- **Qi pills for Qi, Physique pills for Physique.** It looks at what you train right now, and takes nothing while you do not train.
+- **Only Supreme,** unless you turn on **Lower Grades First**. It never takes pills for both Qi and Physique. It reads the grade of a pill before it takes one, and never goes near the buttons that buy something.
+- **The other kind rests.** While you train Qi, a running Physique pill is paused, so its time is not lost, and the other way round. Switch your training, and about 20 seconds later the right one goes on and the other one is paused.
+- **Pills for both are left alone,** such as the Fortune Pill, unless you turn on **Fortune Pill**.
+- **When the Fortune Pill hides your pill.** The game works with your strongest pill of a kind only, and shows just that one. A paused Fortune Pill can stand there in place of a weak pill. The app then looks into the list of your boosts, which takes some seconds more.
+- After each pill it reads the clock in the game. If the game did not take it, it stops and shows **Cannot Take**. Turn the switch off and on to try again.
+- Beside the switch stands how long your pill still lasts, or **No Pills**, **Paused**, **Waiting**, **Cannot Read** or **Cannot Take**, or which boost is missing.
+- For it the game comes to the front, usually for less than a minute. Like the status card it starts only when you leave the mouse and keyboard alone, and **stops at once when you move the mouse**. Roblox must not be minimized. If you pinned the app, it steps behind the game for that time and comes back on top.
+
+<img src="docs/pillpage.png" alt="The Pills page with its switch, the four choices and the boosts that count" width="440">
+
+**Four choices** stand below the switch. All are off at first, and you can combine them.
+
+| Choice | What it does |
+| --- | --- |
+| **Sleep Mode** | Never takes a 10x pill, and adds nothing on top of a running one. It uses your next strongest pills instead. |
+| **Lower Grades First** | Fills the time with your weakest pills, also those below Supreme. Then one or two of the strongest Supreme pills go on top. The weak ones stay in your pouch when there is no Supreme pill to go on top. |
+| **Wait for Boosts** | Takes pills only while your boosts are on. When one ends, your pill is paused. When all are back, it goes on. |
+| **Fortune Pill** | Lets a Fortune Pill that you already took run while no Qi or Physique pill runs, and pauses it again. It never takes a new one. |
+
+For **Wait for Boosts** you choose which boosts count: **Server 2x** (of what you train), Heaven's **Blessing** (for what you train, or for both), **Mandate** of Heaven and Sect **Territory** (any percentage is enough).
+
+- It reads the list of your boosts in the game: every 5 minutes while one is missing, otherwise when the next one runs out, or after half an hour at the latest.
+- Beside the switch stands which boost is missing. Turn off the ones that you never have, or no pill is ever taken.
+- The game has a button for that list only when you have more than five effects. If the list cannot be read, the app changes nothing and takes nothing, and shows **Cannot Read**.
+
+With a webhook link you get a message each time it took or paused something, and a ping when no Supreme pill is left or when the game did not take one:
+
+<img src="docs/autopills.png" alt="The messages of Auto Pills in Discord" width="100%">
+
+<img src="docs/choices.png" alt="The messages when a boost is missing, when it is back, and when the Fortune Pill runs" width="100%">
+
+<sub>Example numbers.</sub>
+
+### Herb Timer
+
+Tells you in Discord when the herbs in your garden are ready to harvest. Off until you turn on **Herb Timer** on the **Cards** page of Cultivation. It needs a webhook link.
+
+<img src="docs/herbs.png" alt="The messages of the herb timer in Discord" width="100%">
+
+<sub>Example numbers.</sub>
+
+- About once an hour it opens the garden in the game, reads the time below each plot and closes it again. In between, the app counts down by itself.
+- When herbs are ready, you get a message with a ping. Herbs that get ready within 5 minutes share one message.
+- **It only looks.** It does not harvest, plant or water, and presses none of the plots.
+- Beside the switch stands when the next herbs are ready, or **Harvest Now**, **Nothing Planted**, **Cannot Read** or **Waiting**.
+- For it the game comes to the front for some seconds. Like the status card it starts only when you leave the mouse and keyboard alone, and **stops at once when you move the mouse**. Roblox must not be minimized, and Cultivation must be started.
 
 ## Alchemy
 
@@ -265,9 +372,12 @@ To change one, open **Settings** with the gear at the top, press **Change** and 
 
 ## Discord
 
-One webhook link serves both parts. Each part has the same **Discord** page. A saved link shows only as **Connected**, and **Change** lets you paste another one. Two switches decide what is sent:
+One webhook link serves both parts. Each part has the same **Discord** page. A saved link shows only as **Connected**, and **Change** lets you paste another one. These switches decide what is sent:
 
 - **Alerts** come from the watch. They can ping you.
+- **Status Card** also comes from the watch. It never pings you, and works with **Alerts** off too.
+- **Herb Timer** pings you when herbs are ready to harvest.
+- **Auto Pills** tells what it took. It pings you when no pill is left or when it could not take one.
 - **Pill Cards** come from alchemy. They never ping you.
 
 ### Create a Webhook
@@ -279,7 +389,7 @@ A webhook is a link that lets the app post messages in one Discord channel. You 
 3. Open **Integrations**, then **Webhooks**.
 4. Press **New Webhook**. Click the new webhook to open it, and change its picture if you like.
 5. Press **Copy Webhook URL**.
-6. Paste it into **Webhook Link** in the app and press **Send a Test**. A test message appears in your channel. From Cultivation it is an alert with a picture of your game, and from Alchemy a small pill card. In Alchemy, the button is in the place of **Check View** while the **Discord** page is open.
+6. Paste it into **Webhook** in the app and press **Send a Test**. A test message appears in your channel. From Cultivation it is an alert with a picture of your game, and from Alchemy a small pill card. In Alchemy, the button is in the place of **Check View** while the **Discord** page is open.
 
 > [!CAUTION]
 > Keep the link secret. Anyone who has it can post in your channel. If it leaks, delete the webhook in the same place and create a new one.
@@ -323,7 +433,8 @@ This is about alchemy. The timing decides between Perfect, Good and Miss. It was
 | Grade of the pill | Speed of the ring | The app aims to press |
 |---|---|---|
 | **Heaven and Spirit** | About 155 to 165 pixels a second | 135 ms before the ring meets the circle |
-| **Supreme** | About 200 pixels a second | About 115 ms before, as a starting point |
+| **Primordial** | About 185 pixels a second | About 110 ms before, as a starting point |
+| **Supreme** | About 200 pixels a second | About 105 ms before, as a starting point |
 
 The speeds belong to a game window of 1920x1008.
 
@@ -340,7 +451,7 @@ For the best result:
 ## Privacy and Safety
 
 - **It does not touch the game's memory.** It does not read or change it, and it injects nothing.
-- **Pictures are not saved.** They stay in the memory of your PC. One leaves it only with an alert or a test, and only to your own webhook.
+- **Pictures are not saved.** They stay in the memory of your PC. One leaves it only with an alert, a status card or a test, and only to your own webhook.
 - **Keys are recorded only when you ask for it.** The app listens to your keyboard and mouse only during a recording, and only while Roblox is in front. Macros stay on your PC.
 - **The log stays in memory.** It is gone when the app closes, unless you copy it.
 - **Your webhook link is encrypted** in `settings.txt`, next to the app, for your Windows account. Never share that file.
@@ -373,7 +484,7 @@ The [Behavior](https://www.virustotal.com/gui/file/dd2c93967c7040ed2e19ceeb0a63c
 | VirusTotal says | What it is in this app |
 |---|---|
 | **Keylogging, Input Capture**, register raw input devices | The macro recorder and the hotkeys. Keys are recorded only after you press **Record** or its key, and only while Roblox is in front. A macro stays in the `macros` folder on your PC and is never sent. |
-| **Send Data, HTTP Communication, C2 Communication** | The alerts and pill cards, sent to your own Discord webhook. Without a webhook link the app sends nothing. |
+| **Send Data, HTTP Communication, C2 Communication** | The alerts, status cards and pill cards, sent to your own Discord webhook. Without a webhook link the app sends nothing. |
 | **Encrypt Data** (DPAPI), **Base64** | Your webhook link is stored encrypted in `settings.txt`. |
 | **Obfuscated Files** | The same Base64. The code is not hidden or packed. |
 | **Application Window and Process Discovery** | The app looks for the window of Roblox. |
@@ -402,6 +513,7 @@ VirusTotal found no network traffic, no dropped files and no matches with its at
 - **Close Cultivation Watcher and Cauldron Keeper** before you start this app. Otherwise there are double alerts and double key presses.
 - Tested only on Windows 11.
 - Windows needs English to read the text of the game. If it is missing, add it under **Settings > Time & language > Language**.
+- The **UI Scale** of the game can be anything from **80% to 120%**, and **Dialogue Text Size** any value. Below 80% the letters get so small that the app can leave out boosts, and Auto Pills then rests when it cannot read the whole list. For alchemy, 100% is the safest.
 - For alchemy, keep the rings, the fire bar and the result free of other windows. That part sees only what is on the screen.
 - An open menu or a boss fight with bright effects can hide the gains and cause an alert.
 - With the camera far away the letters are tiny, and the app misses many of the gains.
@@ -421,6 +533,7 @@ powershell -ExecutionPolicy Bypass -File build.ps1
 | `src/Main.cs` | The start of the app |
 | `src/Window.cs` | The window: what happens |
 | `src/Window.Draw.cs`, `src/Ink.cs` | The window: how it looks |
+| `src/Info.cs` | The small **i** beside each function, and its bubble |
 | `src/Window.Small.cs`, `src/Glide.cs` | The small window, and the soft transitions |
 | `src/Swirl.cs`, `src/swirl.png` | The energy that turns in the ring of Cultivation |
 | `src/Glyph.cs` | The signs on the buttons **Cultivation**, **Alchemy** and **Macro** |
@@ -439,7 +552,16 @@ powershell -ExecutionPolicy Bypass -File build.ps1
 | `src/watch/Watcher.cs`, `src/watch/Runner.cs` | Cultivation: the watch itself and its alerts |
 | `src/watch/IWatcher.cs` | What the window and the watch tell each other |
 | `src/watch/Screen.cs` | Cultivation: takes and reads the pictures |
-| `src/watch/Mouse.cs` | The right-click for Anti AFK |
+| `src/watch/Toolbar.cs` | Cultivation: finds Physique and Qi in the toolbar |
+| `src/watch/Mouse.cs` | The clicks of Anti AFK, the status card, Auto Pills and the herb timer |
+| `src/watch/Trip.cs` | The way through the menus of the game for the status card |
+| `src/watch/Pills.cs` | Which pill comes next, and when |
+| `src/watch/Pouch.cs`, `src/watch/PillReader.cs` | The way to the pill page of the game, and what it says |
+| `src/watch/GardenReader.cs` | What the garden page of the game says |
+| `src/watch/Notices.cs` | The messages about pills and herbs, and the clock of the herb timer |
+| `src/watch/Boosts.cs` | Reads the list of boosts |
+| `src/watch/Report.cs`, `src/watch/ReportCard.cs` | When a status card is due, and what it says |
+| `test/toolbar/`, `test/snow/` | Pictures of the toolbar and of gains on snow, for the tests |
 | `test/water/` | Pictures of hard grounds, such as water and ice, for the tests |
 | `docs/emblem.py` | Draws those layers and `docs/art/emblem.png` (needs Python, Pillow and NumPy) |
 | `docs/make.py` | Makes the pictures on this page (needs Python, Pillow and NumPy, and the pictures from the tests) |
@@ -460,7 +582,7 @@ test\WindowTest.exe
 test\EmblemTest.exe
 ```
 
-`WatchTest.exe` alone checks only the rules. In Git Bash, `bash test/watch.sh` builds it and runs all its parts at once, with pretend games.
+`WatchTest.exe` alone checks only the rules. In Git Bash, `bash test/watch.sh` builds it and runs all its parts at once, with pretend games. The pictures of the menus of the game are private and not part of this repository, so the parts about boosts, pills, the garden and the status card fail without them.
 
 The replay tests of alchemy need Python with NumPy and OpenCV:
 

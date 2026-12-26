@@ -240,6 +240,25 @@ namespace Alchemy
             return best;
         }
 
+        /// <summary>How far the true middle of a rim lies beside this one, from where its gold begins in each direction. False when too little of it is seen.</summary>
+        public bool Beside(Mask m, int cx, int cy, double rin, double rout, out double dx, out double dy)
+        {
+            int r0 = (int)(.88 * rin), r1 = (int)Math.Min(rout, 1.12 * rin), many = 0; double xx = 0, yy = 0, xy = 0, xr = 0, yr = 0, sx = 0, sy = 0, sr = 0; dx = dy = 0; all.Need(r1);
+            if (cx - r1 < 0 || cy - r1 < 0 || cx + r1 >= m.W || cy + r1 >= m.H) return false;
+            for (int n = 0; n < all.N; n++)
+                for (int r = r0; r < r1; r++)
+                {
+                    int i = r * all.N + n, j = i + all.N;
+                    if (m.On[(cy + all.Dy[i]) * m.W + cx + all.Dx[i]] == 0 || m.On[(cy + all.Dy[j]) * m.W + cx + all.Dx[j]] == 0) continue;
+                    if (r == r0) break;                 // gold already further inside: something else is there
+                    double a = 2 * Math.PI * n / all.N, c = Math.Cos(a), s = Math.Sin(a); many++; xx += c * c; yy += s * s; xy += c * s; xr += c * r; yr += s * r; sx += c; sy += s; sr += r; break;
+                }
+            if (many < .6 * all.N) return false;
+            // The least squares of r = middle + dx cos + dy sin.
+            xx -= sx * sx / many; yy -= sy * sy / many; xy -= sx * sy / many; xr -= sx * sr / many; yr -= sy * sr / many; double det = xx * yy - xy * xy; if (det < 1) return false;
+            dx = (xr * yy - yr * xy) / det; dy = (yr * xx - xr * xy) / det; return Math.Abs(dx) + Math.Abs(dy) < .12 * rin;
+        }
+
         /// <summary>The best rim with its middle up to about reach pixels from here: first a coarse look with few rays, then a fine one. Or null.</summary>
         public Rim BestRim(Mask m, int cx, int cy, double h, int reach)
         {

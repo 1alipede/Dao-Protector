@@ -1,7 +1,9 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Reflection;
+using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
 using Windows.Foundation;
@@ -14,7 +16,18 @@ namespace Alchemy
     /// <summary>What the words on the screen mean.</summary>
     public static class Say
     {
-        static string Letters(string text, string other) { return Regex.Replace(text.ToLowerInvariant(), "[^a-z]+", other); }
+        /// <summary>Without accents. On a Windows without English another language reads the game, and it sees "ríng" and "às the ring".</summary>
+        public static string Plain(string text)
+        {
+            bool plain = true;
+            foreach (char c in text) if (c > 127) { plain = false; break; }
+            if (plain) return text;
+            StringBuilder b = new StringBuilder();
+            foreach (char c in text.Normalize(NormalizationForm.FormD))
+                if (CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark) b.Append(c == '\u0131' ? 'i' : c == '\u0142' ? 'l' : c);
+            return b.ToString();
+        }
+        static string Letters(string text, string other) { return Regex.Replace(Plain(text).ToLowerInvariant(), "[^a-z]+", other); }
 
         /// <summary>Which step the bottom line shows.</summary>
         public static Step Hint(string text)
@@ -25,6 +38,13 @@ namespace Alchemy
             if (Regex.IsMatch(t, @"\bcontinue\b")) return Step.Continue;
             if (Regex.IsMatch(t, @"\bskip\b")) return Step.Skip;
             return Step.None;
+        }
+
+        /// <summary>Which step the title at the top shows: "Prepare the herbs: 1 of 4", "Tend the fire", "Seal the pill". For when the bottom line cannot be read.</summary>
+        public static Step Title(string text)
+        {
+            string t = Letters(text, " ");
+            return Regex.IsMatch(t, "the herbs|prepare the|seal the") ? Step.Ring : t.Contains("tend the") ? Step.Fire : Step.None;
         }
 
         /// <summary>"again" for "Refine again", "refine" for "Refine", else null. Strict: nothing else is ever clicked.</summary>
@@ -75,7 +95,7 @@ namespace Alchemy
         }
 
         /// <summary>The usual slips of the reader: "x2.()0", "x'2.25", "950/0".</summary>
-        static string Clean(string line) { return Regex.Replace(line.Replace("()", "0"), "['\u2019`]", "").Replace("0/0", "%").Replace("O/0", "%"); }
+        static string Clean(string line) { return Regex.Replace(Say.Plain(line).Replace("()", "0"), "['\u2019`]", "").Replace("0/0", "%").Replace("O/0", "%"); }
         /// <summary>Digits that read as letters: "xl0.00", "x9,1O". Null when it is not a plain number after that.</summary>
         static string Digits(string text, string shape)
         {
@@ -94,24 +114,26 @@ namespace Alchemy
             Match m = Regex.Match(Clean(line), @"\bfor\s+([0-9OolI|i]{1,2}(?::[0-9OolI|i]{2}){1,2})(?![0-9:OolI|i])");
             return (m.Success ? Digits(m.Groups[1].Value, @"\d{1,2}(:[0-5]\d){1,2}") : null) ?? "";
         }
+        /// <summary>The sign % is often read as 00, 90 or 01.</summary>
         static int Purity(string line)
         {
-            Match m = Regex.Match(Clean(line), @"(?:ity|pur[a-z1|]{2,3}y?)\s*([0-9OolI|]{1,3})\s*%", RegexOptions.IgnoreCase); int n;
-            string d = m.Success ? Digits(m.Groups[1].Value, @"\d{1,3}") : null;
+            Match m = Regex.Match(Clean(line), @"(?:it[yv]|pur[a-z1|]{2,3}[yv]?)\s*(?:([0-9OolI|]{1,3})\s*%|((?!10)[0-9]{2}|100)(?:00|90|01)(?![0-9%]))", RegexOptions.IgnoreCase); int n;
+            string d = m.Success ? Digits(m.Groups[1].Value + m.Groups[2].Value, @"\d{1,3}") : null;
             return d != null && int.TryParse(d, out n) && n <= 100 ? n : -1;
         }
 
         /// <summary>The panel of a finished pill. The panel before a brew also has "x2.00 for 5:15", but says "Earth grade" and
-        /// "at Medium quality", and no purity, mastery or "+5% longer". ("Medium Quality" alone is also the grade of a pill.)</summary>
-        public static bool IsResult(List<Line> lines)
+        /// "at Medium quality", and no purity, mastery or "+5% longer". ("Medium Quality" alone is also the grade of a pill.)
+        /// ended: a brew just ended. Then "x1.25 for 10:00" is enough: the statistics of Roblox can cover the lines above it.</summary>
+        public static bool IsResult(List<Line> lines, bool ended = false)
         {
-            string all = string.Join("\n", lines.Select(l => l.Text));
-            return lines.Any(l => Regex.IsMatch(Clean(l.Text), @"^\W*[xX\u00D7]\s*[0-9OolI|]")) && Regex.IsMatch(all, "mastery|purity|longer", RegexOptions.IgnoreCase)
+            string all = Say.Plain(string.Join("\n", lines.Select(l => l.Text)));
+            return lines.Any(l => Regex.IsMatch(Clean(l.Text), @"^\W*[xX\u00D7]\s*[0-9OolI|]")) && (Regex.IsMatch(all, "mastery|purity|longer", RegexOptions.IgnoreCase) || ended && lines.Any(l => Times(l.Text) > 0 && Lasts(l.Text) != ""))
                 && !Regex.IsMatch(all, @"\bat \w+ quality|your best|perfect\s*:|\bgrade\b", RegexOptions.IgnoreCase);
         }
         public void Panel(List<Line> lines, int way)
         {
-            lines = lines.OrderBy(l => l.Y).ToList();
+            lines = lines.OrderBy(l => l.Y).Select(l => new Line { Text = Say.Plain(l.Text), X = l.X, Y = l.Y, W = l.W, H = l.H }).ToList();
             int name = lines.FindIndex(l => Regex.IsMatch(l.Text, @"\bPill\b"));
             foreach (Line l in lines)
             {
@@ -123,24 +145,43 @@ namespace Alchemy
             Vote("name", Regex.Match(lines[name].Text, @"^\W*(.*?\bPill)\b").Groups[1].Value, way);
             if (Purity(lines[name].Text) >= 0) Vote("purity", Purity(lines[name].Text).ToString(), way);
             // The list of players can be read as part of the grade's line: only the first word counts, or "Medium Quality".
-            Match title = Regex.Match(name > 0 ? lines[0].Text : "", "^[^A-Za-z]*([A-Z][a-z]{3,}(?: Quality)?)");
+            Match title = Regex.Match(name > 0 ? lines[0].Text : "", "^[^A-Za-z]*(?!P[a-z]{1,2}rit)([A-Z][a-z]{3,}(?: Quality)?)");
             if (title.Success) Vote("grade", title.Groups[1].Value, way);
         }
         /// <summary>"Flawless" and "Purity 95%" in the middle of the screen, before the panel.</summary>
         public bool Middle(string title, string below, int way)
         {
-            Match m = Regex.Match(title, "^[^A-Za-z]*([A-Z][a-z]{3,}(?: Quality)?)[^A-Za-z]*$");
+            Match m = Regex.Match(Say.Plain(title), "^[^A-Za-z]*(?!P[a-z]{1,2}rit)([A-Z][a-z]{3,}(?: Quality)?)[^A-Za-z]*$");
             if (m.Success) Vote("grade", m.Groups[1].Value, way);
             if (Purity(below) < 0) return false;
             Vote("purity", Purity(below).ToString(), way);
             return true;
         }
 
+        /// <summary>Puts right a name or grade with one or two wrong letters, for example "Bonc Forging Pill". Everything else stays as it was read: the game may have names that are not in this list.</summary>
+        public static string Right(string word)
+        {
+            if (word.Length < 6) return word;
+            string[] known = { "Bone Forging Pill", "Qi Condensing Pill", "Refined Lightning Pill", "Flawless", "Superior", "Inferior", "Medium Quality" };
+            return known.FirstOrDefault(k => Slips(k, word) <= 2) ?? word;
+        }
+        /// <summary>How many letters are wrong, missing or too many.</summary>
+        static int Slips(string a, string b)
+        {
+            int[] row = Enumerable.Range(0, b.Length + 1).ToArray();
+            for (int i = 1; i <= a.Length; i++)
+            {
+                int corner = row[0]; row[0] = i;
+                for (int j = 1; j <= b.Length; j++) { int up = row[j]; row[j] = Math.Min(Math.Min(up, row[j - 1]) + 1, corner + (a[i - 1] == b[j - 1] ? 0 : 1)); corner = up; }
+            }
+            return row[b.Length];
+        }
+
         public bool Sure { get { return Best("times", true) != ""; } }
         public Pill Pill()
         {
             string times = Best("times", true), purity = Best("purity", false);
-            return new Pill { Name = Best("name", false), Grade = Best("grade", false), Purity = purity == "" ? -1 : int.Parse(purity), Times = times == "" ? 0 : int.Parse(times), Lasts = Best("lasts", true) };
+            return new Pill { Name = Right(Best("name", false)), Grade = Right(Best("grade", false)), Purity = purity == "" ? -1 : int.Parse(purity), Times = times == "" ? 0 : int.Parse(times), Lasts = Best("lasts", true) };
         }
     }
 
@@ -158,6 +199,8 @@ namespace Alchemy
             catch (Exception) { engine = null; }
         }
         public bool Works { get { return engine != null; } }
+        /// <summary>The language it reads in, "" without a reader. The game is English, so another one makes mistakes.</summary>
+        public string Language { get { return engine == null ? "" : engine.RecognizerLanguage.LanguageTag; } }
 
         OcrResult Read(Mask m)
         {
@@ -207,12 +250,17 @@ namespace Alchemy
 
         /// <summary>Where the grade word is: always in the middle of the screen, whichever ring it belongs to (videos and live: 874-1044, 338-394
         /// at 1920x1008).</summary>
-        public static Box GradeBox(double w, double h) { return new Box { X = (int)(w / 2 - .099 * h), Y = (int)(.3215 * h), W = (int)(.198 * h), H = (int)(.0855 * h) }; }
+        public static Box GradeBox(double w, double h, double size = 1)
+        {
+            // At another UI Scale it is smaller or larger, and it may have come nearer to the middle of the screen or gone away from it.
+            double wide = Math.Max(1, size), high = .04275 * wide, one = .36425, two = .5 + (one - .5) * size, top = Math.Min(one, two) - high, end = Math.Max(one, two) + high;
+            return new Box { X = (int)(w / 2 - .099 * wide * h), Y = (int)(top * h + 1e-6), W = (int)(.198 * wide * h), H = (int)((end - top) * h + 1e-6) };
+        }
 
         /// <summary>Cuts the grade word out of a look that starts at x0, y0 of a game of w x h. Null when the look does not show all of it.</summary>
-        public static Pic GradeWord(Pic look, int x0, int y0, int w, int h)
+        public static Pic GradeWord(Pic look, int x0, int y0, int w, int h, double size = 1)
         {
-            Box b = GradeBox(w, h);
+            Box b = GradeBox(w, h, size);
             int x = b.X - x0, y = b.Y - y0;
             if (x < 0 || y < 0 || x + b.W > look.W || y + b.H > look.H) return null;
             Pic p = new Pic(); p.Size(b.W, b.H);
@@ -220,10 +268,10 @@ namespace Alchemy
             return p;
         }
         /// <summary>The grade in a cut-out word, or "". The two ways miss different pictures.</summary>
-        public string GradeIn(Eye eye, Pic word, bool ink)
+        public string GradeIn(Eye eye, Pic word, bool ink, double size = 1)
         {
             Mask m = ink ? eye.GradeInk(word) : eye.Gray(word);
-            return Say.Grade(Text(word.H < 65 ? Eye.Twice(m) : m));
+            return Say.Grade(Text(word.H < 65 || size < .8 ? Eye.Twice(m) : m));
         }
         public string GradeOf(Eye eye, Pic look, int x0, int y0, int w, int h)
         {

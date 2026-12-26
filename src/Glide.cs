@@ -80,12 +80,14 @@ class Melt : IDisposable
     Bitmap old;
     double since;
     bool runs;
-    public Melt(Control c) { this.c = c; }
+    readonly PaintEventHandler paint;
+    /// <summary>`paint`: how a control with others on it draws only itself.</summary>
+    public Melt(Control c, PaintEventHandler paint = null) { this.c = c; this.paint = paint; }
     /// <summary>Call this just before the look changes.</summary>
     public void From()
     {
         if (!Glide.May(c)) return;
-        Bitmap b = new Bitmap(c.Width, c.Height, PixelFormat.Format32bppPArgb); c.DrawToBitmap(b, new Rectangle(0, 0, b.Width, b.Height));
+        Bitmap b = new Bitmap(c.Width, c.Height, PixelFormat.Format32bppPArgb); Rectangle all = new Rectangle(0, 0, b.Width, b.Height); if (paint == null) c.DrawToBitmap(b, all); else using (Graphics g = Graphics.FromImage(b)) using (PaintEventArgs e = new PaintEventArgs(g, all)) paint(c, e);
         Dispose(); old = b; since = Glide.Clock();
         if (!runs) { runs = true; Glide.Run(Step); }
     }
@@ -100,7 +102,7 @@ class Melt : IDisposable
     {
         if (old == null) return;
         float left = (float)(1 - Glide.Ease((Glide.Clock() - since) / Time)); if (left <= 0 || old.Width != c.Width || old.Height != c.Height) return;
-        g.ResetTransform(); g.ResetClip(); g.CompositingMode = CompositingMode.SourceOver; g.PixelOffsetMode = PixelOffsetMode.None; g.InterpolationMode = InterpolationMode.NearestNeighbor;
+        g.CompositingMode = CompositingMode.SourceOver; g.PixelOffsetMode = PixelOffsetMode.None; g.InterpolationMode = InterpolationMode.NearestNeighbor;
         using (ImageAttributes a = new ImageAttributes()) { a.SetColorMatrix(new ColorMatrix { Matrix33 = left }); g.DrawImage(old, new Rectangle(0, 0, old.Width, old.Height), 0, 0, old.Width, old.Height, GraphicsUnit.Pixel, a); }
     }
     public void Dispose() { if (old != null) { old.Dispose(); old = null; } }

@@ -24,6 +24,10 @@ namespace Alchemy
 
         public int X, Y;
         public double In, Out, Meet, First, Last, Seen, Planned = double.NaN, Pressed = double.NaN, MeetTime, Speed, Own;
+        /// <summary>It was looked for with this size.</summary>
+        public double Size = 1;
+        /// <summary>How often its true middle was looked for.</summary>
+        public int Looks;
         public bool Rough = true, Done, MouseSet, Clean = true;
         public readonly List<KeyValuePair<double, double>> Samples = new List<KeyValuePair<double, double>>();
 
@@ -52,6 +56,8 @@ namespace Alchemy
             Own = -k / In;
             double off = 0; foreach (KeyValuePair<double, double> u in use) off += Math.Pow(u.Value - c - k * u.Key, 2);
             Clean = Math.Sqrt(off / n) <= Bent * In;
+            // Nothing to lean on yet: a freeze must not pass for a slower ring.
+            if (double.IsNaN(usual) && Freeze(Math.Sqrt(off / n), ref k, ref c)) Own = -k / In;
             double speed = Own;
             if (!double.IsNaN(usual)) speed = Math.Max(usual * (1 - limit), Math.Min(usual * (1 + limit), Own));
             else if (!double.IsNaN(before) && Math.Abs(Own / before - 1) < SamePill) speed = before + OwnShare * (Own - before);
@@ -71,6 +77,56 @@ namespace Alchemy
             return true;
         }
         readonly List<KeyValuePair<double, double>> use = new List<KeyValuePair<double, double>>();
+
+        // A freeze between the measurements. Tried on 24 real rings: with a freeze of 0.1 s in the game the meeting is ~0 ms off (one line: ~37), without one nothing changes.
+        const double BreakFrom = .04, BreakTo = .24;    // so long is a freeze (seconds)
+        const double BreakNoise = .02;                  // measurements closer to their line than this (rim radii) hold none
+        const double BreakGain = .7, BreakTwo = .85;    // believed when it fits this much better than one line, and two lines this much better than one
+        const double BreakStill = .06;                  // what was measured during the freeze moves by less than this (rim radii)
+        const double BreakSlack = .015;                 // the step between the two lines is as long as the freeze, +- this many seconds
+        const int BreakSide = 3;                        // measurements needed before and after it
+
+        /// <summary>The game or only its picture stood still while the ring was measured. The picture alone: what it showed meanwhile is left out. The game:
+        /// the measurements after it lie on a second line as steep as the first, later by the freeze. k, c = the line that counts now. False (nothing
+        /// changed) when there was no freeze.</summary>
+        bool Freeze(double one, ref double k, ref double c)
+        {
+            if (one < BreakNoise * In) return false;
+            int n = use.Count; double best = one * BreakGain, bestK = 0, bestC = 0; bool found = false;
+            for (int a = BreakSide; a <= n - BreakSide; a++)            // before it: 0 .. a - 1
+                for (int b = a; b <= n - BreakSide; b++)                // after it: b .. n - 1
+                {
+                    double least = use[b - 1].Key - use[a - 1].Key, most = use[b].Key - use[a - 1].Key;
+                    if (least > BreakTo) break;
+                    if (most < BreakFrom) continue;
+                    bool still = true; for (int i = a; i < b && still; i++) still = Math.Abs(use[i].Value - use[a - 1].Value) <= BreakStill * In;
+                    if (!still) break;
+                    int m = n - b; double at = 0, ar = 0, bt = 0, br = 0;
+                    for (int i = 0; i < a; i++) { at += use[i].Key; ar += use[i].Value; }
+                    for (int i = b; i < n; i++) { bt += use[i].Key; br += use[i].Value; }
+                    at /= a; ar /= a; bt /= m; br /= m;
+                    double tt = 0, tr = 0, rr = 0;
+                    for (int i = 0; i < n; i++)
+                    {
+                        if (i >= a && i < b) continue;
+                        double t = use[i].Key - (i < a ? at : bt), v = use[i].Value - (i < a ? ar : br);
+                        tt += t * t; tr += t * v; rr += v * v;
+                    }
+                    if (b > a)      // only the picture: one line through both sides, what lies between is above it
+                    {
+                        double w = (double)a * m / (a + m), t1 = tt + w * (bt - at) * (bt - at), r1 = tr + w * (bt - at) * (br - ar), q1 = rr + w * (br - ar) * (br - ar);
+                        double k1 = r1 / t1, c1 = (a * ar + m * br) / (a + m) - k1 * (a * at + m * bt) / (a + m), left = Math.Sqrt(Math.Max(0, q1 - k1 * r1) / (a + m));
+                        bool above = true; for (int i = a; i < b && above; i++) above = use[i].Value >= c1 + k1 * use[i].Key - BreakNoise * In;
+                        if (above && left < best && Fits(k1)) { best = left; bestK = k1; bestC = c1; found = true; }
+                    }
+                    double k2 = tr / tt; if (tt <= 0 || !Fits(k2)) continue;
+                    double two = Math.Sqrt(Math.Max(0, rr - k2 * tr) / (a + m)), pause = ((br - k2 * bt) - (ar - k2 * at)) / -k2;
+                    if (two < best * BreakTwo && pause >= least - BreakSlack && pause <= most + BreakSlack) { best = two; bestK = k2; bestC = br - k2 * bt; found = true; }
+                }
+            if (found) { k = bestK; c = bestC; }
+            return found;
+        }
+        bool Fits(double k) { return -k / Out >= SpeedMin && -k / Out <= SpeedMax; }
     }
 
     /// <summary>Watches the game and decides. One thread calls Next again and again. The settings and Now may be used from any thread.</summary>
@@ -79,6 +135,10 @@ namespace Alchemy
         const double HintEvery = .40;                   // the bottom line is read this often ...
         const double HintQuiet = .30;                   // ... but not when a press is due within this time
         const double HintKeep = 1.5;                    // a step stays known this long after it was last read
+        const double HintShare = 3, HintMost = 1.4;     // on a slow PC it is read less often, so that most of the time is left for the rings: 3 times as long as a reading takes, at most this
+        const double TitleEvery = .8;                   // outside a brew the title is read this often when the bottom line says nothing
+        const double NoRing = 3;                        // the game asks for a ring and none is found for this long: told in the log
+        const int SlowInRow = 3;                        // so many slow pictures after each other are no freeze: this PC is that slow
         const double AfterSeal = 12;                    // Pill Tribulation: rings are also played under an unknown hint this long after the seal or the last ring
         const double StartMin = 1.35;                   // a closing ring is taken up only while at least this many radii out
         /// <summary>The press comes this long before the meeting: AimMs, and LeadMs more for the lag of screen and key. Live, measured from pictures:
@@ -136,15 +196,23 @@ namespace Alchemy
         const double SpotAround = 302;                  // the closing ring starts ~250 px out
         const double WideEvery = .12;                   // with nothing at the three places the rest is searched, at most this often
 
+        // The game's setting "UI Scale" (60 to 120 percent) makes the circles smaller or larger. A look for one size finds circles of .91 to 1.30 times that size.
+        static readonly double[] Sizes = { 1, .75, 1, .56 };
+        const double UsualIn = .0863;                   // the rim's inner radius at 100 percent (87 px at 1008)
+        /// <summary>How large the circles are, 1 at 100 percent. Known as soon as one was pressed, and forgotten when no circle is found.</summary>
+        double size = 1; bool sized; int turn;
+        double[] maybe;                                 // a circle of another size, seen once: when, x, y, radius of the closing ring
+
         readonly IWorld world; readonly Hands hands; readonly Reader reader, wordReader; readonly Func<Action, bool> later;
         readonly Eye eye = new Eye(), wordEye = new Eye();
         readonly Pic look = new Pic(), half = new Pic(); readonly Mask gold = new Mask();
 
+        readonly string foreign;
         volatile bool lookOnly, repeat, clear; volatile string stoppedWhy = ""; volatile Status now;
         bool wasOn, front, inBrew, trial; string text = "", grade = "";
         Step shown; double fired = double.NaN, sealedAt = double.NaN;        // this brew's fire step, and the press after it
         Step step; double stepSeen = -9, hintAt = -9, lookTime, wideAt = -9, lastTap = -9, panelAt = -9, lastClick = -9;
-        Ring ring; Bar ball; double ballSeen = -9;
+        Ring ring; Bar ball; double ballSeen = -9, barSize = 1;
         string buttonWord, clickWord; double buttonSeen; int clicks, starts; double startBy = double.NaN;
         readonly List<double[]> pressedAt = new List<double[]>(), speeds = new List<double[]>();
         int perfect, good, miss, rings, brews, fireIn, fireOut;
@@ -157,6 +225,7 @@ namespace Alchemy
         /// <summary>later: runs the reading of a grade beside the looks. It returns false while it is still busy with the one before.</summary>
         public Brain(IWorld world, Reader reader, Func<Action, bool> later, Reader wordReader = null, bool live = false)
         {
+            foreign = reader == null || reader.Language.StartsWith("en", StringComparison.OrdinalIgnoreCase) ? "" : reader.Language;
             this.world = world; this.reader = reader; this.later = later; this.wordReader = wordReader ?? reader;
             hands = new Hands(world, live);
             now = new Status { Text = "Off." };
@@ -171,6 +240,9 @@ namespace Alchemy
         /// <summary>Gets each graded or missed ring, and each error, as one short sentence. Null: nobody listens.</summary>
         public volatile Action<LogKind, string> Log;
         void Tell(LogKind kind, string text, params object[] numbers) { Action<LogKind, string> log = Log; if (log != null) log(kind, string.Format(System.Globalization.CultureInfo.InvariantCulture, text, numbers)); }
+        double reading, picture, titleAt = -9, ringless = double.NaN; int slow;      // seconds that one reading of the bottom line and one picture take
+        /// <summary>The usual time, so that one freeze does not count.</summary>
+        static double Usually(double was, double now) { return was == 0 ? now : Math.Min(1.5 * was + .01, .8 * was + .2 * now); }
         string lastError = ""; double errorAt = double.NegativeInfinity;
         /// <summary>The same error can come 20 times a second. Once in 10 seconds is enough.</summary>
         void TellError(Exception e, double t)
@@ -185,7 +257,8 @@ namespace Alchemy
         public bool Tracking { get { return ring != null; } }
         public double Planned { get { return ring == null ? double.NaN : ring.Planned; } }
         public bool ReadSomething { get; private set; }
-        public bool HintIsDue(double t) { return t - hintAt >= HintEvery && !Due(t); }
+        // A ring that is followed proves the step by itself. Reading would only make its pictures rarer.
+        public bool HintIsDue(double t) { return t - hintAt >= Math.Max(HintEvery, Math.Min(HintMost, HintShare * reading)) && !Due(t) && !(ring != null && double.IsNaN(ring.Pressed)); }
         public void PretendStep(Step s) { step = s; stepSeen = hintAt = 1e9; }
         public void PretendSeal(double at) { inBrew = true; fired = sealedAt = at; }
         public void EndPretend() { step = Step.None; stepSeen = hintAt = -9; }
@@ -216,7 +289,7 @@ namespace Alchemy
             }
             Box g; front = world.Game(out g);
             if (!act && !lookOnly) { hands.Release(); ring = null; ball = null; step = shown = Step.None; text = stoppedWhy != "" ? stoppedWhy : "Off."; }
-            else if (!front) { hands.Release(); ball = null; text = "Waiting for Roblox to be the window in front."; }
+            else if (!front) { hands.Release(); ball = null; ringless = double.NaN; text = "Waiting for Roblox to be the window in front."; }
             else Look(t, g, act);
             Publish(t);
         }
@@ -224,7 +297,7 @@ namespace Alchemy
         void Publish(double t)
         {
             Status s = new Status {
-                On = On, LookOnly = lookOnly, GameInFront = front, ReaderMissing = !reader.Works, Step = shown, Text = text, LastGrade = grade, StoppedWhy = On ? "" : stoppedWhy,
+                On = On, LookOnly = lookOnly, GameInFront = front, ReaderMissing = !reader.Works, Foreign = foreign, Step = shown, Text = text, LastGrade = grade, StoppedWhy = On ? "" : stoppedWhy,
                 Perfect = perfect, Good = good, Miss = miss, Rings = rings, Brews = brews, FireIn = fireIn, FireOut = fireOut, Pills = pills };
             Ring r = ring;
             if (r != null && double.IsNaN(r.Pressed) && r.Samples.Count > 0)
@@ -253,14 +326,24 @@ namespace Alchemy
             {
                 hintAt = t;
                 Step s = Grab(g, .20, .915, .80, .995, out x, out y) ? Say.Hint(Read(eye.Gray(look))) : Step.None;
+                reading = Usually(reading, world.Clock() - t);
+                bool titled = false;
+                if (s == Step.None && (inBrew || t - titleAt >= TitleEvery))
+                {
+                    titleAt = t; titled = true;
+                    string title = Grab(g, .33, .05, .67, .15, out x, out y) ? Read(eye.Gray(look)) : "";
+                    s = Say.Title(title);
+                    trial = inBrew && s == Step.None && step != Step.Ring && step != Step.Fire && Say.Tribulation(title);
+                }
                 if (s == Step.None && (step == Step.Skip || step == Step.Continue)) step = Step.None;
                 if (s != Step.None) { step = s; stepSeen = t; }
                 // After the seal a "Pill Tribulation" with more circles can come. The brew goes on until it is over.
                 if (step == Step.Ring || step == Step.Fire) trial = false;
-                else if (inBrew) trial = Grab(g, .33, .05, .67, .15, out x, out y) && Say.Tribulation(Read(eye.Gray(look)));
+                else if (inBrew && !titled) trial = Grab(g, .33, .05, .67, .15, out x, out y) && Say.Tribulation(Read(eye.Gray(look)));
                 t = world.Clock();                              // reading took a while: the next picture is newer
             }
-            if (step != Step.None && t - stepSeen > HintKeep) step = Step.None;
+            if (ring != null && double.IsNaN(ring.Pressed) && step == Step.Ring) stepSeen = Math.Max(stepSeen, t);
+            if (step != Step.None && t - stepSeen > HintKeep + reading) step = Step.None;
 
             // A "Pill Tribulation" brings more circles after the seal. What the hint says then is not known, so it is not waited for.
             shown = step == Step.None && inBrew && t - sealedAt <= AfterSeal ? Step.Ring : step;
@@ -271,6 +354,13 @@ namespace Alchemy
 
             TakeGrades(t);
             if (step == Step.Fire) fired = t;
+            if (step != Step.Ring || ring != null || double.IsNaN(ringless)) ringless = step == Step.Ring && ring == null ? t : double.NaN;
+            else if (t - ringless >= NoRing)
+            {
+                ringless = double.PositiveInfinity;             // once for each wait
+                sized = false; turn = 0;
+                if (act) Tell(LogKind.Miss, "No circle was found for {0:0} seconds. A picture takes {1:0} ms, reading {2:0} ms.", NoRing, picture * 1000, reading * 1000);
+            }
             if (shown == Step.Ring)
             {
                 Rings(t, g, act);
@@ -312,7 +402,7 @@ namespace Alchemy
         /// <summary>No ring yet: a half-size look for a target with a closing ring far out. First at the three known places, then everywhere.</summary>
         void Search(double t, Box g)
         {
-            double k = g.H / 1008.0, h = g.H / 2.0; int x0, y0;
+            double k = g.H / 1008.0, z = sized ? size : Sizes[turn], h = z * g.H / 2.0; int x0, y0;
             bool wide = wideAt < t - WideEvery && wideAt > -9;
             if (wide) { if (!Grab(g, .06, .10, .94, .90, out x0, out y0)) return; }
             else
@@ -321,6 +411,7 @@ namespace Alchemy
                 int x1 = (int)(g.W / 2.0 + (spots.Max(s => s[0]) + SpotAround) * k), y1 = (int)((spots.Max(s => s[1]) + SpotAround) * k);
                 if (!world.Grab(g, x0, y0, x1 - x0, y1 - y0, look)) return;
             }
+            double took = world.Clock() - t; picture = Usually(picture, took); slow = took > SlowGrab ? slow + 1 : 0;
             Word(t, g, look, x0, y0);
             eye.Half(look, half); eye.Gold(half, h, gold);
             int reach = Math.Max(8, (int)(.048 * h) / 4 * 4);
@@ -336,8 +427,20 @@ namespace Alchemy
             }
             // Looks at the known places and at everything take turns while there is nothing.
             wideAt = wide || wideAt < -8 ? t : wideAt;
-            if (best == null) return;
-            ring = new Ring { X = 2 * best.X + x0, Y = 2 * best.Y + y0, First = t, Last = t, Seen = t };
+            if (!sized && z != 1)
+            {
+                // There are more round golden things of another size. Only one that closes from one look to the next is a circle of the game.
+                double[] was = maybe != null && t - maybe[0] <= .4 ? maybe : null, here = best == null ? null : new[] { t, 2 * best.X + x0, 2 * best.Y + y0, 2 * closing };
+                if (here != null)
+                {
+                    bool same = was != null && Math.Abs(was[1] - here[1]) < .1 * h && Math.Abs(was[2] - here[2]) < .1 * h;
+                    if (!same || was[3] - here[3] < .02 * best.Out) { if (!same || here[3] > was[3]) maybe = here; return; }
+                }
+                else if (was != null) return;           // the look at the three places does not see all: the next one does
+            }
+            if (best == null) { if (wide) turn = (turn + 1) % Sizes.Length; return; }
+            maybe = null;
+            ring = new Ring { X = 2 * best.X + x0, Y = 2 * best.Y + y0, First = t, Last = t, Seen = t, Size = z };
             ring.SetRim(2 * best.In, 2 * best.Out);     // from the half-size look: made exact by the next one
             ring.Samples.Add(new KeyValuePair<double, double>(t, 2 * closing));
         }
@@ -349,13 +452,16 @@ namespace Alchemy
             lookTime = Math.Min(.08, Math.Max(t - r.Last, .7 * lookTime));     // how long a look takes (live 30-60 ms)
             int box = (int)(TrackBox * r.Out), x0 = Math.Max(0, r.X - box), y0 = Math.Max(0, r.Y - box);
             if (!world.Grab(g, x0, y0, 2 * box, 2 * box, look)) return;
-            bool frozen = world.Clock() - t > SlowGrab;
+            double took = world.Clock() - t;
+            slow = took > SlowGrab ? slow + 1 : 0; picture = Usually(picture, took);
+            bool frozen = took > SlowGrab && slow < SlowInRow;
+            double shot = took > SlowGrab ? t + took : t;               // a picture that took long shows the game at the end of the wait
             Word(t, g, look, x0, y0);
-            eye.Gold(look, g.H, gold);
-            Rim rim = r.Rough ? null : eye.RimAt(gold, r.X - x0, r.Y - y0, g.H);
+            double h = r.Size * g.H; eye.Gold(look, h, gold);
+            Rim rim = r.Rough ? null : eye.RimAt(gold, r.X - x0, r.Y - y0, h);
             if (rim == null)
             {
-                rim = eye.Again(gold, r.X - x0, r.Y - y0, g.H, r.Out);         // first full-size look, or the camera moved
+                rim = eye.Again(gold, r.X - x0, r.Y - y0, h, r.Out);         // first full-size look, or the camera moved
                 if (rim != null)
                 {
                     r.X = rim.X + x0; r.Y = rim.Y + y0;
@@ -369,11 +475,22 @@ namespace Alchemy
             }
             r.Last = t;
             int[] mid = Middle(r.X, r.Y, g.W, g.H);
+            if (mid[0] == r.X && mid[1] == r.Y || Math.Abs(r.In / (UsualIn * g.H) - 1) > .06)
+            {
+                // Not one of the three places, or another size: the true middle comes from the inner edge all around, and the rim is measured again from there.
+                double dx, dy;
+                if (r.Looks < 3 && eye.Beside(gold, r.X - x0, r.Y - y0, r.In, r.Out, out dx, out dy))
+                {
+                    r.Looks++; int nx = r.X + (int)Math.Round(dx), ny = r.Y + (int)Math.Round(dy); Rim true_ = nx == r.X && ny == r.Y ? null : eye.RimAt(gold, nx - x0, ny - y0, h);
+                    if (true_ != null) { r.X = nx; r.Y = ny; r.SetRim(true_.In, true_.Out); }
+                }
+                mid = new[] { r.X, r.Y };
+            }
             double rc = eye.Closing(gold, mid[0] - x0, mid[1] - y0, r.In, r.Out, r.Samples.Count > 0 ? r.Samples[r.Samples.Count - 1].Value : -1);
             if (rc >= 0) r.Seen = t;
             if (rc >= NearRim * r.Out && !frozen)
             {
-                r.Samples.Add(new KeyValuePair<double, double>(t, rc));
+                r.Samples.Add(new KeyValuePair<double, double>(shot, rc));
                 double first = r.Samples[0].Value;
                 if (rc > first + GrowDrop * r.Out || t - r.First >= StillTime && first - rc < GrowDrop * r.Out)
                 {
@@ -422,7 +539,10 @@ namespace Alchemy
             if (wait > 0) world.Sleep(wait);
             double at = hands.Tap();
             if (double.IsNaN(at)) { r.Done = true; return; }
-            r.Pressed = at; rings++; if (r.Clean) speeds.Add(new[] { at, r.Own });
+            r.Pressed = at; rings++;
+            // The inner edge is the steady one. At about 100 percent nothing is changed.
+            size = r.In / (UsualIn * g.H); if (size > .95 && size < 1.12) size = 1; sized = true;
+            if (r.Clean) speeds.Add(new[] { at, r.Own });
             // The rings of a Tribulation may have another speed than those of the brew.
             if (!double.IsNaN(fired)) { if (double.IsNaN(sealedAt)) EndSpeeds(); sealedAt = at; }
             Remember(at, r);
@@ -445,18 +565,18 @@ namespace Alchemy
         {
             if (!gradeWaits || t < gradeFrom || t - gradeTried < GradeEvery) return;
             if (t > gradeTo) { gradeWaits = false; return; }
-            Pic word = from == null ? null : Reader.GradeWord(from, x0, y0, g.W, g.H);
+            Pic word = from == null ? null : Reader.GradeWord(from, x0, y0, g.W, g.H, size);
             if (word == null)
             {
                 if (Due(t)) return;
-                Box b = Reader.GradeBox(g.W, g.H); word = new Pic();
+                Box b = Reader.GradeBox(g.W, g.H, size); word = new Pic();
                 if (!world.Grab(g, b.X, b.Y, b.W, b.H, word)) return;
             }
-            int id = gradeId; bool way = ink;
+            int id = gradeId; bool way = ink; double wordSize = size;
             if (!later(() =>
             {
-                string s = wordReader.GradeIn(wordEye, word, way);
-                if (s == "") s = wordReader.GradeIn(wordEye, word, !way);        // the two ways miss different pictures, and there are few
+                string s = wordReader.GradeIn(wordEye, word, way, wordSize);
+                if (s == "") s = wordReader.GradeIn(wordEye, word, !way, wordSize);        // the two ways miss different pictures, and there are few
                 if (s != "") lock (foundGate) found.Enqueue(new KeyValuePair<int, string>(id, s));
             })) return;
             ReadSomething = true;
@@ -486,10 +606,13 @@ namespace Alchemy
         {
             double h = g.H;
             // Right of the middle: 1376-1380 at 1920x1008 in all videos (fixed camera). This keeps the cauldron, the red pot on the table and the panels out.
-            int x0 = (int)(g.W / 2.0 + .25 * h), x1 = (int)Math.Min(g.W, g.W / 2.0 + .60 * h), y0 = (int)(.12 * h), y1 = (int)(.96 * h);
-            if (ball != null) { x0 = Math.Max(0, (int)(ball.X - .06 * h)); x1 = x0 + (int)(.12 * h); }     // a small strip once it is known
+            // At another UI Scale it may stand nearer to the middle or further away.
+            double least = sized ? Math.Min(1, size) : .56, most = sized ? Math.Max(1, size) : 1.2;
+            int x0 = (int)(g.W / 2.0 + .25 * least * h), x1 = (int)Math.Min(g.W, g.W / 2.0 + .60 * most * h), y0 = (int)(.12 * h), y1 = (int)(.96 * h);
+            if (ball != null) { x0 = Math.Max(0, (int)(ball.X - .06 * barSize * h)); x1 = x0 + (int)(.12 * barSize * h); }     // a small strip once it is known
             if (!world.Grab(g, x0, y0, x1 - x0, y1 - y0, look)) return;
-            Bar b = eye.FindBar(look, h);
+            Bar b = null;
+            foreach (double z in ball != null ? new[] { barSize } : sized ? new[] { size } : new[] { 1, 1.17, .85, .72, .61 }) { b = eye.FindBar(look, z * h); if (b != null) { barSize = z; break; } }
             if (b == null)
             {
                 if (t - ballSeen > BallLost) { hands.Release(); ball = null; text = "Looking for the fire bar."; }
@@ -503,7 +626,7 @@ namespace Alchemy
             double middle = (b.Top + b.Bottom) / 2.0, ballSpeed = 0, zoneSpeed = 0;
             if (was != null && dt > 0 && dt < .2) { ballSpeed = (b.Y - was.Y) / dt; zoneSpeed = (middle - (was.Top + was.Bottom) / 2.0) / dt; }
             double off = b.Y + ballSpeed * FireLag - (middle + zoneSpeed * FireLag);      // below the middle: feed the fire
-            bool held = hands.Held, want = off > FireDead * h || held && off >= -FireDead * h;
+            bool held = hands.Held, want = off > FireDead * barSize * h || held && off >= -FireDead * barSize * h;
             if (want && held && t - hands.Since > HoldMax) want = false;                  // never too long in one go
             if (act) { if (want && !held) hands.Hold(); else if (!want && held) hands.Release(); }
             text = inside ? "The fire is in the jade." : "Bringing the fire into the jade.";
@@ -532,13 +655,18 @@ namespace Alchemy
             if (middleRead >= 2) return true;
             way = way % 4 == 0 ? 1 : way * 2;
             // Two narrow strips: with the pill and its light around them the reader finds no words.
-            string title = Grab(g, .39, .665, .61, .74, out x, out y) ? Read(Ink(way)) : "";
-            if (Grab(g, .42, .755, .58, .81, out x, out y) && notes.Middle(title, Read(Ink(way)), way)) middleRead++;
+            // At another UI Scale they may stand nearer to the middle of the screen or further away.
+            foreach (double s in size == 1 ? new[] { 1.0 } : new[] { size, 1 })
+            {
+                Func<double, double> at = v => .5 + (v - .5) * s;
+                string title = Grab(g, at(.39), at(.665), at(.61), at(.74), out x, out y) ? Read(Ink(way)) : "";
+                if (Grab(g, at(.42), at(.755), at(.58), at(.81), out x, out y) && notes.Middle(title, Read(Ink(way)), way)) { middleRead++; break; }
+            }
             return middleRead >= 2;
         }
 
         /// <summary>The look for the text reader: 1 plain, 2 enlarged, 4 the brightest color. Each misreads other letters.</summary>
-        Mask Ink(int way) { return way == 1 ? eye.Gray(look) : way == 2 ? Eye.Twice(eye.Gray(look)) : eye.Brightest(look); }
+        Mask Ink(int way) { Mask m = way == 4 ? eye.Brightest(look) : eye.Gray(look); return way == 2 ? Eye.Twice(m) : m; }
 
         void ReadPill(double t, Box g)
         {
@@ -546,11 +674,11 @@ namespace Alchemy
             if (notes == null && (!inBrew || t - stepSeen > PillLost) || t - pillTried < PillEvery) return;
             pillTried = t;
             int x, y;
-            if (!Grab(g, .77, .035, 1, .21, out x, out y)) return;
+            double large = Math.Max(1, size); if (!Grab(g, 1 - .23 * large, .035, 1, .21 * large, out x, out y)) return;
             ReadSomething = true;
             way = way % 4 == 0 ? 1 : way * 2;
             List<Line> lines = reader.Lines(Ink(way));
-            if (PillNotes.IsResult(lines))
+            if (PillNotes.IsResult(lines, notes != null))
             {
                 if (notes == null) EndBrew(t);          // the result was tapped away before it was seen
                 pillTried = pillSeen = t;

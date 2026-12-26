@@ -8,6 +8,7 @@ test/pictures/, which the tests write. Run these first, from the folder of the p
     test/WindowTest.exe pictures 200
 Names after it, such as "banner alerts", make only those.
 """
+import datetime
 import json
 import math
 import re
@@ -228,6 +229,12 @@ def log():
     save(Image.open(SHOTS / "log-200.png").convert("RGB").crop((0, 984, 880, 1352)), "log.png", optimize=True)
 
 
+# ---- docs/pillpage.png: the page of Auto Pills, out of the picture of the whole window at 200 %
+
+def pillpage():
+    save(Image.open(SHOTS / "watch-pills-boosts-200.png").convert("RGB").crop((0, 984, 880, 1352)), "pillpage.png", optimize=True)
+
+
 # ---- docs/macro.png: a macro that plays, and the settings
 
 def macro():
@@ -266,13 +273,27 @@ def wrap(text, f, width):
     return lines
 
 
+def clock(text):
+    """The times of Discord in the zone of the reader, here with the made-up day of the tests."""
+    def one(m):
+        at = datetime.datetime.fromtimestamp(int(m.group(1)))
+        if m.group(2) == "t":
+            return at.strftime("%I:%M %p").lstrip("0")
+        minutes = round((at - datetime.datetime(2026, 1, 1, 14, 35, 10)).total_seconds() / 60)
+        return f"in {round(minutes / 60)} hours" if minutes >= 90 else f"in {minutes} minutes"
+    return re.sub(r"<t:(\d+):([tR])>", one, text)
+
+
+SIGN = re.compile("[\U0001F300-\U0001FAFF\u2300-\u27BF\u2B00-\u2BFF]\ufe0f?")
+
+
 def message(body, time):
     """One message with its card. 480 wide, as high as it needs."""
     card = body["embeds"][0]
     fields, ping = card.get("fields", []), "content" in body
     plain, strong, mono = font("segoeui.ttf", 14 * S), font("seguisb.ttf", 14 * S), font("consola.ttf", 13.5 * S)
     title, small, tag = font("seguisb.ttf", 16 * S), font("segoeui.ttf", 12 * S), font("seguisb.ttf", 10 * S)
-    im = Image.new("RGB", (480 * S, 1400 * S), PAGE)
+    im = Image.new("RGB", (480 * S, 1600 * S), PAGE)
     d = ImageDraw.Draw(im)
     left, right = 56, 470                       # the card
     x, inner = left + 16, right - left - 32
@@ -280,10 +301,32 @@ def message(body, time):
     def write(at, words, f, color):
         d.text((at[0] * S, at[1] * S), words, color, font=f, anchor="ls")
 
+    def rich(at, words, f, color, size):
+        """Words with signs and **bold** parts."""
+        tx, bold = at[0], False
+        for part in re.split(r"(\*\*)", words):
+            if part == "**":
+                bold = not bold
+                continue
+            last = 0
+            for m in list(SIGN.finditer(part)) + [None]:
+                text = part[last:m.start() if m else len(part)]
+                use = strong if bold else f
+                write((tx, at[1]), text, use, WHITE if bold else color)
+                tx += use.getlength(text) / S
+                if m:
+                    e = font("seguiemj.ttf", size * S)
+                    d.text((tx * S, at[1] * S), m.group(0)[0], WHITE, font=e, anchor="ls", embedded_color=True)
+                    tx += e.getlength(m.group(0)[0]) / S
+                    last = m.end()
+
+    def lines(text, width):
+        return [w for part in clock(text).split("\n") for w in wrap(part, plain, width * S)]
+
     def height(field):
         if field["value"].startswith("```"):
             return 24 + 14 + 18 * len(field["value"].strip("`\n").split("\n")) + 6
-        return 24 + 18 * len(wrap(field["value"], plain, inner * S))
+        return 24 + 20 * len(lines(field["value"], inner))
 
     # First how high it is, then the card, then the words.
     rows, line = [], []
@@ -293,9 +336,9 @@ def message(body, time):
         else:
             line = [field]
             rows.append(line)
-    about = [w for part in card["description"].split("\n") for w in wrap(part, plain, inner * S)]
-    author, foot, view = card.get("author"), card.get("footer"), 116 if "image" in card else 0
-    high = 16 + (20 if author else 0) + 28 + 18 * len(about) + 6 + sum(max(map(height, row)) + 8 for row in rows) + 10
+    about = lines(card["description"], inner)
+    foot, view = card.get("footer"), 116 if "image" in card else 0
+    high = 16 + 28 + 20 * len(about) + 6 + sum(max(map(height, row)) + 8 for row in rows) + 10
     high += (view + 8 if view else 0) + (20 if foot else 0)
     top = 52 if ping else 28
     color = card["color"]
@@ -317,52 +360,40 @@ def message(body, time):
         write((left + 3, 40), "@you", plain, (201, 205, 251))
 
     y = top + 16
-    if author:
-        write((x, y + 11), author["name"], strong, WHITE)
-        y += 20
-    # A sign at the start of the title has its own font.
-    words, tx = card["title"], x
-    if ord(words[0]) > 0x2000:
-        sign, words = words.split(" ", 1)
-        d.text((x * S, (y + 18) * S), sign, WHITE, font=font("seguiemj.ttf", 15 * S), anchor="ls", embedded_color=True)
-        tx += 25
-    write((tx, y + 18), words, title, WHITE)
+    rich((x, y + 18), card["title"], title, WHITE, 15)
     y += 28
     for words in about:
-        tx = x
-        for n, part in enumerate(re.split(r"\*\*", words)):
-            write((tx, y + 14), part, strong if n % 2 else plain, WHITE if n % 2 else BODY)
-            tx += (strong if n % 2 else plain).getlength(part) / S
-        y += 18
+        rich((x, y + 14), words, plain, BODY, 13)
+        y += 20
     y += 6
-    if view:
-        im.paste(ramp(inner * S, view * S, [(0, (24, 44, 50)), (1, (52, 42, 26))]), (x * S, y * S))
-        d.text(((x + inner / 2) * S, (y + view / 2) * S), "Picture of your game", GREY, font=plain, anchor="mm")
-        y += view + 8
-    if foot:
-        write((x, y + 10), foot["text"], small, GREY)
     for row in rows:
         for n, field in enumerate(row):
             fx = x + n * inner / 3
             write((fx, y + 16), field["name"], strong, WHITE)
             if field["value"].startswith("```"):
-                lines = field["value"].strip("`\n").split("\n")
-                d.rounded_rectangle([fx * S, (y + 24) * S, (x + inner) * S, (y + 38 + 18 * len(lines)) * S], 4 * S, CODE, EDGE, S)
-                for i, words in enumerate(lines):
+                code = field["value"].strip("`\n").split("\n")
+                d.rounded_rectangle([fx * S, (y + 24) * S, (x + inner) * S, (y + 38 + 18 * len(code)) * S], 4 * S, CODE, EDGE, S)
+                for i, words in enumerate(code):
                     write((fx + 9, y + 24 + 20 + 18 * i), words, mono, BODY)
             else:
-                for i, words in enumerate(wrap(field["value"], plain, inner * S / (3 if field["inline"] else 1))):
-                    write((fx, y + 24 + 12 + 18 * i), words, plain, BODY)
+                for i, words in enumerate(lines(field["value"], inner / (3 if field["inline"] else 1))):
+                    rich((fx, y + 24 + 13 + 20 * i), words, plain, BODY, 13)
         y += max(map(height, row)) + 8
+    if view:
+        im.paste(ramp(inner * S, view * S, [(0, (24, 44, 50)), (1, (52, 42, 26))]), (x * S, y * S))
+        d.text(((x + inner / 2) * S, (y + view / 2) * S), "Picture of your stats" if "fields" in card else "Picture of your game", GREY, font=plain, anchor="mm")
+        y += view + 8
+    if foot:
+        write((x, y + 10), foot["text"], small, GREY)
     return im.crop((0, 0, im.width, (top + high) * S + 1))
 
 
-def page(name, cells):
-    """Messages in two columns. cells: (heading, file in test/pictures without its ending, time)."""
+def page(name, cells, columns=2):
+    """Messages in columns. cells: (heading, file in test/pictures without its ending, time)."""
     made = [(head, message(json.loads((SHOTS / f"{file}.json").read_text(encoding="utf-8-sig")), time)) for head, file, time in cells]
-    rows = [made[n:n + 2] for n in range(0, len(made), 2)]
+    rows = [made[n:n + columns] for n in range(0, len(made), columns)]
     highs = [max(m.height for _, m in row) + 68 * S for row in rows]
-    im = Image.new("RGB", (1032 * S, sum(highs) + 4 * S), PAGE)
+    im = Image.new("RGB", ((24 + 504 * columns) * S, sum(highs) + 4 * S), PAGE)
     d, y = ImageDraw.Draw(im), 0
     for row, high in zip(rows, highs):
         for n, (head, m) in enumerate(row):
@@ -378,12 +409,19 @@ def alerts():
                         ("THE GAME LOST ITS CONNECTION", "alert-lost", "2:36 PM"), ("YOUR GAINS ARE BACK", "alert-back", "2:41 PM")])
 
 
+def cards():
+    page("status.png", [("STATUS CARD", "card-status", "2:36 PM")], 1)
+    page("autopills.png", [("AFTER IT TOOK PILLS", "card-taken", "2:36 PM"), ("AFTER THE STRONGEST ONE", "card-topped", "2:58 PM"), ("AFTER YOU SWITCHED TO QI", "card-rested", "2:36 PM"), ("NO PILLS LEFT", "card-empty", "2:36 PM"), ("THE GAME DID NOT TAKE IT", "card-refused", "2:36 PM")])
+    page("choices.png", [("A BOOST IS MISSING", "card-held", "2:36 PM"), ("THE BOOSTS ARE BACK", "card-back", "2:51 PM"), ("NO QI PILL RUNS", "card-fortune", "2:36 PM")])
+    page("herbs.png", [("AFTER YOU PLANTED", "card-planted", "2:36 PM"), ("READY TO HARVEST", "card-ripe", "9:47 PM")])
+
+
 def pills():
     # One message, changed later: the time stays.
     page("pills.png", [("WHILE IT BREWS", "card-refining", "2:36 PM"), ("AFTER THE RUN", "card-finished", "2:36 PM")])
 
 
 if __name__ == "__main__":
-    every = {"banner": banner, "preview": preview, "log": log, "macro": macro, "small": small, "alerts": alerts, "pills": pills}
+    every = {"banner": banner, "preview": preview, "log": log, "pillpage": pillpage, "macro": macro, "small": small, "alerts": alerts, "cards": cards, "pills": pills}
     for name in sys.argv[1:] or every:
         every[name]()

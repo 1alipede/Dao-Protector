@@ -10,9 +10,10 @@ namespace Alchemy
     {
         const double Normal = 1.85;                     // up to this speed the rule is the time that was measured live (135 ms)
         // The delay of screen and key, and the part that is a distance and so gets shorter for a faster ring. 12 recorded rings of a Supreme pill
-        // (200 px/s): pressed 135 ms before the meeting 7 were Good, probably ~20 ms too early.
-        const double Lag = 40, Aim = 95;
-        const double Fastest = 3.2;                     // the rule does not change beyond this
+        // (200 px/s): pressed 135 ms before the meeting 7 were Good. 27 live rings of Primordial pills (speed 2.0-2.2, ping 230 ms): Perfect from
+        // 94 to 122 ms, Good now and then from 119 ms on. The better pills are stricter, so their part is smaller from the speed Better on.
+        const double Lag = 40, Aim = 95, Strict = 78, Better = 2.05;
+        const double Fastest = 2.7;                     // the rule does not change beyond this
         const double Near = .13;                        // rings of about this much other speed still teach something
         const double Step = 12;                         // the most it moves from one ring to the next
         const int Last = 30, Keep = 200;                // rings looked at, rings kept
@@ -29,7 +30,8 @@ namespace Alchemy
         public static double Lead(double speed)
         {
             if (double.IsNaN(speed) || speed <= Normal) return Lag + Aim;
-            return Lag + Aim * Normal / Math.Min(speed, Fastest);
+            double aim = Aim + (Strict - Aim) * Math.Min(1, (speed - Normal) / (Better - Normal));
+            return Lag + aim * Normal / Math.Min(speed, Fastest);
         }
 
         /// <summary>The share of a bell curve left of z (Zelen and Severo's formula).</summary>

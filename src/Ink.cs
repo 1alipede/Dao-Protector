@@ -95,7 +95,7 @@ class GlowButton : Button
     protected override void OnMouseDown(MouseEventArgs e) { down = true; Invalidate(); base.OnMouseDown(e); }
     protected override void OnMouseUp(MouseEventArgs e) { Soft(); down = false; Invalidate(); base.OnMouseUp(e); }
     protected override void Dispose(bool all) { if (all) melt.Dispose(); base.Dispose(all); }
-    protected sealed override void OnPaint(PaintEventArgs e) { Draw(e); melt.Over(e.Graphics); }
+    protected sealed override void OnPaint(PaintEventArgs e) { GraphicsState s = e.Graphics.Save(); Draw(e); e.Graphics.Restore(s); melt.Over(e.Graphics); }
     /// <summary>How it looks now.</summary>
     protected virtual void Draw(PaintEventArgs e)
     {
@@ -198,7 +198,7 @@ class Choice : RadioButton
     readonly Melt melt;
     public Choice()
     {
-        melt = new Melt(this);
+        melt = new Melt(this, (s, e) => OnPaint(e));
         AutoSize = false; Cursor = Cursors.Hand; BackColor = Ink.Back;
         SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer, true);
     }
@@ -206,7 +206,7 @@ class Choice : RadioButton
     protected override void OnMouseLeave(EventArgs e) { melt.From(); over = false; Invalidate(); base.OnMouseLeave(e); }
     protected override void OnCheckedChanged(EventArgs e) { melt.From(); lit = Checked; Invalidate(); base.OnCheckedChanged(e); }
     protected override void Dispose(bool all) { if (all) melt.Dispose(); base.Dispose(all); }
-    protected override void OnPaint(PaintEventArgs e) { Draw(e); melt.Over(e.Graphics); }
+    protected override void OnPaint(PaintEventArgs e) { GraphicsState s = e.Graphics.Save(); Draw(e); e.Graphics.Restore(s); melt.Over(e.Graphics); }
     void Draw(PaintEventArgs e)
     {
         Graphics g = e.Graphics; Ink.Smooth(g); g.Clear(Ink.Back);
@@ -220,6 +220,56 @@ class Choice : RadioButton
         PointF[] mark = { new PointF(x, y - d), new PointF(x + d, y), new PointF(x, y + d), new PointF(x - d, y) };
         if (lit) using (SolidBrush b = new SolidBrush(Ink.Jade)) g.FillPolygon(b, mark); else using (Pen p = new Pen(Ink.Dim, 1.4f * k)) g.DrawPolygon(p, mark);
         using (Font f = Ink.Font(14 * k, true)) Ink.Spaced(g, Text.ToUpperInvariant(), f, lit || over ? Ink.Text : Ink.Dim, 38 * k, Ink.Middle(f, y), k, 0);
+    }
+}
+
+/// <summary>A choice of its own, next to others: a box with a mark that is on or off. A small one belongs to a larger one above it. Always 30 high, times the scale, or 22 when it is small.</summary>
+class Option : CheckBox
+{
+    /// <summary>One of the small ones.</summary>
+    public bool Little;
+    Color glow = Ink.Jade;
+    bool over, lit, quiet;
+    double shown = 1;
+    readonly Melt melt;
+    public Color Glow { get { return glow; } set { if (glow != value) { melt.From(); glow = value; Invalidate(); } } }
+    /// <summary>What it belongs to is off, so it shines less. It can still be changed.</summary>
+    public bool Quiet { get { return quiet; } set { if (quiet != value) { melt.From(); quiet = value; Invalidate(); } } }
+    /// <summary>How much of it is there, from 0 to 1. It comes from above.</summary>
+    public double Shown { get { return shown; } set { if (shown != value) { shown = value; Invalidate(); } } }
+    public Option()
+    {
+        melt = new Melt(this, (s, e) => OnPaint(e));
+        AutoSize = false; Cursor = Cursors.Hand; BackColor = Ink.Back;
+        SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer, true);
+    }
+    protected override void OnMouseEnter(EventArgs e) { melt.From(); over = true; Invalidate(); base.OnMouseEnter(e); }
+    protected override void OnMouseLeave(EventArgs e) { melt.From(); over = false; Invalidate(); base.OnMouseLeave(e); }
+    protected override void OnCheckedChanged(EventArgs e) { melt.From(); lit = Checked; Invalidate(); base.OnCheckedChanged(e); }
+    protected override void Dispose(bool all) { if (all) melt.Dispose(); base.Dispose(all); }
+    protected override void OnPaint(PaintEventArgs e) { GraphicsState s = e.Graphics.Save(); Draw(e.Graphics); e.Graphics.Restore(s); if (shown >= 1) melt.Over(e.Graphics); }
+    float K { get { return Height / (Little ? 22f : 30f); } }
+    float From { get { return (Little ? 21 : 31) * K; } }
+    float Gap { get { return (Little ? .3f : .25f) * K; } }
+    Font Letters() { return Ink.Font((Little ? 11 : 12) * K, true); }
+    /// <summary>What is left between the name and the edge.</summary>
+    internal float Room { get { using (Graphics g = CreateGraphics()) using (Font f = Letters()) return Width - From - Ink.Wide(g, Text.ToUpperInvariant(), f, Gap) - Info.Room(this); } }
+    Color Seen(Color c, double a) { return Ink.Fade(c, a * shown); }
+    void Draw(Graphics g)
+    {
+        Ink.Smooth(g); g.Clear(Ink.Back); if (shown <= 0) return;
+        float k = K, y = Height / 2f, x = (Little ? 12 : 17) * k, d = (Little ? 4 : 6) * k;
+        if (shown < 1) g.TranslateTransform(0, (float)((shown - 1) * 10 * k));
+        Color light = quiet ? Ink.Mix(Ink.Dim, glow, .3) : glow;
+        using (GraphicsPath p = Ink.Cut(new RectangleF(1.5f * k, 1.5f * k, Width - 3 * k, Height - 3 * k), (Little ? 5 : 7) * k))
+        using (SolidBrush f = new SolidBrush(Seen(Ink.Panel, 1))) using (SolidBrush on = new SolidBrush(Seen(light, quiet ? .06 : .13)))
+        using (Pen l = new Pen(lit ? Seen(light, Focused ? 1 : quiet ? .4 : .6) : Seen(over || Focused ? Ink.Dim : Ink.Line, 1), (Focused ? 2 : 1.2f) * k))
+        {
+            g.FillPath(f, p); if (lit) g.FillPath(on, p); g.DrawPath(l, p);
+        }
+        PointF[] mark = { new PointF(x, y - d), new PointF(x + d, y), new PointF(x, y + d), new PointF(x - d, y) };
+        if (lit) using (SolidBrush b = new SolidBrush(Seen(light, 1))) g.FillPolygon(b, mark); else using (Pen p = new Pen(Seen(Ink.Dim, 1), (Little ? 1.2f : 1.4f) * k)) g.DrawPolygon(p, mark);
+        using (Font f = Letters()) Ink.Spaced(g, Text.ToUpperInvariant(), f, Seen(over || lit && !quiet ? Ink.Text : lit ? Ink.Mix(Ink.Dim, Ink.Text, .45) : Ink.Dim, 1), From, Ink.Middle(f, y), Gap, 0);
     }
 }
 
@@ -420,6 +470,10 @@ class Toggle : CheckBox
         if (!IsDisposed) Invalidate();
         return runs = t < 1;
     }
+    /// <summary>What is left between the name and the words at the right end, or the edge.</summary>
+    internal float Room { get { float k = Height / 36f; using (Graphics g = CreateGraphics()) using (Font f = Ink.Font(13 * k, true)) using (Font f2 = Ink.Font(12 * k)) return Width - 69 * k - Ink.Wide(g, Text.ToUpperInvariant(), f, .8f * k) - (words == "" ? 0 : Ink.Wide(g, words, f2, .4f * k)) - Right; } }
+    /// <summary>What the "i" takes at the right end.</summary>
+    float Right { get { return Math.Max(0, Info.Room(this) - 5 * Height / 36f); } }
     protected override void OnPaint(PaintEventArgs e)
     {
         Graphics g = e.Graphics; Ink.Smooth(g); g.Clear(Ink.Back);
@@ -428,7 +482,7 @@ class Toggle : CheckBox
         using (Pen back = new Pen(Enabled ? Blend(Ink.Line, Ink.Fade(glow, .45)) : Ink.Fade(Ink.Line, .5), 12 * k) { StartCap = LineCap.Round, EndCap = LineCap.Round }) g.DrawLine(back, 18 * k, y, 38 * k, y);
         using (SolidBrush b = new SolidBrush(!Enabled ? Ink.Line : Blend(Ink.Dim, glow))) g.FillPolygon(b, new[] { new PointF(x, y - 9 * k), new PointF(x + 9 * k, y), new PointF(x, y + 9 * k), new PointF(x - 9 * k, y) });
         using (Font f = Ink.Font(13 * k, true)) Ink.Spaced(g, Text.ToUpperInvariant(), f, Enabled ? Blend(Ink.Dim, Ink.Text) : Ink.Dim, 58 * k, Ink.Middle(f, y), .8f * k, 0);
-        if (words != "") using (Font f = Ink.Font(12 * k)) Ink.Spaced(g, words, f, Ink.Dim, Width - 11 * k, Ink.Middle(f, y), .4f * k, 1);
+        if (words != "") using (Font f = Ink.Font(12 * k)) Ink.Spaced(g, words, f, Ink.Dim, Width - 11 * k - Right, Ink.Middle(f, y), .4f * k, 1);
     }
 }
 

@@ -119,6 +119,29 @@ namespace Cultivation
         public bool Due(DateTime now, bool quiet) { lock (this) return on && now >= next && (quiet || now - next >= Patience); }
     }
 
+    /// <summary>When to press Physique or Qi in the toolbar again, after the training stopped.</summary>
+    public class Resume
+    {
+        /// <summary>After so long without a gain. And so long after the user played, who may have stopped it to do something else.</summary>
+        static readonly TimeSpan Gap = TimeSpan.FromSeconds(6), Away = TimeSpan.FromSeconds(15);
+        const int Most = 8;
+        DateTime played, next, due = DateTime.MaxValue;
+        public int Tries { get; private set; }
+        /// <summary>The presses change nothing, so it does not go on for ever: each one brings the game to the front.</summary>
+        public bool Over { get { return Tries >= Most; } }
+        public void Gained() { Tries = 0; next = DateTime.MinValue; due = DateTime.MaxValue; }
+        public void Played(DateTime now) { played = now; }
+        /// <summary>The gains need a moment to come. After three quick tries, one a minute.</summary>
+        public void Tried(DateTime now) { Tries++; next = now.AddSeconds(Tries < 3 ? 10 : 60); due = DateTime.MaxValue; }
+        /// <summary>`last`: the last gain. `quiet`: nobody uses the mouse or the keyboard. It waits for that, but not for ever.</summary>
+        public bool Due(DateTime now, DateTime last, bool quiet)
+        {
+            if (Over || now - last < Gap || now - played < Away && now >= played || now < next) { due = DateTime.MaxValue; return false; }
+            if (due == DateTime.MaxValue) due = now;
+            return quiet || now - due >= AntiAfk.Patience;
+        }
+    }
+
     /// <summary>Anti AFK brings the game to the front for its click. Until it is gone from there, a game in front does not mean that the user came back.</summary>
     public class Visit
     {

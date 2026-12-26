@@ -103,6 +103,28 @@ public partial class App
         else if ((style & Layered) != 0) { SetLayeredWindowAttributes(Handle, 0, 255, 2); SetWindowLong(Handle, Style, style & ~Layered); Invalidate(true); }
     }
 
+    /// <summary>The boosts below `Wait for Boosts` come one after the other, and go the same way.</summary>
+    internal const double FoldTime = .22, FoldGap = .035;
+    bool unfolds;
+    double foldAt;
+    readonly double[] foldFrom = new double[4];
+    void Unfold()
+    {
+        bool on = settings.Wishes[2]; for (int n = 0; n < 4; n++) foldFrom[n] = !needs[n].Visible ? 0 : needs[n].Shown;
+        if (!Glide.May(wishes[2])) { unfolds = false; ShowPage(); return; }
+        if (on) for (int n = 0; n < 4; n++) { needs[n].Shown = foldFrom[n]; needs[n].Visible = true; }
+        foldAt = Glide.Clock(); if (!unfolds) { unfolds = true; Glide.Run(Fold); }
+    }
+    bool Fold()
+    {
+        if (gone || !unfolds) return unfolds = false;
+        bool on = settings.Wishes[2]; double t = Glide.Clock() - foldAt;
+        // Another page, or Performance Mode: at once.
+        if (!Glide.May(wishes[2]) || t >= FoldTime + 3 * FoldGap) { unfolds = false; ShowPage(); return false; }
+        for (int n = 0; n < 4; n++) needs[n].Shown = foldFrom[n] + ((on ? 1 : 0) - foldFrom[n]) * Glide.Ease((t - n * FoldGap) / FoldTime);
+        return true;
+    }
+
     /// <summary>Changes the shape at once.</summary>
     void Reshape(bool on) { Clear(); if (on != Mini) Turn0(on); }
     /// <summary>What runs goes on.</summary>

@@ -295,7 +295,22 @@ static class EmblemTest
         Action<string, Alert, bool, string> save = (name, alert, lost, foot) => File.WriteAllText(Path.Combine(folder, "alert-" + name + ".json"),
             Cultivation.Webhook.WithPicture(Sender.Message(alert, lost, "+137.8Sx Physique", at, 60, "123456789012345678"), foot));
         save("stopped", Alert.Stopped, false, null); save("lost", Alert.Stopped, true, null); save("back", Alert.Back, false, null);
-        save("minimized", Alert.Minimized, false, "The last picture I took, at 2:35:12 PM");
+        save("closed", Alert.Closed, false, "The last picture I took, at 2:35:12 PM"); save("minimized", Alert.Minimized, false, "The last picture I took, at 2:35:12 PM");
+        Action<string, string> card = (name, body) => File.WriteAllText(Path.Combine(folder, "card-" + name + ".json"), body);
+        Func<string, string, double, bool, Boost> b = (name, about, minutes, paused) => new Boost { Name = name, About = about, Left = minutes < 0 ? (TimeSpan?)null : TimeSpan.FromMinutes(minutes), Paused = paused };
+        Boost ready = new Boost { Name = "Heaven-Defying Pill", Ready = true };
+        Boost[] boosts = { b("Refined Qi Pill", "9.1x Qi gain", 225, false), b("Refined Body Pill", "10x Physique gain", -1, true), ready, b("Server 2x Qi", "", 29, false), b("Admin Abuse: 2.5x Drops", "", 700, false), b("Admin Abuse: 2.5x Gains", "", 700, false) };
+        Herbs h = new Herbs(); h.Set(true); string planted = h.Done(at, new GardenPage { Growing = 10, Times = new[] { TimeSpan.FromMinutes(431), TimeSpan.FromMinutes(432) } });
+        card("status", Cultivation.Webhook.WithPicture(ReportCard.Body(new Report { Kind = "Qi", Gain = "+13.7T Qi", Training = true, Session = TimeSpan.FromMinutes(212), Stops = 1, Restarts = 1, Boosts = boosts, Garden = h.About(at) }, at), null));
+        card("planted", planted); card("ripe", Notice.Ripe(null, "1")); card("ripe-some", Notice.Ripe(at.AddMinutes(25), "1"));
+        PillVisit v = new PillVisit { Now = new Running { Times = 9.1, Left = TimeSpan.FromMinutes(225) }, Taken = { 7.75, 7.75, 7.75, 9.1, 9.1, 9.1 }, Wait = TimeSpan.FromMinutes(22.5) }; card("taken", Notice.Pills("Qi", v, false, "1"));
+        v = new PillVisit { Now = new Running { Times = 10, Left = TimeSpan.FromMinutes(239.5) }, Taken = { 10 }, Wait = TimeSpan.FromMinutes(239.5), Rests = true }; card("topped", Notice.Pills("Qi", v, false, "1"));
+        v = new PillVisit { Now = new Running { Times = 9.1, Left = TimeSpan.FromMinutes(153) }, Rested = new Running { Times = 10, Left = TimeSpan.FromMinutes(48) }, Rests = true, Wait = TimeSpan.FromMinutes(153) }; card("rested", Notice.Pills("Qi", v, false, "1"));
+        v = new PillVisit { Now = new Running() }; card("empty", Notice.Pills("Physique", v, false, "1")); v.Refused = true; card("refused", Notice.Pills("Physique", v, false, "1"));
+        v = new PillVisit { Now = new Running { Times = 9.1, Paused = true }, Missing = { "Server 2x Qi", "Heaven's Blessing" }, Held = true, Fortune = true }; card("held", Notice.Pills("Qi", v, false, "1"));
+        v = new PillVisit { Now = new Running { Times = 9.1, Left = TimeSpan.FromMinutes(153) }, Back = true, Fortune = false, Rests = true, Wait = TimeSpan.FromMinutes(153) }; card("back", Notice.Pills("Qi", v, false, "1"));
+        v = new PillVisit { Now = new Running(), Fortune = true }; card("fortune", Notice.Pills("Qi", v, true, "1"));
+        card("test-watch", Cultivation.Webhook.WithPicture(Cultivation.Webhook.Body("🔔 The Test Works", "Alerts from Dao Protector will come to this channel.", 0x4FD8FF, "1"), null)); card("test-brew", global::Webhook.Named(global::Webhook.Test()));
         Pill[] some = new[] { 910, 1000, 910, 0, 910, 1000, 725 }.Select(n => new Pill { Times = n, Name = "Refined Lightning Pill", Grade = "Flawless", Purity = 99, Lasts = "6:30" }).ToArray();
         Pill other = new Pill { Times = 500, Name = "Calm Mind Pill", Grade = "Fine", Purity = 71, Lasts = "12:00" };
         File.WriteAllText(Path.Combine(folder, "card-refining.json"), global::Webhook.Named(global::Webhook.Card(some, "77%", TimeSpan.FromMinutes(65.5), false, "")));

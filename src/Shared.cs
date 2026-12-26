@@ -20,6 +20,8 @@ public class Pill
 public class Status
 {
     public bool On, LookOnly, GameInFront, ReaderMissing;
+    /// <summary>The language of the text reader when it is not English, for example "pt-BR". Else "".</summary>
+    public string Foreign = "";
     public Step Step;
     /// <summary>One short plain sentence, for example "Watching. Start a brew."</summary>
     public string Text = "";

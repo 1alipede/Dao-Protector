@@ -31,13 +31,24 @@ class FakeGame : Form
             bool on = at < gainFor || at > gainFor + quietFor;
             using (Font f = new Font("Times New Roman", 20, FontStyle.Bold))
             {
+                // The toolbar: Physique on the left, Qi in the middle, white when idle and golden when it is on.
+                if (lost.StartsWith("bar")) for (int k = 0; k < 2; k++)
+                {
+                    int x = 530 + 144 * k, y = ClientSize.Height - 36; e.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                    using (Brush card = new SolidBrush(k == 1 && lost == "bar active" ? Color.FromArgb(251, 228, 178) : Color.FromArgb(241, 233, 226))) e.Graphics.FillRectangle(card, x - 30, y - 30, 60, 60);
+                    using (Brush frame = new SolidBrush(Color.FromArgb(170, 145, 120))) e.Graphics.FillPolygon(frame, new[] { new Point(x - 24, y), new Point(x, y - 24), new Point(x + 24, y), new Point(x, y + 24) });
+                    using (Brush disc = new SolidBrush(k == 0 ? Color.FromArgb(150, 30, 42) : Color.FromArgb(48, 100, 148))) e.Graphics.FillEllipse(disc, x - 10, y - 10, 20, 20);
+                    e.Graphics.FillEllipse(Brushes.White, x - 5, y - 5, 10, 10);
+                }
                 e.Graphics.DrawString("Demon Emperor " + n % 10, f, Brushes.Red, 500, 330);
                 if (on) for (int k = 0; k < 3; k++) e.Graphics.DrawString("+34.2Sx Qi", f, Brushes.PaleTurquoise, 520, 90 + 45 * k);
+                else if (lost.StartsWith("bar")) { }
                 else if (lost != "") e.Graphics.DrawString(lost, f, Brushes.White, 480, 400);
             }
         };
         // Says in its title which click came.
-        int clicks = 0; MouseUp += (s, e) => Text = "Clicked " + e.Button + " " + ++clicks;
+        int clicks = 0, wheel = 0; MouseWheel += (s, e) => { wheel += e.Delta / 120; Text = "Wheel " + wheel + " after " + clicks; };
+        MouseUp += (s, e) => Text = "Clicked " + e.Button + " " + ++clicks + (e.Button == MouseButtons.Left ? " at " + e.X + " " + (ClientSize.Height - e.Y) : "");
         Shown += (s, e) => { SetWindowPos(Handle, (IntPtr)1, 0, 0, 0, 0, 0x13); timer.Start(); };
     }
 }
@@ -106,7 +117,7 @@ class WatchTest
     /// <summary>One real click into the pretend game, which was maximized and then minimized. Takes the mouse and the focus for about a second, so watch.sh does it only when asked.</summary>
     static void RealClick()
     {
-        using (Process game = Play(5, 0, ""))
+        using (Process game = Play(12, 0, "bar idle"))
         {
             Thread.Sleep(1500); IntPtr h = GameWindow.Find(Game);
             // 7: minimized without the focus. 2: it was maximized before.
@@ -119,9 +130,30 @@ class WatchTest
             Console.WriteLine("click took " + took + " ms, mouse " + mouse + " then " + after);
             Is(done, true, "clicked"); Is(game.MainWindowTitle, "Clicked Right 1", "one right-click arrived"); Is(front != h && now == front, true, "the old window is in front again");
             GetWindowPlacement(h, ref p); Is(large + " " + IsIconic(h) + " " + (p.Flags & 2), "True True 2", "opened maximized, then minimized as before");
+            // Now one left click on the square of Qi, found in a picture as always.
+            ShowWindow(h, 4); Thread.Sleep(700); PointF at; View no;
+            using (GameWindow see = new GameWindow(Game)) using (Bitmap b = see.Take(out no)) { Square s = Toolbar.Find(b, "Qi"); Is(s.Is, Training.Off, "finds the square"); at = new PointF((s.At.X + .5f) / b.Width, (s.At.Y + .5f) / b.Height); }
+            mouse = Cursor.Position; done = Mouse.Press(h, at, () => true); after = Cursor.Position; Thread.Sleep(200); game.Refresh(); string[] got = game.MainWindowTitle.Split(' ');
+            Is(done && got.Length == 6 && got[1] == "Left" && Math.Abs(int.Parse(got[4]) - 674) < 5 && Math.Abs(int.Parse(got[5]) - 36) < 5, true, "one left click on it: " + game.MainWindowTitle); Is(after, mouse, "the mouse is back");
+            // Several presses and the wheel, as on the way through the menus.
+            mouse = Cursor.Position; front = GetForegroundWindow(); bool pictures = false; View none; int before = int.Parse(got.Length > 2 ? got[2] : "0"); PointF free = new PointF(.4f, .6f);
+            using (GameWindow see = new GameWindow(Game))
+            {
+                done = Mouse.Stay(h, () => true, () => see.Take(out none), k => { bool ok = k.Press(at) && k.Rest(120); using (Bitmap b = k.Look()) pictures = b != null; return ok && k.Press(free) && k.Turn(free, -3) && k.Turn(free, 1) && k.Rest(100); });
+                after = Cursor.Position; Thread.Sleep(300); game.Refresh(); Is(done && pictures, true, "a whole way with pictures"); Is(game.MainWindowTitle, "Wheel -2 after " + (before + 2), "two clicks, and three notches down and one up"); Is(after == mouse && GetForegroundWindow() == front, true, "the mouse and the old window are back");
+                bool second = true, third = true; done = Mouse.Stay(h, () => true, () => see.Take(out none), k => { k.Press(free); Cursor.Position = new Point(Cursor.Position.X + 40, Cursor.Position.Y); second = k.Press(free); third = k.Turn(free, 1); return second; });
+                Thread.Sleep(300); game.Refresh(); Is(done || second || third, false, "somebody moves the mouse: it does nothing more"); Is(game.MainWindowTitle.Split(' ')[2], (before + 3).ToString(), "really nothing: " + game.MainWindowTitle);
+            }
+            // A window of this program that stays on top lies over the button.
+            Form over = null; ManualResetEvent shown = new ManualResetEvent(false); Rectangle spot = Rectangle.Empty; { Point c = Cursor.Position; Mouse.Stay(h, () => true, () => null, k => { k.Turn(free, 0); spot = new Rectangle(Cursor.Position.X - 60, Cursor.Position.Y - 60, 120, 120); return true; }); }
+            Thread ui = new Thread(() => { over = new Form { FormBorderStyle = FormBorderStyle.None, StartPosition = FormStartPosition.Manual, ShowInTaskbar = false, TopMost = true, Bounds = spot }; over.Shown += (s, e) => shown.Set(); Application.Run(over); }) { IsBackground = true }; ui.SetApartmentState(ApartmentState.STA); ui.Start(); shown.WaitOne(3000); Thread.Sleep(200);
+            Func<bool> top = () => (bool)over.Invoke((Func<bool>)(() => (GetWindowLong(over.Handle, -20) & 8) != 0)); Is(top(), true, "it stays on top");
+            done = Mouse.Press(h, free, () => true); Thread.Sleep(300); game.Refresh(); Is(done, true, "its own window covers the button: pressed"); Is(game.MainWindowTitle.Split(' ')[2], (before + 4).ToString(), "in the game: " + game.MainWindowTitle); Is(top(), true, "and on top again");
+            Mouse.Pinned = () => false; done = Mouse.Stay(h, () => true, () => null, k => k.Press(free)); Thread.Sleep(300); Is(done, true, "the same for a whole way"); Is(top(), false, "the user took the pin off meanwhile"); Mouse.Pinned = () => true; over.Invoke((Action)over.Close);
             game.WaitForExit();
         }
     }
+    [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr h, int what);
 
     static void VisitRules()
     {
@@ -354,7 +386,7 @@ class WatchTest
             w.On = true; Is(Until(20, () => Now(w).Alerted), true, "alert without a link"); Is(Look(w), "Not cultivating. The alert shows only here, nothing is sent to Discord. NoGain alarm", "says that nothing is sent"); Is(Count, 0, "nothing is sent");
             w.Ping = "77"; w.Link = "L2"; Is(Until(2, () => Count == 1), true, "a new link gets the open alert at once"); Is(All, "L2 77 ⚠️ You Stopped Cultivating", "link and ping of now"); Until(8, () => Now(w).Text.EndsWith("sent.")); Is(Now(w).Text, "Not cultivating. Alert sent.", "sent");
             w.Link = "L3"; Thread.Sleep(1500); Is(Count, 1, "an alert that arrived is not sent again"); w.Ping = "";
-            Is(w.Test(), "", "the test arrives"); Is(All.EndsWith("| L3 quiet 🔔 Test"), true, "the test: " + All); reply = "Bad link."; Is(w.Test(), "Bad link.", "the test says what is wrong");
+            Is(w.Test(), "", "the test arrives"); Is(All.EndsWith("| L3 quiet 🔔 The Test Works"), true, "the test: " + All); reply = "Bad link."; Is(w.Test(), "Bad link.", "the test says what is wrong");
             w.On = false; Is(w.On || w.Now != null, false, "off"); lock (Sent) Sent.Clear();
             w.On = true; Is(Until(20, () => Count == 1), true, "a new session has a new alert"); Until(8, () => Now(w).Text.EndsWith("link.")); Is(Now(w).Text, "Not cultivating. Bad link.", "says why it did not arrive");
             w.Link = "L4"; Is(Until(2, () => Count == 2), true, "a better link is tried at once"); w.Link = ""; Is(Until(8, () => Now(w).Text.Contains("shows only here")), true, "without a link again");
@@ -401,28 +433,606 @@ class WatchTest
         }
     }
 
-    /// <summary>Hard grounds, cut out of the real game: bright water, ice and a tree at night, and red ground, where only the gain itself has to be seen.</summary>
-    static void Water()
+    /// <summary>The square with the arm or the yin-yang in the toolbar, cut out of the real game. The name says what Physique and Qi are: idle, active, busy or none.</summary>
+    static void Squares()
     {
-        string[] files = Directory.GetFiles("test/water", "*.png"); Is(files.Length, 9, "pictures of hard grounds");
+        string[] files = Directory.GetFiles("test/toolbar", "*.png"); Is(files.Length, 15, "pictures of the toolbar"); // "soul": in soul form only the sword is left, and one still trains.
+        Point size = new Point(1920, 1008);
+        foreach (string f in files) using (Bitmap p = new Bitmap(f)) foreach (double scale in new[] { 1, 1.34, .8, .62 })
+            using (Bitmap b = new Bitmap((int)(size.X * scale), (int)(size.Y * scale), System.Drawing.Imaging.PixelFormat.Format32bppRgb))
+            {
+                using (Graphics g = Graphics.FromImage(b))
+                {
+                    g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic; g.Clear(Color.FromArgb(90, 80, 120));
+                    g.DrawImage(p, new Rectangle((int)(480 * scale), b.Height - (int)(198 * scale), (int)(960 * scale), (int)(198 * scale)), 0, 0, 960, 198, GraphicsUnit.Pixel);
+                }
+                string[] name = Path.GetFileNameWithoutExtension(f).Split(' '); bool five = name[2][0] == 'r';
+                for (int n = 0; n < 2; n++)
+                {
+                    string kind = n == 0 ? "Physique" : "Qi", what = kind + " in " + Path.GetFileName(f) + " at " + scale; Square got = Toolbar.Find(b, kind);
+                    Is(got.Is, name[n] == "idle" ? Training.Off : name[n] == "active" ? Training.On : Training.Unknown, what); if (got.Is == Training.Unknown) continue;
+                    // Where it is: the first and second square, or the second and fifth.
+                    int x = five ? (n == 0 ? 893 : 1094) : n == 0 ? 564 : 640, y = five ? 972 : 967;
+                    Is(Math.Abs(got.At.X / scale - x) < 8 && Math.Abs(got.At.Y / scale - y) < 8, true, "where: " + what + ": " + got.At.X / scale + " " + got.At.Y / scale);
+                }
+            }
+        using (Bitmap b = new Bitmap(1920, 1008)) Is(Toolbar.Find(b, "Qi").Is, Training.Unknown, "nothing in an empty picture");
+        using (Bitmap b = new Bitmap(40, 20)) Is(Toolbar.Find(b, "Qi").Is, Training.Unknown, "a tiny picture is no crash");
+    }
+
+    /// <summary>When it goes back to training.</summary>
+    static void Resumes()
+    {
+        DateTime t = new DateTime(2026, 1, 1); Func<double, DateTime> at = s => t.AddSeconds(s); Resume r = new Resume();
+        Is(r.Due(at(5.9), t, true), false, "a short gap is no stop"); Is(r.Due(at(6), t, true), true, "after six seconds");
+        Is(r.Due(at(6), t, false), false, "not while the user types"); Is(r.Due(at(25.9), t, false), false, "for up to 20 seconds"); Is(r.Due(at(26), t, false), true, "but not for ever");
+        r.Played(at(10)); Is(r.Due(at(24.9), t, true), false, "the user is in the game, and may have stopped it"); Is(r.Due(at(25), t, true), true, "gone for 15 seconds");
+        r.Tried(at(25)); Is(r.Tries, 1, "counts"); Is(r.Due(at(34.9), t, true), false, "the gains need a moment"); Is(r.Due(at(35), t, true), true, "again after ten seconds");
+        r.Tried(at(35)); r.Tried(at(45)); Is(r.Due(at(104), t, true), false, "after three it rests a minute"); Is(r.Due(at(105), t, true), true, "then again");
+        for (int n = 0; n < 5; n++) r.Tried(at(105 + 60 * n)); Is(r.Due(at(9999), t, true), false, "after eight it gives up"); Is(r.Over, true, "and says so");
+        r.Gained(); Is(r.Tries + " " + r.Over, "0 False", "a gain starts it anew"); Is(r.Due(at(9999), at(9990), true), true, "the next stop");
+    }
+
+    /// <summary>The whole way with the pretend game: it trains, stops, and the square is pressed. The press is only counted here, the mouse is never touched.</summary>
+    static void Returns(string part)
+    {
+        string pressed = ""; int clicks = 0; bool brewing = false; Func<IntPtr, Func<bool>, bool> click = (h, wanted) => { clicks++; return true; };
+        Watcher w = null; bool during = false; Func<IntPtr, PointF, Func<bool>, bool> press = (h, p, wanted) => { during = w.Visiting; if (!wanted()) return false; pressed += " " + p.X.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + "," + p.Y.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture); return true; };
+        Func<int> gone = () => { var m = System.Text.RegularExpressions.Regex.Match(Now(w).Text, @"^No gain seen for (\d+)"); return m.Success ? int.Parse(m.Groups[1].Value) : 0; };
+        if (part == "returns") using (Process game = Play(8, 30, "bar idle"))
+        using (w = new Watcher(Game, Take, click, press) { Link = "L", Seconds = 60, Brewing = () => brewing })
+        {
+            w.KeepAwake(true, 10); w.On = true; Is(Until(8, () => Now(w).Kind == "Qi"), true, "trains Qi"); brewing = true;
+            Until(25, () => gone() >= 9); Is(pressed, "", "not while a macro plays"); brewing = false;
+            Is(Until(25, () => pressed != ""), true, "pressed"); string[] at = pressed.Trim().Split(' ')[0].Split(','); Is(Math.Abs(double.Parse(at[0], System.Globalization.CultureInfo.InvariantCulture) - .57) < .03, true, "the square of Qi, not of Physique:" + pressed); Is(during, true, "that is a visit, not the user");
+            Is(Until(3, () => Now(w).Text.Contains("Pressed Qi in the toolbar.")), true, "says it: " + Now(w).Text); Is(w.NextClick > DateTime.Now.AddMinutes(9), true, "that press also counts against the idle kick"); Is(clicks, 0, "no right-click needed");
+            game.Kill(); game.WaitForExit(); w.On = false;
+        }
+        if (part == "stays") using (Process game = Play(8, 40, "bar active")) using (w = new Watcher(Game, Take, click, press) { Link = "L", Seconds = 60 })
+        {
+            w.KeepAwake(true, 10); w.On = true; Until(8, () => Now(w).Kind == "Qi"); Until(35, () => gone() >= 14); Is(gone() >= 14, true, "no gains: " + Now(w).Text); Is(Now(w).Text.Contains("toolbar"), false, "it can see it: " + Now(w).Text); Is(pressed, "", "a golden square is on already, a press would stop it");
+            game.Kill(); game.WaitForExit(); w.On = false;
+        }
+        if (part == "leaves") using (Process game = Play(8, 40, "bar idle")) using (w = new Watcher(Game, Take, click, press) { Link = "L", Seconds = 60 })
+        {
+            w.On = true; Until(8, () => Now(w).Kind == "Qi"); Until(35, () => gone() >= 14); Is(gone() >= 14, true, "no gains: " + Now(w).Text); Is(pressed, "", "Anti AFK is off");
+            game.Kill(); game.WaitForExit(); w.On = false;
+        }
+    }
+
+    /// <summary>What the real game made of it: 1:05:48 of 7.75x and then a pill of 9.1x for 30 minutes gave 1:24:48 of 9.1x. The time of a weaker pill is worth less, by what each gives on top of 1x.</summary>
+    static TimeSpan Mixed(Running now, double times, TimeSpan adds) { double left = now.Times > 1 ? now.Left.TotalSeconds : 0; if (times > now.Times && left > 0) left *= (now.Times - 1) / (times - 1); return TimeSpan.FromSeconds(left) + adds; }
+    /// <summary>A game that takes pills as the real one says: "Another adds its time. A stronger one of its kind replaces a weaker."</summary>
+    static string Take(PillPlan plan, Running now, List<PillRow> have, double hours)
+    {
+        List<string> took = new List<string>(); TimeSpan t = TimeSpan.Zero, end = TimeSpan.FromHours(hours);
+        while (t < end)
+        {
+            TimeSpan? wait; PillRow p = plan.Next(now, have, out wait);
+            if (p != null)
+            {
+                TimeSpan sum = Mixed(now, p.Times, p.Adds); if (sum > PillPlan.Full || now.Left > TimeSpan.Zero && p.Times < now.Times) took.Add("WASTE");
+                took.Add(p.Times.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)); now.Times = Math.Max(now.Times, p.Times); now.Left = sum; p.Count--; plan.Pressed(); plan.Took(); if (took.Count > 200) return "too many"; continue;
+            }
+            if (wait == null) { took.Add("none"); break; }
+            if (wait <= TimeSpan.Zero) return "waits for nothing";
+            took.Add("[" + (int)now.Left.TotalMinutes + "]"); t += wait.Value; now.Left -= wait.Value; if (now.Left <= TimeSpan.Zero) { now.Left = TimeSpan.Zero; now.Times = 0; }
+        }
+        return string.Join(" ", took);
+    }
+    static void Plans()
+    {
+        Func<double, double, int, PillRow> pill = (times, minutes, count) => new PillRow { Kind = "Qi", Times = times, Adds = TimeSpan.FromMinutes(minutes), Count = count }; TimeSpan? w;
+        Func<double, double, Running> runs = (times, minutes) => new Running { Times = times, Left = TimeSpan.FromMinutes(minutes) };
+        Is(Take(new PillPlan(), runs(9.1, 199), new List<PillRow> { pill(9.1, 45, 3), pill(10, 37.5, 3) }, .5), "10.0 [216]", "only the strongest one fits: that is the one on top, and no second one"); Is(Take(new PillPlan { Wishes = new PillWishes { Lower = true } }, runs(0, 0), new List<PillRow> { new PillRow { Kind = "Qi", Times = 2, Adds = TimeSpan.FromMinutes(30), Count = 9, Lower = true }, pill(8.5, 10, 1), pill(9.1, 30, 5) }, .5), "2.0 2.0 2.0 2.0 2.0 2.0 2.0 2.0 8.5 9.1 9.1 [98]", "a strong one goes on top, though little time is left of the weak ones");
+        Is((int)PillPlan.After(new Running { Times = 7.75, Left = new TimeSpan(1, 5, 46) }, pill(9.1, 30, 1)).TotalSeconds, 84 * 60 + 48, "what the real game made of 7.75x and 9.1x"); Is(PillPlan.After(runs(9.1, 60), pill(9.1, 30, 1)), TimeSpan.FromMinutes(90), "the same multiplier: the time is added"); Is(PillPlan.After(runs(0, 0), pill(9.1, 30, 1)), TimeSpan.FromMinutes(30), "nothing runs");
+        Is(Take(new PillPlan(), runs(0, 0), new List<PillRow> { pill(10, 37.5, 3), pill(9.1, 30, 36), pill(7.75, 45, 3) }, 1), "7.8 7.8 7.8 9.1 9.1 9.1 10.0 [219]", "the weakest first until 3:20, then the best, then nothing");
+        Is(Take(new PillPlan(), runs(7.75, 153.5), new List<PillRow> { pill(10, 37.5, 3), pill(9.1, 30, 36) }, .5), "9.1 9.1 9.1 10.0 [233]", "goes on with what is running, as in the user's game");
+        Is(Take(new PillPlan(), runs(10, 90), new List<PillRow> { pill(10, 37.5, 3), pill(9.1, 30, 36) }, 1), "[90]", "the best one runs already: that ends first");
+        Is(Take(new PillPlan(), runs(0, 0), new List<PillRow> { pill(10, 37.5, 50) }, 9), "10.0 10.0 10.0 10.0 10.0 10.0 [225] 10.0 [240] 10.0 10.0 10.0 10.0 10.0 10.0 [225] 10.0 [240] 10.0 10.0 10.0 10.0 10.0 10.0 [225]", "all the same: the same thing, again and again");
+        Is(Take(new PillPlan(), runs(9.1, 100), new List<PillRow> { pill(9.1, 30, 3) }, .1), "9.1 9.1 9.1 [190]", "all the same, started in the middle, and then there are none");
+        Is(Take(new PillPlan(), runs(0, 0), new List<PillRow>(), 5), "none", "no pills at all");
+        Is(Take(new PillPlan(), runs(9.1, 231), new List<PillRow> { pill(10, 31.5, 1), pill(10, 37.5, 1) }, .5), "10.0 [239]", "of the best ones the first that fits");
+        Is(Take(new PillPlan(), runs(7.75, 100), new List<PillRow> { pill(7.25, 30, 9), pill(7.75, 45, 1), pill(9.1, 30, 9) }, .5), "7.8 9.1 9.1 9.1 [210] 9.1 [240]", "weaker ones are left out while a stronger one runs");
+        Is(Take(new PillPlan(), runs(12, 90), new List<PillRow> { pill(10, 37.5, 3), pill(9.1, 30, 36) }, 1), "[90]", "only weaker ones: the running one ends first"); PillPlan alone = new PillPlan(); PillRow weak = pill(7.25, 30, 9);
+        Is(alone.Next(runs(9.1, 60), new List<PillRow> { weak }, out w), null, "one kind, too weak"); Is(w + " " + alone.Resting, "01:00:00 True", "it rests until the running one is over"); Is(alone.Next(runs(0, 0), new List<PillRow> { weak }, out w), weak, "then it is good again");
+        PillPlan late = new PillPlan(); PillRow b = pill(10, 37.5, 2), a = pill(9.1, 30, 9); List<PillRow> two = new List<PillRow> { a, b };
+        Is(late.Next(runs(9.1, 230), two, out w), null, "3:50: it does not fit yet"); Is(w, new TimeSpan(0, 5, 1), "wait until it does"); Is(PillPlan.After(new Running { Times = 9.1, Left = TimeSpan.FromMinutes(230) - w.Value }, b) <= PillPlan.Full, true, "then it does"); Is(late.Next(runs(9.1, 150), two, out w), b, "the user played for an hour: now the best one, not the weak ones again"); late.Pressed(); late.Missed(); Is(late.Next(runs(9.1, 150), two, out w), b, "the game did not take it: once more"); late.Pressed(); late.Took(); late.Missed(); Is(late.Resting, true, "then it rests");
+        Is(late.Next(runs(10, 187), two, out w), null, "nothing while it rests"); Is(w, TimeSpan.FromMinutes(187), "until it ran out"); Is(late.Next(runs(10, 3), two, out w), null, "also shortly before"); Is(late.Next(runs(0, 0), two, out w), a, "it ran out: from the beginning");
+        PillKeeper k = new PillKeeper(); DateTime d = new DateTime(2026, 1, 1); Is(k.Due(d, "Qi", true) || k.Words(d, "Qi") != "", false, "off at first"); k.Set(true); Is(k.Due(d, "Qi", true), true, "on: at once"); Is(k.Due(d, null, true), false, "not without training"); Is(k.Due(d, "Qi", false), false, "not while someone types"); Is(k.Words(d, "Qi"), "WAITING", "says so");
+        k.Played(d); Is(k.Due(d.AddSeconds(9), "Qi", true), false, "not right after playing"); d = d.AddSeconds(10); Is(k.Due(d, "Qi", true), true, "ten seconds later");
+        k.Done(d, "Qi", new PillVisit { Now = runs(10, 237.5), Taken = { 10 }, Wait = TimeSpan.FromMinutes(237.5) }); Is(k.Words(d, "Qi"), "3:57 LEFT", "how long it lasts"); Is(k.Words(d.AddMinutes(60), "Qi"), "2:57 LEFT", "it counts down"); Is(k.Due(d.AddMinutes(237), "Qi", true), false, "it dies out first"); Is(k.Due(d.AddMinutes(238), "Qi", true), true, "then again");
+        Is(k.Due(d, "Physique", true), true, "the other kind has its own time"); k.Done(d, "Physique", new PillVisit { Now = runs(0, 0) }); Is(k.Words(d, "Physique"), "NO PILLS", "none left"); Is(k.Due(d.AddMinutes(59), "Physique", true), false, "looks again"); Is(k.Due(d.AddMinutes(61), "Physique", true), true, "after an hour");
+        k.Done(d, "Physique", new PillVisit { Now = new Running { Times = 10, Left = TimeSpan.FromMinutes(17), Paused = true }, Wait = TimeSpan.FromMinutes(17) }); Is(k.Words(d, "Physique"), "PAUSED", "paused");
+        k.Later(d, "Physique"); Is(k.Due(d.AddSeconds(61), "Physique", true), true, "the user came back: again in a minute"); k.Later(d, "Physique"); k.Later(d, "Physique"); Is(k.Due(d.AddMinutes(9), "Physique", true), false, "but not for ever");
+        k.Done(d, "Physique", new PillVisit()); Is(k.Words(d, "Physique"), "CANNOT TAKE", "the page was not found"); Is(k.Due(d.AddMinutes(11), "Physique", true), false, "after so many tries once an hour"); k.Done(d, "Qi", new PillVisit { Refused = true, Now = runs(1, 1) }); Is(k.Due(d.AddDays(9), "Qi", true), false, "a pill was refused: never again"); k.Set(true); Is(k.Due(d.AddDays(9), "Qi", true), false, "still on"); k.Set(false); k.Set(true); Is(k.Due(d, "Qi", true), true, "off and on begins anew");
+        // Going over to the other kind: a visit soon, so that the right pill runs and the other one rests.
+        k = new PillKeeper(); k.Set(true); PillVisit full = new PillVisit { Now = runs(10, 200), Rests = true, Wait = TimeSpan.FromMinutes(200) }; k.Due(d, "Qi", true); k.Done(d, "Qi", full); k.Due(d, "Physique", true); k.Done(d, "Physique", full); d = d.AddMinutes(1);
+        Is(k.Due(d, "Physique", true), false, "still the same training"); Is(k.Due(d, "Qi", true), false, "now Qi: it waits a little, the user may only look"); Is(k.Due(d.AddSeconds(19), "Qi", true), false, "still waits"); Is(k.Words(d.AddSeconds(19), "Qi"), "WAITING", "says so"); Is(k.Due(d.AddSeconds(21), "Qi", true), true, "then it goes there, though the round is full");
+        k.Later(d.AddSeconds(21), "Qi"); Is(k.Due(d.AddSeconds(50), "Qi", true), false, "the user came back: not at once again"); Is(k.Due(d.AddSeconds(82), "Qi", true), true, "a minute later"); k.Done(d.AddSeconds(82), "Qi", new PillVisit()); Is(k.Due(d.AddSeconds(200), "Qi", true), false, "the page was not found: later"); Is(k.Due(d.AddMinutes(12), "Qi", true), true, "in ten minutes");
+        k.Done(d.AddMinutes(12), "Qi", full); Is(k.Due(d.AddMinutes(13), "Qi", true), false, "done"); Is(k.Words(d.AddMinutes(13), "Qi"), "3:19 LEFT", "the time goes on"); Is(k.Due(d.AddMinutes(14), "Physique", true), false, "a short look at Physique"); Is(k.Due(d.AddMinutes(14).AddSeconds(5), "Qi", true) || k.Due(d.AddMinutes(15), "Qi", true), false, "and back again: nothing to do");
+        // Whatever the pouch holds: never over 4 hours, never a pill while it rests, and the best one is always the last of a round.
+        Random r = new Random(7); int wrong = 0;
+        for (int n = 0; n < 3000; n++) { var have = Enumerable.Range(0, r.Next(1, 7)).Select(i => pill(Math.Round(2 + r.NextDouble() * 8, 2), new[] { 15, 30, 31.5, 37.5, 45 }[r.Next(5)], r.Next(1, 9))).ToList(); bool on = r.Next(2) == 1; string s = Take(new PillPlan(), runs(on ? 5 : 0, on ? 1 + r.Next(239) : 0), have, 30); if (s.Contains("WASTE") || s.Contains("too many") || s.Contains("nothing")) { if (wrong++ == 0) Console.WriteLine(s); } }
+        Is(wrong, 0, "3000 other pouches");
+        Choices(pill, runs);
+    }
+    /// <summary>The four choices for Auto Pills: what they take, when they look, and what they say.</summary>
+    static void Choices(Func<double, double, int, PillRow> pill, Func<double, double, Running> runs)
+    {
+        Func<bool, bool, PillPlan> with = (sleep, lower) => new PillPlan { Wishes = new PillWishes { Sleep = sleep, Lower = lower } }; Func<double, double, int, PillRow> weak = (times, minutes, count) => { PillRow p = pill(times, minutes, count); p.Lower = true; return p; };
+        Is(Take(with(true, false), runs(0, 0), new List<PillRow> { pill(10, 37.5, 9), pill(9.1, 30, 36), pill(7.75, 45, 3) }, 1), "7.8 7.8 7.8 9.1 9.1 9.1 9.1 [232]", "Sleep Mode: never 10x, the next strongest instead"); Is(Take(with(true, false), runs(10, 90), new List<PillRow> { pill(10, 37.5, 9), pill(9.1, 30, 36) }, 2), "[90] 9.1 9.1 9.1 9.1 9.1 9.1 9.1 9.1 [240]", "nothing on top of a running 10x");
+        Is(Take(with(true, false), runs(0, 0), new List<PillRow> { pill(10, 37.5, 9) }, 2), "none", "only 10x ones left: none is taken");
+        Is(Take(with(false, true), runs(0, 0), new List<PillRow> { pill(9.1, 30, 36), weak(5.85, 45, 2), weak(3, 30, 9) }, 1), "3.0 3.0 3.0 3.0 3.0 3.0 3.0 3.0 5.9 5.9 9.1 9.1 [173]", "Lower Grades First: weak ones for the time, two strong ones on top");
+        Is(Take(with(false, true), runs(0, 0), new List<PillRow> { pill(9.1, 30, 36), weak(5.85, 45, 1), weak(3, 30, 2) }, 1), "3.0 3.0 5.9 9.1 9.1 [101]", "few weak ones: two strong ones, not more");
+        Is(Take(with(false, true), runs(0, 0), new List<PillRow> { pill(9.1, 30, 9) }, 1), "9.1 9.1 9.1 9.1 9.1 9.1 9.1 9.1 [240]", "no weaker ones at all: the usual round"); Is(Take(with(false, true), runs(0, 0), new List<PillRow> { weak(5.85, 45, 2), weak(3, 30, 9) }, 1), "none", "no Supreme one to go on top: the weak ones stay");
+        Is(Take(with(false, true), runs(9.1, 60), new List<PillRow> { pill(9.1, 30, 36), weak(3, 30, 9) }, 1.5), "[60] 3.0 3.0 3.0 3.0 3.0 3.0 3.0 3.0 9.1 9.1 [119]", "a strong one runs already: that ends first"); Is(Take(with(false, true), runs(5.85, 30), new List<PillRow> { pill(9.1, 30, 36), weak(3, 30, 9) }, .1), "[30]", "little time and too weak for it: that ends first too"); Is(Take(with(false, true), runs(5.85, 150), new List<PillRow> { pill(9.1, 30, 36), weak(3, 30, 9) }, .1), "9.1 9.1 [149]", "much time: the strong ones go on top");
+        Is(Take(with(true, true), runs(0, 0), new List<PillRow> { pill(10, 37.5, 9), pill(9.1, 30, 36), pill(7.75, 45, 1), weak(3, 30, 4), weak(12, 60, 4) }, 1), "3.0 3.0 3.0 3.0 7.8 9.1 9.1 [127]", "both together, and a strange grade is never taken");
+        Random r = new Random(11); int wrong = 0; for (int n = 0; n < 3000; n++)
+        {
+            var have = Enumerable.Range(0, r.Next(1, 9)).Select(i => { PillRow p = pill(r.Next(5) == 0 ? 10 : Math.Round(2 + r.NextDouble() * 7.5, 2), new[] { 10, 15, 30, 31.5, 37.5, 45 }[r.Next(6)], r.Next(1, 9)); p.Lower = p.Times < 7 && r.Next(3) > 0; return p; }).ToList(); bool on = r.Next(2) == 1, sleep = r.Next(2) == 1; var before = have.ToDictionary(p => p, p => p.Count);
+            double most = have.Where(p => !p.Lower && !(sleep && p.Times == 10)).Select(p => p.Times).DefaultIfEmpty(0).Max(); string s = Take(with(sleep, true), runs(on ? 5 : 0, on ? 1 + r.Next(239) : 0), have, 3.9); Func<double, string> text = x => x.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture); bool plain = have.Count(p => text(p.Times) == text(most)) == have.Count(p => p.Times == most);
+            // In a round with weak pills there are no more than two strong ones.
+            bool spent = plain && s.Split('[').Select(x => x.Split(' ').Where(y => y.Contains(".")).ToArray()).Any(x => x.Any(y => y != text(most)) && x.Count(y => y == text(most)) > 2);
+            if (s.Contains("WASTE") || s.Contains("too many") || s.Contains("nothing") || sleep && have.Any(p => p.Times == 10 && p.Count < before[p]) || spent) { if (wrong++ == 0) Console.WriteLine(sleep + " " + on + " " + most + " " + s); }
+        }
+        Is(wrong, 0, "3000 pouches with weak pills");
+
+        // Which boosts are missing. A name that was read a little wrong still counts.
+        Func<string, string, double, Boost> b = (name, about, minutes) => new Boost { Name = name, About = about, Left = minutes < 0 ? (TimeSpan?)null : TimeSpan.FromMinutes(minutes) }; PillWishes all = new PillWishes { Boosts = true };
+        Boost[] full = { b("Mandate of Heaven", "+100% Qi and Physique: your sect is 1st this...", 2700), b("Heaven's Blessing", "1.5x Qi and Physique", 12), b("Sect Territory", "+25% Qi and Physique", -1), b("Server 2x Qi", "2x Qi gain for everyone in this server", 25), b("Admin Abuse: 2.5x Gains", "", 100), b("Refined Qi Pill", "7.75x Qi gain", 200) };
+        Func<Boost[], string, PillWishes, string> miss = (list, kind, wish) => string.Join(", ", Boosts.Missing(list, kind, wish)); Is(miss(full, "Qi", all), "", "all there"); Is(miss(full, "Physique", all), "Server 2x Physique", "the other kind needs its own"); Is(miss(new Boost[0], "Qi", all), "Server 2x Qi, Heaven's Blessing, Mandate of Heaven, Sect Territory", "nothing there");
+        Is(miss(new Boost[0], "Qi", new PillWishes { Boosts = true, Server = false, Territory = false, Mandate = false }), "Heaven's Blessing", "only what is chosen"); Is(miss(new[] { b("Physique Blessing", "1.5x Physique gain", 9) }, "Qi", new PillWishes { Boosts = true, Server = false, Territory = false, Mandate = false }), "Heaven's Blessing", "a blessing for the other kind does not help"); Is(miss(new[] { b("Fortune Blessing", "1.5x Drop Luck", 9) }, "Qi", all).Contains("Heaven's Blessing"), true, "nor one for luck");
+        Is(miss(new[] { b("Heavcn's Blcssing", "", 9), b("Sect Tcrritory (25%)", "", 9), b("Mandatc of Heavon", "", 9), b("Server Qi", "", 9) }, "Qi", all), "", "misread by a letter or two");
+        // As the game wrote them on 2026-12-26. The one for Qi and the one for both are written alike.
+        Boost[] seen = { b("Sect Territory", "", 14), b("Mandate of Heaven", "+100% Qi and Physique: your sect is 1st this...", 2640), b("Heaven's Blessing: Physique", "1.5x Physique gain for everyone in this server", 57) }; PillWishes three = new PillWishes { Boosts = true, Server = false };
+        Is(miss(seen, "Physique", three) + "/" + miss(seen, "Qi", three), "/Heaven's Blessing", "a blessing for Physique"); seen[2] = b("Heaven's Blessing: Qi", "1.5x Qi gain for everyone in this server", 57); Is(miss(seen, "Physique", three) + "/" + miss(seen, "Qi", three), "Heaven's Blessing/", "a blessing for Qi");
+        foreach (string both in new[] { "Twofold", "Qi & Physique", "Both" }) { seen[2] = b("Heaven's Blessing: " + both, both == "Both" ? "" : "1.5x Qi & Physique gain for everyone in this server", 27); Is(miss(seen, "Physique", three) + "/" + miss(seen, "Qi", three), "/", "a blessing for both: " + both); }
+        Is(Boosts.Until(full, "Qi", all), new TimeSpan(0, 12, 20), "the first one that runs out"); Is(Boosts.Until(full, "Qi", new PillWishes { Boosts = true, Server = false, Blessing = false, Territory = false }), TimeSpan.FromMinutes(30), "but not later than in half an hour"); Is(Boosts.Until(new[] { b("Server 2x Qi", "", .1) }, "Qi", all), TimeSpan.FromMinutes(1), "and not at once");
+
+        // When it goes there.
+        DateTime d = new DateTime(2026, 1, 1); PillKeeper k = new PillKeeper(); k.Set(true); k.Wish(all); Is(k.Due(d, "Qi", true), true, "at once"); Is(k.Plan("Qi", d).Glance, false, "first the pills"); Is(k.Plan("Qi", d).Wishes == all, true, "with the choices");
+        PillVisit good = new PillVisit { Now = runs(10, 200), Rests = true, Wait = TimeSpan.FromMinutes(200), Look = TimeSpan.FromMinutes(12) }, look = new PillVisit { Now = runs(10, 188), Glanced = true, Look = TimeSpan.FromMinutes(30) };
+        k.Done(d, "Qi", good); Is(k.Due(d.AddMinutes(11), "Qi", true), false, "all boosts are there"); Is(k.Due(d.AddMinutes(12), "Qi", true), true, "one of them runs out"); Is(k.Plan("Qi", d.AddMinutes(12)).Glance, true, "only a look at the boosts"); k.Later(d.AddMinutes(12), "Qi"); Is(k.Due(d.AddMinutes(12.5), "Qi", true), false, "the user came back"); Is(k.Due(d.AddMinutes(13), "Qi", true) && k.Plan("Qi", d.AddMinutes(13)).Glance, true, "again a minute later, still only a look");
+        k.Done(d.AddMinutes(13), "Qi", look); Is(k.Words(d.AddMinutes(13), "Qi"), "3:07 LEFT", "the time goes on"); Is(k.Due(d.AddMinutes(42), "Qi", true), false, "then half an hour"); PillVisit gone = new PillVisit { Now = new Running { Times = 10, Paused = true }, Missing = { "Heaven's Blessing" }, Held = true }; k.Done(d.AddMinutes(43), "Qi", gone); Is(k.Words(d.AddMinutes(43), "Qi"), "NO BLESSING", "says what is missing");
+        Is(k.Due(d.AddMinutes(47), "Qi", true), false, "waits"); Is(k.Due(d.AddMinutes(48), "Qi", true), true, "looks every five minutes"); Is(k.Plan("Qi", d.AddMinutes(48)).Glance, false, "and then does all that is needed"); k.Done(d.AddMinutes(48), "Qi", new PillVisit { Now = new Running { Times = 10, Paused = true }, Missing = { "Heaven's Blessing", "Server 2x Qi" } }); Is(k.Words(d.AddMinutes(48), "Qi"), "2 BOOSTS MISSING", "more than one");
+        good = new PillVisit { Now = runs(10, 157), Rests = true, Wait = TimeSpan.FromMinutes(157), Look = TimeSpan.FromMinutes(15) }; k.Done(d.AddMinutes(53), "Qi", good); Is(good.Back, true, "they are back"); Is(k.Words(d.AddMinutes(53), "Qi"), "2:37 LEFT", "the pill goes on"); k.Done(d.AddMinutes(68), "Qi", new PillVisit { Unread = true }); Is(k.Words(d.AddMinutes(68), "Qi"), "2:22 LEFT", "the list was not read: nothing changes"); Is(k.Due(d.AddMinutes(77), "Qi", true), false, "later"); Is(k.Due(d.AddMinutes(78), "Qi", true), true, "again in ten minutes");
+        k.Done(d.AddMinutes(78), "Qi", gone); k.Wish(new PillWishes()); Is(k.Due(d.AddMinutes(79), "Qi", true), true, "the choice was switched off: the pill goes on at once"); k.Wish(new PillWishes()); k.Done(d.AddMinutes(79), "Qi", good); k.Wish(new PillWishes()); Is(k.Due(d.AddMinutes(80), "Qi", true), false, "the same choices again change nothing"); Is(k.Due(d.AddMinutes(79 + 20), "Qi", true), false, "and no more looks at the boosts");
+        k = new PillKeeper(); k.Set(true); k.Wish(all); k.Done(d, "Qi", new PillVisit { Unread = true }); Is(k.Words(d, "Qi"), "CANNOT READ", "from the start"); Is(k.Due(d.AddMinutes(9), "Qi", true), false, "later"); Is(k.Due(d.AddMinutes(10), "Qi", true), true, "again");
+        k = new PillKeeper(); k.Set(true); k.Wish(new PillWishes { Fortune = true }); k.Done(d, "Qi", new PillVisit { Now = runs(9.1, 20) }); Is(k.Due(d.AddMinutes(20), "Qi", true), false, "the last pill still runs"); Is(k.Due(d.AddMinutes(21), "Qi", true), true, "then it is time for the Fortune Pill");
+
+        // What it says, and only once.
+        Func<PillVisit, bool, string> say = (x, told) => Notice.Pills("Qi", x, told, "77") ?? ""; string got = say(gone, false); Is(got.Contains("⏸️ Paused Your Qi Pill") && got.Contains("**Missing:** Heaven's Blessing") && got.Contains("every 5 minutes") && !got.Contains("<@77>"), true, "a boost is gone: " + got);
+        PillVisit wait = new PillVisit { Now = new Running { Times = 10, Paused = true }, Missing = { "Heaven's Blessing" } }; Is(say(wait, false).Contains("⏳ Waiting for Boosts"), true, "it was paused already: " + say(wait, false)); Is(say(wait, true), "", "said once"); Is(say(look, false) + say(new PillVisit { Unread = true }, false), "", "a look is no news");
+        good.Taken.Clear(); good.Back = true; got = say(good, false); Is(got.Contains("▶️ Your Boosts Are Back") && got.Contains("**Now active:** 10x Qi, 2 h 37 min left"), true, "back: " + got); good.Back = false; good.Fortune = false; Is(say(good, false).Contains("🍀 Fortune Pill Paused"), true, "the Fortune Pill rests: " + say(good, false)); good.Fortune = null; Is(say(good, false), "", "nothing new");
+        PillVisit luck = new PillVisit { Now = new Running(), Fortune = true }; Is(say(luck, true).Contains("🍀 Fortune Pill Running"), true, "no other pill: " + say(luck, true)); Is(say(luck, false).Contains("📭") && say(luck, false).Contains("**Fortune Pill:** running"), true, "both at once: " + say(luck, false)); gone.Fortune = true; Is(say(gone, false).Contains("**Fortune Pill:** running"), true, "also while boosts are missing"); Is(say(new PillVisit { Now = new Running(), Kept = true }, false).Contains("Sleep Mode"), true, "only 10x ones left");
+        k = new PillKeeper(); k.Set(true); k.Wish(all); k.Done(d, "Qi", wait); Is(k.Known("Qi", wait), false, "the first time"); Is(k.Known("Qi", wait), true, "the same again"); wait.Missing.Add("Server 2x Qi"); Is(k.Known("Qi", wait), false, "one more is missing"); Is(k.Known("Qi", good), false, "all is well"); Is(k.Known("Qi", wait), false, "and missing again"); PillVisit none = new PillVisit { Now = new Running() }; Is(k.Known("Qi", none), false, "no pills"); Is(k.Known("Qi", none), true, "said already");
+    }
+
+    /// <summary>The status card: when it comes, what it takes with it, and what keeps it waiting.</summary>
+    static void Cards()
+    {
+        ReportClock c = new ReportClock(); DateTime t = new DateTime(2026, 1, 1); Is(c.Next, null, "off at first"); Is(c.Due(t, true), false, "off: never");
+        c.Set(t, true, 30); Is(c.Next, t.AddMinutes(1), "the first one soon"); Is(c.Due(t.AddSeconds(59), true), false, "not at once"); Is(c.Due(t.AddSeconds(60), true), true, "after a minute"); Is(c.Due(t.AddHours(5), false), false, "never while someone types");
+        c.Played(t.AddSeconds(60)); Is(c.Due(t.AddSeconds(69), true), false, "not right after playing"); Is(c.Due(t.AddSeconds(70), true), true, "but ten seconds later");
+        c.Done(t.AddSeconds(70)); Is(c.Next, t.AddSeconds(70 + 1800), "then every half an hour"); c.Set(t.AddSeconds(80), true, 5); Is(c.Next, t.AddSeconds(80 + 300), "a shorter time works at once"); c.Later(t.AddSeconds(400)); Is(c.Next, t.AddSeconds(460), "again soon when the user came back"); c.Later(t.AddSeconds(500)); Is(c.Next, t.AddSeconds(560), "and once more"); c.Later(t.AddSeconds(600)); Is(c.Next, t.AddSeconds(900), "but not every minute for ever"); c.Later(t.AddSeconds(900)); Is(c.Next, t.AddSeconds(960), "then from the beginning");
+        c.Set(t, true, 1); c.Done(t); Is(c.Next, t.AddMinutes(5), "not more often than every five minutes"); c.Set(t, false, 5); Is(c.Next, null, "off again");
+
+        List<string> sent = new List<string>(); int trips = 0; bool during = false, busy = true, brewing = false; Watcher w = null; Shot last = null; string fail = null;
+        Func<string, string, Shot, string> post = (to, body, shot) => { lock (sent) { sent.Add(to + " " + body); last = shot; } return fail; };
+        Func<IntPtr, Func<Bitmap>, Reader, Func<bool>, Trip> trip = (h, look, reader, wanted) => { during = w.Visiting; trips++; if (busy) return null; Menus m = new Menus(1); bool done; return m.Go(out done, reader); };
+        using (Process game = Play(8, 0, "bar idle")) using (w = new Watcher(Game, post, (h, ok) => true, (h, p, ok) => true, trip) { Link = "", Seconds = 60, Brewing = () => brewing })
+        {
+            Is(w.NextReport, null, "nothing is watched"); w.Report(true, 30); w.On = true; Is(w.NextReport, null, "no link, no card"); w.Cards = "C"; Is(w.NextReport > DateTime.Now.AddSeconds(50), true, "the first card soon");
+            // The clock of the test goes faster.
+            Action due = () => { object r = typeof(Watcher).GetField("runner", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).GetValue(w); ReportClock k = ((Runner)r).Clock; k.Set(DateTime.Now.AddMinutes(-2), false, 30); k.Set(DateTime.Now.AddMinutes(-2), true, 30); };
+            Until(6, () => Now(w).Kind == "Qi"); brewing = true; due(); Thread.Sleep(2500); Is(trips, 0, "not while a macro plays or a brew is open"); brewing = false;
+            bool quiet = Until(12, () => trips > 0); Is(quiet, true, "the trip begins (this waits until nobody uses the mouse for two seconds)"); if (quiet) {
+            Is(during, true, "that is a visit"); Is(Until(3, () => w.NextReport > DateTime.Now.AddSeconds(40) && w.NextReport < DateTime.Now.AddSeconds(61)), true, "the user came back: again in a minute"); Is(sent.Count, 0, "and no card"); busy = false; due();
+            Is(Until(25, () => sent.Count > 0), true, "the card is sent"); Is(w.NextReport > DateTime.Now.AddMinutes(29), true, "the next one in half an hour"); if (sent.Count > 0) { Is(sent[0].StartsWith("C {"), true, "to its own link"); Is(sent[0].Contains("Qi"), true, "says what is trained: " + sent[0]); Is(last != null && last.Jpeg.Length > 5000, true, "with the picture of the profile"); }
+            Is(sent.Count, 1, "one card"); }
+            game.Kill(); game.WaitForExit(); w.On = false;
+        }
+    }
+
+    /// <summary>Hard grounds, cut out of the real game: bright water, ice and a tree at night, red ground, and snow, where only the gain itself has to be seen.</summary>
+    static void Water(string folder, int count)
+    {
+        string[] files = Directory.GetFiles("test/" + folder, "*.png"); Is(files.Length, count, "pictures of hard grounds: " + folder);
         foreach (string f in files) using (Bitmap p = new Bitmap(f)) using (Bitmap b = new Bitmap(1920, 1040, System.Drawing.Imaging.PixelFormat.Format32bppRgb))
         {
-            using (Graphics g = Graphics.FromImage(b)) { g.Clear(Color.FromArgb(8, 72, 96)); g.DrawImage(p, new Rectangle(787, 72, p.Width, p.Height), 0, 0, p.Width, p.Height, GraphicsUnit.Pixel); }
+            using (Graphics g = Graphics.FromImage(b)) { g.Clear(Color.FromArgb(8, 72, 96)); g.DrawImage(p, new Rectangle(1151 - p.Width, 72, p.Width, p.Height), 0, 0, p.Width, p.Height, GraphicsUnit.Pixel); }
             string name = Path.GetFileName(f), got = new Reader().FindGain(b);
             if (name[0] == '+') Is(got == null ? null : Popups.Exact(got, "Qi"), name.Substring(0, name.LastIndexOf(' ')), "the number in " + name);
             else Is(got != null && Popups.IsGain(got), true, "a gain in " + name + ": " + got);
         }
+        if (folder != "water") return;
         using (Bitmap b = new Bitmap(1920, 1040)) Is(new Reader().FindGain(b), null, "nothing in an empty picture");
         foreach (string wrong in new[] { "+1B.3T_Qi", "+1 B FT Qi", "+1B.\"TQi", "6 +1t3.7TQi", "+18 1.Sx" }) Is(Popups.Exact(wrong, "Qi"), null, "not a clear number: " + wrong);
         Is(Popups.Exact("+41.2TQl", null), "+41.2T Qi", "Qi with an i like an l"); Is(Popups.Exact("+13.7TQ1", null), "+13.7T Qi", "Qi with an i like a 1");
         Is(Popups.Number(Popups.Row("+184S.x")), "+184Sx", "dots inside the ending"); Is(Popups.Number("+ 1 84Sx"), null, "a gap is a lost letter");
     }
 
+    /// <summary>A pretend game out of real pictures of the menus. It fails when the trip presses anywhere but on the right button.</summary>
+    class Menus
+    {
+        public string At = "play"; public int Page, Presses, Looks, Stop = 999, Deaf; public bool Journey = true, NoMore, Stuck; public List<string> Way = new List<string>();
+        readonly double size; readonly Dictionary<string, Bitmap> all = new Dictionary<string, Bitmap>();
+        public Menus(double size) { this.size = size; }
+        public Bitmap Look()
+        {
+            Looks++; string name = At == "list" ? "list " + (Page + 1) : At; Bitmap b;
+            if (!all.TryGetValue(name, out b)) using (Bitmap f = new Bitmap("test/menu/" + name + ".jpg")) all[name] = b = new Bitmap(f, (int)(f.Width * size), (int)(f.Height * size));
+            b = new Bitmap(b); if (NoMore && At == "play") using (Graphics g = Graphics.FromImage(b)) g.FillRectangle(Brushes.Navy, 0, b.Height * .85f, b.Width * .3f, b.Height);
+            return b;
+        }
+        static bool Near(PointF p, double x, double y, double wide, double high) { return Math.Abs(p.X * 1920 - x) <= wide && Math.Abs(p.Y * 1040 - y) <= high; }
+        /// <summary>The real X swings when the mouse arrives, and loses the press of that moment.</summary>
+        PointF Over; public int Lost;
+        bool Swings(PointF p) { if (Math.Abs(p.X - Over.X) < .001 && Math.Abs(p.Y - Over.Y) < .001) return false; Over = p; Lost++; return true; }
+        public bool Press(PointF p)
+        {
+            if (++Presses > Stop) return false; if (At == "profile" && Near(p, 1193, 230, 12, 12) && Swings(p)) return true;
+            if (Deaf > 0) { Deaf--; return true; } if (Stuck && At == "character" && Near(p, 802, 660, 70, 60)) return true;
+            string to = At == "character" && Near(p, 960, 553, 20, 20) ? "play" : At == "play" && Near(p, 438, 988, 22, 22) ? "list" : (At == "play" || At == "profile") && Near(p, 230, 57, 14, 14) ? Journey ? "journey" : "character" : At == "list" && Near(p, 960, 777, 60, 16) ? "play"
+                : At == "journey" && Near(p, 764, 865, 40, 14) ? "character" : At == "character" && Near(p, 802, 660, 70, 60) ? "profile" : At == "profile" && Near(p, 1193, 230, 12, 12) ? "play" : null;
+            Is(to != null, true, "a press only on the right button: " + At + " " + p.X * 1920 + "," + p.Y * 1040); if (to != null) { At = to; Way.Add(to); } return true;
+        }
+        public bool Turn(PointF p, int n) { if (n == 0) { Over = p; return Presses < Stop; } Is(At == "list" && Near(p, 960, 530, 200, 180), true, "the wheel turns over the list"); Page = Math.Max(0, Math.Min(2, Page - n)); return Presses < Stop; }
+        public Trip Go(out bool done, Reader r) { Trip t = new Trip(new Hands { Look = Look, Press = Press, Turn = Turn, Rest = ms => Presses < Stop }, r); done = t.Go(); return t; }
+    }
+    /// <summary>A pretend game with pills, out of real pictures of the menus. What the pill page says comes from here, so that every pouch can be tried. It fails when anything but the right button is pressed, above all Use, Take in the pouch and Buy.</summary>
+    class Pouch
+    {
+        public class Pill { public string Kind, Grade; public double Times, Adds; public int Count; }
+        public string At = "play", Took = ""; public List<Pill> Pills = new List<Pill>(); public Running Qi = new Running(), Physique = new Running(); public int Presses, Stop = 999, Chosen = -1, Asked, Lines, Slow; public bool Bare, Stuck, Both; public bool Cauldron, NoBook, Deaf, Shop, Silent, Three, Lucky; public int Fog, Reads; string told; public Running Fortune = new Running { Times = 3, Left = TimeSpan.FromHours(1), Paused = true }; bool down; public int Looks, Blind = -9; public List<string> Way = new List<string>();
+        double scroll; string only; readonly double size; readonly Dictionary<string, Bitmap> all = new Dictionary<string, Bitmap>(); public PillPlan Plan = new PillPlan();
+        public Pouch(double size) { this.size = size; }
+        public Pouch Add(string kind, double times, double adds, int count, string grade = "Supreme") { Pills.Add(new Pill { Kind = kind, Times = times, Adds = adds, Count = count, Grade = grade }); return this; }
+        /// <summary>The real game says "A stronger pill is running" then, and its button is pale.</summary>
+        bool Weak(Pill c) { Running now = c.Kind == "Qi" ? Qi : Physique; return now.Left > TimeSpan.Zero && c.Times < now.Times; }
+        /// <summary>`Slow`: so many looks still show the game before the menu is there, as after the game has loaded.</summary>
+        /// <summary>`Blind`: at this look nothing can be read.</summary>
+        Bitmap Look() { Bitmap b; if (++Looks == Blind) return new Bitmap((int)(1920 * size), (int)(1040 * size)); if (At == "journey" && Slow > 0) { Slow--; using (Bitmap f = new Bitmap("test/menu/play.jpg")) return new Bitmap(f, (int)(f.Width * size), (int)(f.Height * size)); } string at = At == "three" ? down ? Lucky && Physique.Left <= TimeSpan.Zero ? "three free" : Thin ? Physique.Paused ? "three thin paused" : "three thin" : "three " + (Qi.Paused ? 0 : 1) + (Physique.Paused ? 0 : 1) + (Fortune.Paused ? 0 : 1) : "three top" : At; if (!all.TryGetValue(at, out b)) using (Bitmap f = new Bitmap("test/menu/" + at + ".jpg")) all[at] = b = new Bitmap(f, (int)(f.Width * size), (int)(f.Height * size)); return new Bitmap(b); }
+        static bool Near(PointF p, double x, double y, double wide, double high) { return Math.Abs(p.X * 1920 - x) <= wide && Math.Abs(p.Y * 1040 - y) <= high; }
+        List<int> Shown() { return Enumerable.Range(0, Pills.Count).Where(i => Pills[i].Count > 0 && (only == null || Pills[i].Kind == only)).ToList(); }
+        /// <summary>A small picture of a line: the same for the same pill and grade, and another one for each other.</summary>
+        static byte[] Art(string what) { byte[] b = new byte[3 * PillRow.IconSide * PillRow.IconSide]; new Random(what.Sum(c => c * 31) + what.Length).NextBytes(b); return b; }
+        double Y(int place) { return 512 + 64 * place - scroll; }
+        /// <summary>A refined pill for Physique that is weaker than the Fortune Pill.</summary>
+        bool Thin { get { return Lucky && Physique.Left > TimeSpan.Zero && Physique.Times < Fortune.Times; } }
+        PillPage Read(Bitmap b)
+        {
+            if (At != "pills" || Silent) return null; List<int> s = Shown(); bool top = scroll < 20; Pill c = Chosen < 0 || Pills[Chosen].Count == 0 ? null : Pills[Chosen]; Func<Running, Running> copy = r => top ? new Running { Times = r.Times, Left = r.Left, Paused = r.Paused } : null;
+            Func<Pill, PillRow> row = p => new PillRow { Kind = p.Kind, Times = p.Times, Adds = TimeSpan.FromMinutes(p.Adds), Count = p.Count, Icon = Bare ? null : Art(p.Kind + p.Grade) };
+            // The game shows only the strongest pill of a kind, also when that one is paused. So the Fortune Pill hides a weak refined one.
+            Func<Running, Running> shown = x => Lucky && (x.Left <= TimeSpan.Zero || x.Times <= Fortune.Times) ? Fortune : x;
+            return new PillPage { Qi = copy(shown(Qi)), Physique = copy(shown(Physique)), Chosen = c == null ? null : row(c), Grade = told = c == null ? null : ++Reads == Fog ? "?" : c.Grade, Take = c == null || Shop || Weak(c) ? (PointF?)null : new PointF(1247 / 1920f, 849 / 1040f),
+                Rows = Enumerable.Range(0, s.Count).Where(i => Y(i) > 420 && Y(i) < 850).Select(i => { PillRow r = row(Pills[s[i]]); r.At = new PointF(660 / 1920f, (float)(Y(i) / 1040)); return r; }).ToArray() };
+        }
+        /// <summary>With `Three` the list is sorted again after each press: what runs comes first, so the line is somewhere else then.</summary>
+        /// <summary>The list "Active Effects". One press on a pill that runs pauses it, and for one that is paused the game asks first.</summary>
+        static readonly string[] Lists = { "runs", "paused", "body", "none", "both" };
+        string List { get { return Three ? "three" : Both ? "both" : Qi.Paused ? Physique.Paused ? "none" : "paused" : Physique.Paused ? "body" : "runs"; } }
+        /// <summary>The real X swings when the mouse arrives, and loses the press of that moment.</summary>
+        PointF Over; public int Lost;
+        bool Swings(PointF p) { if (Math.Abs(p.X - Over.X) < .001 && Math.Abs(p.Y - Over.Y) < .001) return false; Over = p; Lost++; return true; }
+        bool Press(PointF p)
+        {
+            if (++Presses > Stop) return false; string to = null; if ((Near(p, 1487, 338, 12, 12) || At == "pouch" && Near(p, 1229, 191, 22, 22) || At == "bag" && Near(p, 1425, 328, 12, 12)) && Swings(p)) return true;
+            if (Near(p, 230, 57, 14, 14) && At == "play") to = "journey"; else if (At == "journey" && Near(p, 764, 865, 40, 14)) to = "character"; else if (At == "character" && Near(p, 961, 400, 50, 40)) { if (Stuck) return true; to = "bag misc"; } else if (At == "character" && Near(p, 960, 553, 20, 20)) to = "play";
+            else if (At == "bag misc" && Near(p, 985, 347, 10, 10)) to = "bag alchemy"; else if (At == "bag alchemy" && Near(p, 940, 345, 45, 12)) to = "bag"; else if (At == "bag" && Near(p, 1241, 742, 80, 20)) to = Cauldron ? "cauldron" : "pouch"; else if (At == "cauldron" && Near(p, 1713, 992, 45, 18)) { if (NoBook) return true; to = "book"; } else if (At == "cauldron" && Near(p, 177, 992, 100, 18)) to = "play"; else if (At == "bag" && Near(p, 1425, 328, 12, 12)) to = "play";
+            else if (At == "pouch" && Near(p, 803, 875, 130, 22)) to = "book"; else if (At == "pouch" && Near(p, 1229, 191, 22, 22)) to = "play"; else if (At == "book" && Near(p, 571, 308, 40, 12)) to = "pills"; else if (At == "book" && Near(p, 772, 308, 40, 12)) to = "garden"; else if ((At == "book" || At == "pills" || At == "garden") && Near(p, 1487, 338, 12, 12)) to = "play";
+            else if (At == "play" && Near(p, 438, 988, 22, 22)) to = List; else if (Lists.Contains(At) && Near(p, 960, 640, 150, 18)) { if (Qi.Paused) { to = "ask"; Asked++; } else { Qi.Paused = true; to = List; } }
+            else if (At == "three" && down && Thin && p.Y < .7) { Is(Near(p, 960, 417, 150, 18), true, "the line of the weak pill"); if (Physique.Paused) { to = "ask body"; Asked++; } else { Physique.Paused = true; to = List; } }
+            else if (At == "three" && down && Near(p, 960, 434, 150, 18)) { if (Qi.Paused) { to = "ask"; Asked++; } else { Qi.Paused = true; to = List; } }
+            else if (At == "three" && down && Near(p, 960, 501, 150, 18)) { if (Physique.Paused) { to = "ask body"; Asked++; } else { Physique.Paused = true; to = List; } }
+            else if (At == "three" && down && Near(p, 960, 567, 150, 18)) { if (Fortune.Paused) { to = "ask fortune"; Asked++; } else { Fortune.Paused = true; to = List; } }
+            else if (At == "ask fortune" && Near(p, 1055, 618, 45, 14)) { Fortune.Paused = false; to = List; } else if (At == "three" && Near(p, 960, 777, 60, 16)) to = "play";
+            else if (Lists.Contains(At) && Near(p, 960, 573, 150, 18)) { Is(Both, false, "a pill for both is not pressed"); if (Physique.Paused) { to = "ask body"; Asked++; } else { Physique.Paused = true; to = List; } }
+            else if (At == "ask" && Near(p, 1055, 618, 45, 14)) { Qi.Paused = false; to = List; } else if (At == "ask body" && Near(p, 1055, 618, 45, 14)) { Physique.Paused = false; to = List; } else if (Lists.Contains(At) && Near(p, 960, 777, 60, 16)) to = "play";
+            else if (At == "pills" && scroll < 20 && Near(p, 669, 461, 60, 14)) { only = "Qi"; return true; } else if (At == "pills" && scroll < 20 && Near(p, 820, 461, 60, 14)) { only = "Physique"; return true; }
+            else if (At == "pills" && Near(p, 660, 660, 200, 260))
+            {
+                List<int> s = Shown(); int i = Enumerable.Range(0, s.Count).Where(n => Math.Abs(Y(n) - p.Y * 1040) < 26).DefaultIfEmpty(-1).First(); Is(i >= 0, true, "a press on a line"); if (i >= 0) Chosen = s[i]; Lines++; return true;
+            }
+            else if (At == "pills" && Near(p, 1247, 849, 200, 22))
+            {
+                Is(!Shop && Chosen >= 0 && (Pills[Chosen].Grade == "Supreme" || Plan.Wishes.Lower && Pills[Chosen].Times < Pills.Where(x => x.Grade == "Supreme" && x.Kind == Pills[Chosen].Kind).Max(x => x.Times)), true, "Take only for a Supreme pill, or a weaker one when that is wanted"); Pill c = Pills[Chosen]; Is(told != "?", true, "Take only what it can read"); Is(Weak(c), false, "Take only when no stronger pill runs"); if (Deaf) return true; Running r = c.Kind == "Qi" ? Qi : Physique;
+                r.Left = Mixed(r, c.Times, TimeSpan.FromMinutes(c.Adds)); r.Times = Math.Max(r.Times, c.Times); if (r.Left > PillPlan.Full) r.Left = PillPlan.Full; c.Count--; Took += (Took == "" ? "" : " ") + c.Kind[0] + c.Times.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture); return true;
+            }
+            Is(to != null, true, "a press only on the right button: " + At + " " + p.X * 1920 + "," + p.Y * 1040); if (to != null) { if (to == "three" && At != "play") down = false; At = to; Way.Add(to); } return true;
+        }
+        bool Turn(PointF p, int n) { if (n == 0) { Over = p; return Presses < Stop; } if (At == "garden") Is(Near(p, 660, 700, 200, 170), true, "the wheel turns over the garden"); else if (At == "pills") { Is(Near(p, 660, 700, 200, 170), true, "the wheel turns over the pills"); scroll = Math.Max(0, Math.Min(Math.Max(0, Shown().Count * 64 - 300), scroll - 50 * n)); } else { Is((Lists.Contains(At) || At == "three") && Near(p, 960, 530, 200, 180), true, "the wheel turns over a list"); if (At == "three") down = n < 0; } return Presses < Stop; }
+        public GardenVisit Weed(Reader r, GardenPage page) { return new Trip(new Hands { Look = Look, Press = Press, Turn = Turn, Rest = ms => Presses < Stop }, r).Herbs(b => At == "garden" ? page : null); }
+        public PillVisit Go(string kind, Reader r) { return new Trip(new Hands { Look = Look, Press = Press, Turn = Turn, Rest = ms => Presses < Stop }, r).Visit(kind, Plan, Read); }
+        public static Running Runs(double times, double minutes, bool paused = false) { return new Running { Times = times, Left = TimeSpan.FromMinutes(minutes), Paused = paused }; }
+    }
+    /// <summary>A pretend game out of real pictures that were taken at another UI Scale of the game, 60 to 120 percent. The windows grow and shrink around the middle, each up to its own limit, and the letters do not shrink as much. It fails when anything but the right button is pressed.</summary>
+    class Scaled
+    {
+        public string At = "play"; public int Page; public bool Paused = true; public List<string> Way = new List<string>(); readonly string name; readonly double u; readonly Dictionary<string, Bitmap> all = new Dictionary<string, Bitmap>(); PointF Over; public PillPlan Plan = new PillPlan();
+        public Scaled(int percent) { name = "test/scale/" + percent + " "; u = percent / 100.0; }
+        /// <summary>Where the round button "+9 MORE" is, as measured in the pictures. At 120 percent the first square of the toolbar covers its right half.</summary>
+        static readonly Dictionary<int, int[]> Discs = new Dictionary<int, int[]> { { 60, new[] { 224, 1006, 16 } }, { 70, new[] { 312, 1003, 19 } }, { 80, new[] { 355, 998, 22 } }, { 90, new[] { 393, 995, 25 } }, { 110, new[] { 396, 983, 30 } }, { 120, new[] { 418, 979, 20 } } };
+        public Bitmap Look()
+        {
+            string at = At == "list" ? "list " + (Page + 1) + (Paused ? "" : " runs") : At; Bitmap b;
+            if (!all.TryGetValue(at, out b)) using (Bitmap f = new Bitmap(name + at.Replace(" runs", "") + ".jpg")) { all[at] = b = new Bitmap(f); if (at.EndsWith("runs")) Run(b); }
+            return new Bitmap(b);
+        }
+        /// <summary>The pill for Qi runs now: its red word is black.</summary>
+        void Run(Bitmap b)
+        {
+            int row = Row(b); if (row < 0) return;
+            for (int y = (int)(row - 27 * u); y < row + 27 * u; y++) for (int x = (int)(960 - 160 * u); x < 960 + 215 * u; x++) { Color c = b.GetPixel(x, y); int low = Math.Min(c.R, Math.Min(c.G, c.B)); b.SetPixel(x, y, Color.FromArgb(low, low, low)); }
+        }
+        /// <summary>The middle of the line with the violet icon.</summary>
+        int Row(Bitmap b)
+        {
+            List<int> rows = new List<int>(); for (int y = (int)(531 - 170 * u); y < 531 + 200 * u; y++) { int n = 0; for (int x = (int)(960 - 198 * u); x < 960 - 172 * u; x++) { Color c = b.GetPixel(x, y); if (c.B > c.R + 8 && c.B > c.G + 30) n++; } if (n > 8 * u && (rows.Count == 0 || y - rows[rows.Count - 1] < 4)) rows.Add(y); }
+            return rows.Count == 0 ? -1 : (rows[0] + rows[rows.Count - 1]) / 2;
+        }
+        bool Near(PointF p, double x, double y, double wide, double high, double most) { double s = Math.Min(u, most); return Math.Abs((p.X * 1920 - 960) / s + 960 - x) <= wide && Math.Abs((p.Y * 1040 - 531) / s + 531 - y) <= high; }
+        bool Press(PointF p)
+        {
+            double x = p.X * 1920, y = p.Y * 1040; string to = null; int[] d = Discs[(int)Math.Round(u * 100)];
+            if (At == "play") to = Math.Abs(x - 230) < 14 && Math.Abs(y - 57) < 14 ? "tabs" : (x - d[0]) * (x - d[0]) + (y - d[1]) * (y - d[1]) < d[2] * d[2] ? "list" : null;
+            else if (At == "tabs") to = Near(p, 764, 865, 40, 14, 9) ? "menu" : null;
+            else if (At == "menu") to = Near(p, 961, 400, 50, 40, 9) ? "bag" : Near(p, 802, 670, 60, 50, 9) ? "profile" : Near(p, 960, 553, 20, 20, 9) ? "play" : null;
+            else if (At == "bag") to = Near(p, 1243, 752, 80, 18, 1.058) ? "pouch" : Near(p, 1425, 338, 13, 13, 1.058) ? "play" : null;
+            else if (At == "pouch") to = Near(p, 803, 876, 120, 20, 1.045) ? "book" : Near(p, 1229, 191, 20, 20, 1.045) ? "play" : null;
+            else if (At == "book") to = Near(p, 571, 308, 36, 12, 1.07) ? "pills" : Near(p, 772, 308, 36, 12, 1.07) ? "garden" : Near(p, 1487, 338, 13, 13, 1.07) ? "play" : null;
+            else if (At == "pills" || At == "garden") to = Near(p, 1487, 338, 13, 13, 1.07) ? "play" : At == "pills" && Near(p, 669, 461, 60, 14, 1.07) ? "pills" : null;
+            else if (At == "profile") to = Near(p, 1193, 230, 13, 13, 1.068) ? "play" : null;
+            else if (At == "ask") { to = Near(p, 1055, 616, 45, 14, 9) ? "list" : null; if (to != null) Paused = false; }
+            else if (At == "list") { int row; using (Bitmap b = Look()) row = Row(b); to = Near(p, 960, 777, 60, 16, 9) ? "play" : row > 0 && Paused && Math.Abs(y - row) < 24 * u && Math.Abs(x - 960) < 170 * u ? "ask" : null; }
+            // An X on a tassel swings when the mouse arrives, and the game loses the press of that moment.
+            if (to == "play" && At != "list" && At != "menu" && (Math.Abs(p.X - Over.X) > .001 || Math.Abs(p.Y - Over.Y) > .001)) { Over = p; return true; }
+            Is(to != null, true, "a press only on the right button: " + u + " " + At + " " + x + "," + y); if (to != null) { At = to; Way.Add(to); } return true;
+        }
+        bool Turn(PointF p, int n) { if (n == 0) { Over = p; return true; } Is(At == "list" ? Near(p, 960, 530, 200, 180, 9) : (At == "pills" || At == "garden") && Near(p, 660, 700, 200, 170, 1.07), true, "the wheel turns over a list"); if (At == "list") Page = Math.Max(0, Math.Min(2, Page - n)); return true; }
+        public Hands Hands { get { return new Hands { Look = Look, Press = Press, Turn = Turn, Rest = ms => true }; } }
+    }
+    static void Scales(int percent)
+    {
+        Reader r = new Quick(); double u = percent / 100.0; string what = " at " + percent + " percent"; bool done;
+        using (Bitmap b = new Scaled(percent).Look())
+        {
+            Square p = Toolbar.Find(b, "Physique"), q = Toolbar.Find(b, "Qi"); Is(p.Is, percent == 90 ? Training.On : Training.Off, "Physique trains only in the picture of 90 percent" + what); Is(q.Is, Training.Off, "Qi does not" + what);
+            Is(Math.Abs(p.At.X - (960 - 396 * u)) < 8 && Math.Abs(p.At.Y - (1040 - 40 * u)) < 8, true, "where" + what + ": " + p.At);
+        }
+        foreach (string f in Directory.GetFiles("test/toolbar", "*.png")) using (Bitmap p = new Bitmap(f)) using (Bitmap b = new Bitmap(1920, 1008, System.Drawing.Imaging.PixelFormat.Format32bppRgb))
+        {
+            using (Graphics g = Graphics.FromImage(b)) { g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic; g.Clear(Color.FromArgb(90, 80, 120)); g.DrawImage(p, new Rectangle((int)(960 - 480 * u), 1008 - (int)(198 * u), (int)(960 * u), (int)(198 * u)), 0, 0, 960, 198, GraphicsUnit.Pixel); }
+            string[] name = Path.GetFileNameWithoutExtension(f).Split(' '); for (int n = 0; n < 2; n++) Is(Toolbar.Find(b, n == 0 ? "Physique" : "Qi").Is, name[n] == "idle" ? Training.Off : name[n] == "active" ? Training.On : Training.Unknown, (n == 0 ? "Physique" : "Qi") + " in " + Path.GetFileName(f) + what);
+        }
+        // The status card.
+        Scaled s = new Scaled(percent); Trip t = new Trip(s.Hands, r); done = t.Go(); Is(done, true, "the trip ends well" + what); Is(string.Join(" ", s.Way), "list play tabs menu profile play", "the way" + what);
+        int hidden = 0; string got = t.Boosts == null ? "none" : string.Join(", ", t.Boosts.Select(b => b.Name + (b.Paused ? " paused" : ""))); foreach (string name in new[] { "Mandate of Heaven", "Admin Abuse: 1.5x Gains", "Refined Body Pill paused", "Refined Qi Pill paused", "Fortune Pill paused", "Mystic Pill paused" }) if (percent < 80 && !got.Contains(name)) hidden++; else Is(got.Contains(name), true, name + " is in the list" + what + ": " + got);
+        Is(t.Stats != null && Math.Abs(t.Stats.Width - 650 * Math.Min(u, 1.068)) < 20, true, "a picture of the profile" + what + (t.Stats == null ? "" : ": " + t.Stats.Size)); if (t.Stats != null) t.Stats.Dispose();
+        // In a small list a line may be left out. Then Auto Pills must know that the list is not whole, and do nothing.
+        s = new Scaled(percent) { Paused = true }; s.Plan.Wishes = new PillWishes { Boosts = true }; PillVisit sure = new Trip(s.Hands, r).Visit("Qi", s.Plan, b => null); Is(sure != null && sure.Unread == hidden > 0, true, "an incomplete list is known as such" + what + ": " + hidden + " left out, unread " + (sure == null ? "?" : sure.Unread.ToString())); Is(s.Paused && !s.Way.Contains("ask") || hidden == 0, true, "and nothing is pressed for it" + what);
+        // The way to the pills, and back to the list to let the pill go on.
+        s = new Scaled(percent); Func<Bitmap, PillPage> page = b => s.At != "pills" ? null : new PillPage { Qi = new Running { Times = 7.75, Left = TimeSpan.FromMinutes(220), Paused = s.Paused }, Rows = new PillRow[0] };
+        PillVisit v = new Trip(s.Hands, r).Visit("Qi", s.Plan, page); Is(v != null && v.Now != null && !v.Now.Paused && !s.Paused, true, "the pill goes on" + what); Is(string.Join(" ", s.Way), "tabs menu bag pouch book pills pills play list ask list play", "the way to the pills" + what);
+        s = new Scaled(percent) { Paused = false }; v = new Trip(s.Hands, r).Visit("Qi", s.Plan, page); Is(v != null && v.Now != null && !v.Now.Paused, true, "it runs already" + what); Is(string.Join(" ", s.Way), "tabs menu bag pouch book pills pills play", "nothing is pressed then" + what);
+        // The garden.
+        s = new Scaled(percent); GardenVisit h = new Trip(s.Hands, r).Herbs(b => s.At == "garden" ? GardenReader.Read(r, b) : null); Is(h != null && h.Page != null && h.Page.Ready == 10, true, "the garden" + what); Is(string.Join(" ", s.Way), "tabs menu bag pouch book garden play", "the way to the garden" + what);
+    }
+
+    /// <summary>Reads each picture only once, for a test that shows the same ones over and over.</summary>
+    class Quick : Reader
+    {
+        readonly Dictionary<string, List<Word>> known = new Dictionary<string, List<Word>>();
+        public override List<Word> Words(Bitmap b)
+        {
+            System.Drawing.Imaging.BitmapData d = b.LockBits(new Rectangle(0, 0, b.Width, b.Height), System.Drawing.Imaging.ImageLockMode.ReadOnly, System.Drawing.Imaging.PixelFormat.Format32bppRgb); byte[] all = new byte[4 * b.Width * b.Height]; System.Runtime.InteropServices.Marshal.Copy(d.Scan0, all, 0, all.Length); b.UnlockBits(d);
+            string key = b.Size.ToString(); using (var sum = System.Security.Cryptography.MD5.Create()) key += Convert.ToBase64String(sum.ComputeHash(all)); List<Word> w; if (!known.TryGetValue(key, out w)) known[key] = w = base.Words(b);
+            return w.Select(x => new Word { Text = x.Text, At = x.At }).ToList();
+        }
+    }
+    static Pouch g_;
+    static void Pouches(string part)
+    {
+        Reader r = new Quick(); PillVisit v; Pouch g; Func<double, Pouch> mine = size => new Pouch(size).Add("Qi", 10, 37.5, 3).Add("Physique", 10, 31.5, 2).Add("Physique", 9.1, 45, 4).Add("Physique", 9.1, 37.5, 4).Add("Qi", 9.1, 37.5, 4).Add("Physique", 9.1, 30, 6).Add("Qi", 9.1, 30, 36).Add("Qi", 7.75, 45, 3).Add("Qi", 12, 60, 5, "Primordial").Add("Qi", 3, 30, 5, "Heaven");
+        string there = "journey character bag misc bag alchemy bag pouch book pills play";
+        if (part == "stops")
+        {
+            g = mine(1); g.Deaf = true; v = g.Go("Qi", r); Is(v.Refused + g.Took, "True", "the game does not take it: it stops at once"); Is(g.At, "play", "closed");
+            g = mine(1); g.Shop = true; v = g.Go("Qi", r); Is(v.Now == null && g.Took == "", true, "no button Take, no press"); g = mine(1); g.Silent = true; v = g.Go("Qi", r); Is(v.Now == null && g.At == "play", true, "the page cannot be read: closed again");
+            for (int n = 2; n < 14; n += 3) { g = mine(1); g.Stop = n; Is(g.Go("Qi", r), null, "the user comes back at press " + n); Is(g.Presses <= n + 1, true, "nothing is pressed after that"); }
+            return;
+        }
+        if (part == "empty" || part == "weak")
+        {
+            // Seen on 2026-12-26: when the refined pill is over, the page says "Physique x3.00 3999:07 paused". That is the Fortune Pill, and a new round begins.
+            Func<double, bool, Pouch> lucky = (minutes, paused) => { Pouch p = mine(1); p.Lucky = p.Three = true; p.Qi = Pouch.Runs(7.75, 220, true); p.Fortune = Pouch.Runs(3, minutes, paused); return p; }; Func<Pouch, int> looks = p => p.Way.Count(x => x == "three");
+            if (part == "empty")
+            {
+                g = mine(1); v = g.Go("Physique", r); string round = g.Took, runs = v.Now.Times + " " + v.Now.Left; Is(round.StartsWith("P9.1 P9.1"), true, "a whole round without the Fortune Pill: " + round);
+                g = lucky(3999, true); v = g.Go("Physique", r); Is(g.Took, round, "the Fortune Pill has days left"); Is(looks(g) + " " + g.At, "1 play", "one look at the list"); Is(v.Now.Times + " " + v.Now.Left + v.Refused, runs + "False", "what runs then");
+                g = lucky(3999, false); v = g.Go("Physique", r); Is(g.Took + g.Fortune.Paused, round + "False", "it runs meanwhile, and is left alone");
+                g = lucky(130, true); v = g.Go("Physique", r); Is(g.Took, round, "the Fortune Pill has two hours left"); Is(looks(g) + " " + g.At, "1 play", "one look at the list then too");
+                g = lucky(3999, true); g.Pills.RemoveAll(x => x.Kind == "Physique"); v = g.Go("Physique", r); Is(v.Now.Times + " " + v.Wait + v.Refused, "0 False", "no pills of this kind, none runs");
+                g = lucky(3999, true); g.Deaf = true; v = g.Go("Physique", r); Is(v.Refused + g.Took, "True", "a press that does nothing is noticed, also with days left");
+                g = lucky(3999, false); g.Qi = new Running(); g.Physique = Pouch.Runs(10, 200); v = g.Go("Physique", r); Is(v.Rested == null && looks(g) == 0, true, "it is no pill of the other kind either");
+                return;
+            }
+            // The weak refined pill of 2.35x does not show on the page while the Fortune Pill is there. The number of pills tells that it was taken, and the list how long it lasts.
+            Func<Pouch, Pouch> low = p => { p.Plan.Wishes.Lower = true; return p.Add("Physique", 2.35, 10, 3, "Heaven").Add("Physique", 2, 10, 1, "Earth"); };
+            g = low(mine(1)); g.Go("Physique", r); string all = g.Took; Is(all.StartsWith("P2.0 P2.4 P2.4 P2.4 P9.1"), true, "a round with weak ones: " + all);
+            g = low(lucky(3999, true)); v = g.Go("Physique", r); Is(g.Took + v.Refused, all + "False", "the same behind the Fortune Pill"); Is(looks(g), 1, "with one look at the list");
+            g = low(lucky(3999, true)); g.Deaf = true; v = g.Go("Physique", r); Is(g.Took + v.Refused, "True", "a weak one that is not taken is noticed");
+            // A refined pill of x3.00, just as many times as the Fortune Pill.
+            Func<Pouch, Pouch> same = p => { p.Plan.Wishes.Lower = true; return p.Add("Physique", 3, 12.5, 2, "Sovereign"); }; g = same(mine(1)); g.Go("Physique", r); string equal = g.Took; Is(equal.StartsWith("P3.0 P3.0 P9.1"), true, "a round with x3.00: " + equal);
+            foreach (double minutes in new[] { 3999.0, 130 }) { g = same(lucky(minutes, true)); v = g.Go("Physique", r); Is(g.Took + v.Refused, equal + "False", "the same beside a Fortune Pill of " + minutes + " minutes"); }
+            Func<Pouch, Pouch> on = p => { p.Physique = Pouch.Runs(2.35, 7.5); return p; }; g = on(low(mine(1))); v = g.Go("Physique", r); string more = g.Took, left = v.Now.Times + " " + v.Now.Left; Is(more.StartsWith("P2.4 P2.4 P2.4 P9.1"), true, "one works already: " + more);
+            g = on(low(lucky(3999, true))); v = g.Go("Physique", r); Is(g.Took + v.Refused, more + "False", "the same behind the Fortune Pill, the list knows its time"); Is(v.Now.Times + " " + v.Now.Left, left, "what runs then");
+            g = on(low(lucky(3999, true))); g.Physique.Paused = true; v = g.Go("Physique", r); Is(g.Took + v.Refused + g.Physique.Paused, "FalseFalse", "a paused one has no time in the list, so it only goes on"); Is(v.Wait != null && v.Wait <= TimeSpan.FromMinutes(1), true, "and soon there is another look"); v = g.Go("Physique", r); Is(g.Took, more, "then the round goes on");
+            return;
+        }
+        if (part == "other")
+        {
+            // Only the pills of what is trained run. Those of the other kind wait, so that their time is not lost.
+            Func<bool, bool, Pouch> two = (qi, body) => new Pouch(1) { Qi = Pouch.Runs(7.75, 153.5, qi), Physique = Pouch.Runs(10, 17, body) };
+            g = null; v = null; Func<string> state = () => g.Qi.Paused + " " + g.Physique.Paused + " " + g.At + " " + (v.Rested == null ? "nothing" : v.Rested.Times + " " + v.Rested.Left.TotalMinutes);
+            g = two(false, false); v = g.Go("Qi", r); Is(state(), "False True play 10 17", "Qi: the one for Physique is paused"); Is(string.Join(" ", g.Way), there + " runs body play", "with one press");
+            g = two(false, false); v = g.Go("Physique", r); Is(state(), "True False play 7.75 153.5", "Physique: the one for Qi is paused");
+            g = two(true, false); v = g.Go("Qi", r); Is(state(), "False True play 10 17", "the user went over to Qi: one goes on, the other one rests"); Is(string.Join(" ", g.Way), there + " paused ask runs body play", "in one visit"); Is(v.Now.Paused, false, "it runs");
+            g = two(false, true); v = g.Go("Physique", r); Is(state(), "True False play 7.75 153.5", "and over to Physique"); Is(string.Join(" ", g.Way), there + " body ask body runs paused play", "in one visit");
+            g = two(false, true); v = g.Go("Qi", r); Is(state(), "False True play nothing", "it is paused already"); Is(string.Join(" ", g.Way), there, "the list stays closed");
+            g = two(false, false); g.Both = true; v = g.Go("Qi", r); Is(state(), "False False play nothing", "a pill for both is left alone");
+            g = two(false, false); g.Physique = new Running(); v = g.Go("Qi", r); Is(state(), "False False play nothing", "there is no other one"); Is(string.Join(" ", g.Way), there, "the list stays closed then too");
+            for (int n = 10; n < 13; n++) { g = two(false, false); g.Stop = n; Is(g.Go("Qi", r), null, "the user comes back at press " + n); Is(g.Presses <= n + 1, true, "nothing is pressed after that"); }
+            return;
+        }
+        if (part == "lower" || part == "sleep")
+        {
+            g = mine(1); if (part == "sleep") { g.Plan.Wishes.Sleep = true; g.Qi = Pouch.Runs(7.75, 202); v = g.Go("Qi", r); Is(g.Took + " " + v.Rests, "Q9.1 True", "the next strongest on top, not 10x"); g = new Pouch(1).Add("Qi", 10, 37.5, 3); g.Plan.Wishes.Sleep = true; v = g.Go("Qi", r); Is(g.Took + v.Kept + v.Refused, "TrueFalse", "only 10x ones: kept"); return; }
+            g = new Pouch(1).Add("Qi", 10, 37.5, 3).Add("Qi", 9.1, 30, 1).Add("Qi", 5.85, 45, 2, "Heaven").Add("Qi", 3, 30, 2, "Heaven").Add("Qi", 12, 60, 5, "Primordial"); g.Plan.Wishes.Lower = true; v = g.Go("Qi", r); Is(g.Took + " " + v.Refused, "Q3.0 Q3.0 Q5.9 Q5.9 Q9.1 Q10.0 Q10.0 False", "the weak ones first, then two strong ones"); Is(v.Rests + " " + g.Qi.Times + " " + (int)g.Qi.Left.TotalMinutes, "True 10 163", "the time of the weak ones counts less");
+            g = new Pouch(1).Add("Qi", 5.85, 45, 2, "Heaven").Add("Qi", 3, 30, 2, "Heaven"); g.Plan.Wishes.Lower = true; v = g.Go("Qi", r); Is(g.Took + v.Wait, "", "no Supreme one: the weak ones stay"); return;
+        }
+        if (part == "boosts" || part == "fortune")
+        {
+            // The long list, which has to be scrolled: Mandate of Heaven at its top, the pills below.
+            Func<bool, bool, bool, Pouch> three = (qi, body, luck) => { Pouch p = new Pouch(1) { Three = true, Qi = Pouch.Runs(7.75, 225, !qi), Physique = Pouch.Runs(10, 225, !body) }.Add("Qi", 10, 37.5, 3).Add("Qi", 7.75, 45, 3); p.Fortune.Paused = !luck; return p; }; v = null; Func<string> state = () => (v == null ? "null" : !g_.Qi.Paused + " " + !g_.Physique.Paused + " " + !g_.Fortune.Paused + " " + g_.At + " " + g_.Took + "/" + string.Join(",", v.Missing) + (v.Held ? " held" : "") + (v.Glanced ? " glance" : "") + (v.Fortune == null ? "" : " fortune " + v.Fortune)); PillWishes heaven = new PillWishes { Boosts = true, Server = false, Blessing = false, Territory = false }, server = new PillWishes { Boosts = true, Mandate = false, Blessing = false, Territory = false };
+            if (part == "boosts")
+            {
+                g_ = three(true, false, false); g_.Plan.Wishes = heaven; g_.Plan.Glance = true; v = g_.Go("Qi", r); Is(state(), "True False False play / glance", "the boost is there: nothing to do"); Is(string.Join(" ", g_.Way), "three play", "only one look at the list"); Is(v.Look, TimeSpan.FromMinutes(30), "when it looks again");
+                g_ = three(true, false, false); g_.Plan.Wishes = server; g_.Plan.Glance = true; v = g_.Go("Qi", r); Is(state(), "False False False play /Server 2x Qi held", "the boost is gone: the pill rests, nothing is taken");
+                g_ = three(false, false, false); g_.Plan.Wishes = server; v = g_.Go("Qi", r); Is(state(), "False False False play /Server 2x Qi", "still gone"); Is(string.Join(" ", g_.Way), "three play", "nothing is pressed");
+                g_ = three(false, false, false); g_.Plan.Wishes = heaven; g_.Qi.Left = TimeSpan.FromMinutes(170); v = g_.Go("Qi", r); Is(state(), "True False False play Q7.8 Q10.0/", "it is back: pills are taken, and the pill runs");
+                g_ = three(false, true, false); g_.Plan.Wishes = heaven; v = g_.Go("Qi", r); Is(state(), "True False False play Q10.0/", "the other one rests"); g_ = three(true, false, false); g_.Plan.Wishes = server; g_.Blind = 2; v = g_.Go("Qi", r); Is(state().StartsWith("False False False play"), true, "one bad look: " + state());
+                for (int n = 1; n < 4; n++) { g_ = three(true, false, false); g_.Plan.Wishes = server; g_.Stop = n; Is(g_.Go("Qi", r), null, "the user comes back at press " + n); Is(g_.Presses <= n + 1, true, "nothing is pressed after that"); }
+                return;
+            }
+            g_ = three(true, false, true); g_.Plan.Wishes = new PillWishes { Fortune = true }; v = g_.Go("Qi", r); Is(state(), "True False False play Q10.0/ fortune False", "a Qi pill runs: the Fortune Pill rests"); g_ = three(true, false, false); g_.Plan.Wishes = new PillWishes { Fortune = true }; v = g_.Go("Qi", r); Is(state(), "True False False play Q10.0/", "it rests already");
+            g_ = three(true, false, false); g_.Plan.Wishes = server; g_.Plan.Wishes.Fortune = true; v = g_.Go("Qi", r); Is(state(), "False False True play /Server 2x Qi held fortune True", "no boost: the Qi pill rests and the Fortune Pill runs");
+            g_ = new Pouch(1) { Three = true }; g_.Qi.Paused = g_.Physique.Paused = true; g_.Qi.Times = 0; g_.Plan.Wishes = new PillWishes { Fortune = true }; v = g_.Go("Qi", r); Is(!g_.Fortune.Paused + " " + v.Fortune + " " + g_.At, "True True play", "no pills at all: the Fortune Pill runs");
+            g_ = new Pouch(1) { Qi = Pouch.Runs(7.75, 200) }; g_.Plan.Wishes = new PillWishes { Fortune = true }; v = g_.Go("Qi", r); Is(v != null && v.Fortune == null && g_.At == "play", true, "no whole line of a Fortune Pill: left alone"); return;
+        }
+        if (part.StartsWith("blind"))
+        {
+            // Now and then one look cannot be read. That must not end the visit, or leave a menu open.
+            int from = int.Parse(part.Substring(5)), all = 0;
+            for (int k = from; k == from || k <= all; k += 8)
+            {
+                g = new Pouch(1).Add("Qi", 7.75, 45, 1).Add("Physique", 10, 30, 1); g.Qi = Pouch.Runs(7.75, 170, true); g.Physique = Pouch.Runs(10, 17); g.Blind = k; v = g.Go("Qi", r); all = Math.Max(all, g.Looks);
+                Is(g.Took + " " + g.Qi.Paused + " " + g.Physique.Paused + " " + g.At, "Q7.8 False True play", "one bad look, number " + k);
+            }
+            Is(all > 20, true, "the whole way: " + all); return;
+        }
+        if (part == "fog" || part == "foglower" || part == "sure")
+        {
+            // One look at which the grade cannot be read changes nothing.
+            if (part != "sure")
+            {
+                bool lower = part == "foglower";
+                Func<Pouch> some = () => { Pouch p = new Pouch(1).Add("Physique", 9.1, 45, 3).Add("Physique", 5.85, 45, 2, "Heaven"); p.Plan.Wishes.Lower = lower; return p; }; g = some(); g.Go("Physique", r); string clear = g.Took; int reads = g.Reads, bad = 0;
+                for (int k = 1; k <= reads; k++) { g = some(); g.Fog = k; v = g.Go("Physique", r); if (g.Took != clear && bad++ == 0) Console.WriteLine("look " + k + ": " + g.Took); } Is(bad + " " + (reads > 10), "0 True", "one look without a grade, lower ones " + lower + ": " + clear); return;
+            }
+            // A grade that the app cannot read is left out, and the round goes on.
+            foreach (bool lower in new[] { false, true }) { g = mine(1); g.Plan.Wishes.Lower = lower; g.Go("Physique", r); string known = g.Took; g = mine(1).Add("Physique", 3.85, 15, 1, "?"); g.Plan.Wishes.Lower = lower; v = g.Go("Physique", r); Is(g.Took + v.Refused, known + "False", "an unknown grade, lower ones " + lower); }
+            // The game does not react: the old time alone is no proof that it took the pill.
+            g = new Pouch(1).Add("Physique", 10, 37.5, 2); g.Physique = Pouch.Runs(7.75, 225); g.Deaf = true; v = g.Go("Physique", r); Is(v.Refused + " " + v.Took, "True 0", "7.75x for 3:45 and a 10x that the game does not take");
+            // What the message says about the next one.
+            g = new Pouch(1).Add("Physique", 9.1, 30, 2); v = g.Go("Physique", r); string card = Notice.Pills("Physique", v, false, ""); Is(card.Contains("Your pouch has no more of them.") && !card.Contains("One of the strongest"), true, "the pouch is empty after that: " + card);
+            g = new Pouch(1).Add("Physique", 9.1, 30, 36).Add("Physique", 3.85, 15, 1, "?"); g.Plan.Wishes.Lower = true; g.Physique = Pouch.Runs(2.35, 10); g.Go("Physique", r); Is(g.Took, "P9.1 P9.1 P9.1 P9.1 P9.1 P9.1 P9.1", "an unknown one does not make it a round with weak ones");
+            return;
+        }
+        if (part == "many")
+        {
+            // A real pouch has many weak pills. One look at each kind of picture is enough, not one at each pill.
+            Func<Pouch> full = () => new Pouch(1).Add("Qi", 10, 37.5, 3).Add("Qi", 9.1, 30, 36).Add("Qi", 7.25, 30, 3).Add("Qi", 5.85, 34.5, 1, "Heaven").Add("Qi", 4.6, 40.5, 1, "Heaven").Add("Qi", 3.05, 12, 1, "Heaven").Add("Qi", 2.35, 12, 1, "Heaven").Add("Qi", 2.35, 10, 1, "Heaven").Add("Qi", 1.9, 10, 1, "Heaven");
+            g = full(); v = g.Go("Qi", r); Is(g.Took, "Q7.3 Q7.3 Q7.3 Q9.1 Q9.1 Q9.1 Q9.1 Q9.1 Q10.0", "the weakest Supreme ones out of many"); Is(g.Lines <= 5, true, "without a look at each weak pill: " + g.Lines);
+            g = full(); g.Bare = true; v = g.Go("Qi", r); Is(g.Took, "Q7.3 Q7.3 Q7.3 Q9.1 Q9.1 Q9.1 Q9.1 Q9.1 Q10.0", "the same without clear pictures"); Is(g.Lines >= 8, true, "then each one is looked at: " + g.Lines);
+            g = full(); g.Qi = Pouch.Runs(7.75, 153.5); v = g.Go("Qi", r); Is(g.Took + " " + v.Refused, "Q9.1 Q9.1 Q9.1 Q10.0 False", "7.75x runs, so 7.25x is too weak, as in the user's game"); Is(g.Lines <= 3, true, "and is not looked at: " + g.Lines);
+            return;
+        }
+        if (part != "") { double size = int.Parse(part) / 100.0; g = mine(size); g.Qi = Pouch.Runs(7.75, 153.5, true); v = g.Go("Qi", r); Is(string.Join(" ", g.Way), there + " paused ask runs play", "the way, and the paused pill runs again, at size " + size); Is(g.Took + " " + (v == null || v.Now == null ? "" : v.Now.Paused.ToString()), "Q7.8 Q9.1 Q9.1 False", "the weakest ones at size " + size);
+            g = new Pouch(size); g.Qi = Pouch.Runs(7.75, 153.5); g.Physique = Pouch.Runs(10, 17); v = g.Go("Qi", r); Is(g.Qi.Paused + " " + g.Physique.Paused + " " + g.At, "False True play", "the pill for Physique rests at size " + size); return; }
+        g = mine(1); v = g.Go("Qi", r); Is(g.Took, "Q7.8 Q7.8 Q7.8 Q9.1 Q9.1 Q9.1 Q10.0", "an empty round, only Supreme ones for Qi"); Is(v.Now.Left.TotalMinutes + " " + v.Took + " " + v.Wait, "219.75 7 03:39:45", "the best one ends it"); Is(string.Join(" ", g.Way), there, "nothing is paused, so the list stays closed");
+        { Pouch full = mine(1); full.Qi = Pouch.Runs(9.1, 230); v = full.Go("Qi", r); Is(full.Took + " " + v.Wait, " 00:05:01", "nearly full: the best one has to wait until it fits"); full.Qi.Left = TimeSpan.FromMinutes(200); v = full.Go("Qi", r); Is(full.Took + " " + v.Wait, "Q10.0 03:37:30", "then the best one"); } g.Took = ""; g.Qi.Left = TimeSpan.FromMinutes(50); v = g.Go("Qi", r); Is(g.Took + " " + v.Wait, " 00:50:00", "and nothing until it ran out"); g.Qi = new Running(); v = g.Go("Qi", r); Is(g.Took, "Q9.1 Q9.1 Q9.1 Q9.1 Q9.1 Q9.1 Q9.1 Q10.0", "from the beginning, now with half an hour each");
+        g = mine(1); v = g.Go("Physique", r); Is(g.Took.Contains("Q") || !g.Took.StartsWith("P9.1 P9.1"), false, "for Physique only pills for Physique: " + g.Took);
+        g = new Pouch(1).Add("Qi", 12, 60, 5, "Primordial"); v = g.Go("Qi", r); Is(g.Took + v.Wait + v.Refused, "False", "no Supreme pill, nothing is taken"); Is(g.At, "play", "and all is closed");
+    }
+
+    /// <summary>The herb timer: its clock, its messages and the way to the garden.</summary>
+    static void Gardens()
+    {
+        Func<int, int, double[], GardenPage> page = (growing, ready, minutes) => new GardenPage { Growing = growing, Ready = ready, Times = minutes.Select(TimeSpan.FromMinutes).ToArray() };
+        DateTime d = new DateTime(2026, 1, 1, 8, 0, 0), one; DateTime? next; Herbs h = new Herbs(); Is(h.Due(d, true) || h.Words(d) != "" || h.About(d) != null, false, "off at first"); h.Set(true); Is(h.Due(d, true), true, "looks soon"); Is(h.Due(d, false), false, "not while someone types"); Is(h.Words(d), "WAITING", "waits"); Is(h.About(d), null, "nothing known yet");
+        h.Played(d); Is(h.Due(d.AddSeconds(9), true), false, "not right after playing"); string s = h.Done(d, page(3, 0, new[] { 431.0, 431.1, 432 })); Is(s != null && s.Contains("Herb Timer Started") && s.Contains("3 herbs are growing.") && s.Contains("**Ready:** <t:") && !s.Contains("First"), true, "the new timer: " + s);
+        Is(h.Words(d), "READY IN 7:11", "how long"); Is(h.About(d), "🌱 **3 growing**: ready in 7 h 11 min", "for the status card"); Is(h.Due(d.AddMinutes(59), true), false, "once an hour"); Is(h.Due(d.AddMinutes(61), true), true, "then again"); Is(h.Done(d.AddMinutes(60), page(3, 0, new[] { 371.0, 371.1, 372 })), null, "the same timer: no new message");
+        Is(h.Done(d.AddMinutes(60), page(3, 0, new[] { 300.0, 300.1, 301 })) != null, true, "dew made it faster: a new timer"); one = d.AddMinutes(60); Is(h.Ring(one.AddMinutes(300.5), out next), false, "waits for the ones that are ready within some minutes"); Is(h.Ring(one.AddMinutes(301), out next) && next == null, true, "all are ready"); Is(h.Ring(one.AddMinutes(302), out next), false, "said once"); Is(h.Words(one.AddMinutes(302)), "HARVEST NOW", "until they are harvested"); Is(h.Due(one.AddMinutes(312), true), true, "looks soon after it");
+        Is(h.Done(one.AddMinutes(312), page(0, 3, new double[0])), null, "still there"); Is(h.Ring(one.AddMinutes(313), out next), false, "and not said twice"); Is(h.About(one), "🌿 **Ready to harvest**", "on the card"); h.Done(one.AddMinutes(400), page(0, 0, new double[0])); Is(h.Words(one), "NOTHING PLANTED", "harvested"); Is(h.About(one), "⚪ Nothing planted", "on the card");
+        h.Done(d, page(2, 0, new[] { 10.0, 60 })); Is(h.About(d), "🌱 **2 growing**: the first in 10 min", "two times"); Is(h.Ring(d.AddMinutes(10), out next) && next == d.AddMinutes(60), true, "some are ready, and when the rest is"); Is(h.Ring(d.AddMinutes(60), out next) && next == null, true, "then the rest");
+        h.Set(false); h.Set(true); Is(h.Done(d, page(0, 2, new double[0])), null, "ready already"); Is(h.Ring(d, out next), true, "says so at once"); h.Set(false); h.Set(true); h.Done(d, null); Is(h.Words(d), "CANNOT READ", "not read"); Is(h.Due(d.AddMinutes(11), true), true, "again soon"); h.Done(d, null); h.Done(d, null); Is(h.Due(d.AddMinutes(11), true), false, "but not for ever"); h.Set(false); h.Set(true); h.Done(d, page(2, 0, new double[0])); Is(h.Words(d), "CANNOT READ", "times that were not clear"); h.Later(d); Is(h.Due(d.AddMinutes(1), true), true, "the user came back: in a minute");
+
+        // What the messages say.
+        PillVisit v = new PillVisit { Now = Pouch.Runs(9.1, 225), Taken = { 7.75, 7.75, 9.1 }, Wait = TimeSpan.FromMinutes(22.5) }; Func<PillVisit, bool, string> say = (x, told) => Notice.Pills("Qi", x, told, "77") ?? "";
+        Is(say(v, false).Contains("💊 Took 3 Qi Pills") && say(v, false).Contains("**Taken:** 2 of 7.75x, 1 of 9.1x\\n**Now active:** 9.1x Qi, 3 h 45 min left\\n**Next:** One of the strongest, in 22 min.") && !say(v, false).Contains("<@77>"), true, "taken: " + say(v, false));
+        v.Rests = true; Is(say(v, false).Contains("**Next:** Nothing until it runs out. Then I start again."), true, "the round is full"); v = new PillVisit { Now = Pouch.Runs(9.1, 225), Wait = TimeSpan.FromMinutes(3) }; Is(say(v, false), "", "nothing taken, nothing said"); v.Wait = null; Is(say(v, false).Contains("📭 No Supreme Qi Pills Left") && say(v, false).Contains("<@77>"), true, "none left, with a ping"); Is(say(v, true), "", "said once");
+        PillVisit o = new PillVisit { Now = Pouch.Runs(9.1, 225), Rested = Pouch.Runs(10, 17, true), Rests = true, Wait = TimeSpan.FromMinutes(225) }; Is(say(o, false).Contains("⏸️ Paused Your Physique Pill") && say(o, false).Contains("You train Qi now.\\n\\n**Paused:** 10x Physique, 17 min left\\n**Now active:** 9.1x Qi, 3 h 45 min left") && !say(o, false).Contains("<@77>"), true, "the other pill rests: " + say(o, false));
+        o.Taken.Add(9.1); Is(say(o, false).Contains("💊 Took 1 Qi Pill") && say(o, false).Contains("**Paused:** 10x Physique, 17 min left"), true, "both in one message: " + say(o, false)); o.Taken.Clear(); o.Wait = null; Is(say(o, false).Contains("📭") && say(o, false).Contains("**Paused:** 10x Physique, 17 min left"), true, "and none left"); Is(say(o, true).Contains("⏸️"), true, "that was said, the pause was not");
+        v.Refused = true; Is(say(v, true).Contains("⛔ Could Not Take a Qi Pill") && say(v, true).Contains("<@77>"), true, "refused"); Is(say(new PillVisit(), false), "", "a page that was not read is no news"); Is(Notice.Ripe(null, "77").Contains("All your herbs are ready.") && Notice.Ripe(null, "77").Contains("<@77>") && Notice.Ripe(d, "").Contains("**More ready:** <t:"), true, "ready to harvest");
+
+        // The way there, in the pretend game. It fails when anything but the right button is pressed.
+        Reader r = new Reader(); Pouch g = new Pouch(1); GardenVisit w = g.Weed(r, page(10, 0, new[] { 431.0, 432 })); Is(w != null && w.Page != null && w.Page.Growing == 10 && w.Page.Times.Length >= 2, true, "the garden is read"); Is(string.Join(" ", g.Way), "journey character bag misc bag alchemy bag pouch book garden play", "the way"); Is(g.Lost, 0, "the X is pressed only after it swings");
+        // Who stands at a cauldron gets the brewing screen in place of the pouch. Its button "Book" opens the same book.
+        g = new Pouch(1) { Cauldron = true }; w = g.Weed(r, page(10, 0, new[] { 431.0 })); Is(w != null && w.Page != null && g.At == "play", true, "at a cauldron: " + string.Join(" ", g.Way)); g = new Pouch(1) { Cauldron = true, NoBook = true }; w = g.Weed(r, null); Is(w != null && w.Page == null && g.At == "play", true, "the book does not open there: left again, " + string.Join(" ", g.Way));
+        g = new Pouch(1) { Slow = 11 }; w = g.Weed(r, page(10, 0, new[] { 431.0 })); Is(w != null && w.Page != null && g.At == "play", true, "a menu that comes late"); g = new Pouch(1) { Stuck = true }; w = g.Weed(r, null); Is(w != null && w.Page == null, true, "the inventory does not open"); Is(g.At, "play", "then the menu is closed again");
+        g = new Pouch(1); w = g.Weed(r, null); Is(w != null && w.Page == null && g.At == "play", true, "it cannot be read: closed again"); for (int n = 2; n < 9; n += 3) { g = new Pouch(1); g.Stop = n; Is(g.Weed(r, page(1, 0, new[] { 5.0 })), null, "the user comes back at press " + n); Is(g.Presses <= n + 1, true, "nothing is pressed after that"); }
+    }
+
+    /// <summary>The watch itself takes the pills, in a pretend window that shows Qi gains.</summary>
+    static void Feeds()
+    {
+        string said = null; int visits = 0, cards = 0; bool during = false, busy = true, brewing = false; string kind = null; PillPlan first = null; Watcher w = null; PillVisit gives = new PillVisit { Now = Pouch.Runs(10, 232), Taken = { 7.75, 7.75, 9.1, 10 }, Rests = true, Wait = TimeSpan.FromMinutes(232) };
+        Taker take = (h, look, reader, wanted, k, plan) => { visits++; during = w.Visiting; kind = k; if (said == null) said = Now(w).Text; if (first == null) first = plan; else Is(plan == first, true, "the same round goes on"); return busy ? null : gives; };
+        using (Process game = Play(20, 0, "bar idle")) using (w = new Watcher(Game, (to, body, shot) => null, (h, ok) => true, (h, p, ok) => true, (h, look, reader, wanted) => { cards++; return null; }, take) { Link = "", Seconds = 60, Brewing = () => brewing })
+        {
+            Is(w.PillWords, "", "nothing yet"); w.On = true; Until(6, () => Now(w).Kind == "Qi"); Thread.Sleep(2500); Is(visits, 0, "off at first"); w.Wish(new PillWishes { Boosts = true }); brewing = true; w.Pills(true); Is(w.PillWords, "WAITING", "it says that it waits"); Thread.Sleep(2500); Is(visits, 0, "not while a macro plays or a brew is open"); brewing = false;
+            bool quiet = Until(14, () => visits > 0); Is(quiet, true, "the visit begins (this waits until nobody uses the mouse for two seconds)");
+            if (quiet)
+            {
+                Is(during && kind == "Qi", true, "a visit, for what is trained"); Is(said, "Looking at your boosts and pills.", "and it says so"); Thread.Sleep(3000); Is(visits, 1, "the user came back: not at once again"); busy = false; w.Pills(false); w.Wish(new PillWishes()); Is(w.PillWords, "", "off"); w.Pills(true); first = null;
+                Is(Until(14, () => w.PillWords == "3:51 LEFT"), true, "how long it lasts: " + w.PillWords); Thread.Sleep(2500); Is(visits, 2, "and then it rests"); w.On = false; w.On = true; Until(6, () => Now(w).Kind == "Qi"); Thread.Sleep(3000); Is(visits + " " + w.PillWords, "2 3:51 LEFT", "Stop and Start do not begin a new round"); Is(cards, 0, "no card without a link");
+            }
+            if (!game.HasExited) game.Kill(); game.WaitForExit(); w.On = false;
+        }
+    }
+
+    /// <summary>`size`: how large the game is, or 0 for everything else about the trip.</summary>
+    static void Trips(double size)
+    {
+        Reader r = new Reader(); bool done;
+        if (size > 0)
+        {
+            Menus m = new Menus(size); Trip t = m.Go(out done, r); string what = " at size " + size;
+            Is(done, true, "the trip ends well" + what); Is(string.Join(" ", m.Way), "list play journey character profile play", "the way" + what); Is(m.Lost, 0, "the X is pressed only after it swings" + what);
+            Is(t.Boosts != null && t.Boosts.Length >= 9, true, "boosts from all pages" + what + ": " + (t.Boosts == null ? "none" : string.Join(", ", t.Boosts.Select(b => b.Name))));
+            Is(t.Stats != null && Math.Abs(t.Stats.Width - 650 * size) < 20 && t.Stats.Height > 850 * size, true, "a picture of the profile" + what + (t.Stats == null ? "" : ": " + t.Stats.Size));
+            if (t.Stats != null) t.Stats.Dispose();
+            return;
+        }
+        Menus g = new Menus(1) { Journey = false, Page = 2 }; g.Go(out done, r); Is(string.Join(" ", g.Way), "list play character profile play", "the menu opens on the right page"); 
+        g = new Menus(1) { At = "list" }; g.Go(out done, r); Is(string.Join(" ", g.Way), "play journey character profile play", "a list that is open is used");
+        g = new Menus(1) { At = "profile" }; Trip only = g.Go(out done, r); Is(only.Stats != null, true, "a profile that is open is used"); Is(g.At, "play", "and closed");
+        g = new Menus(1) { NoMore = true }; only = g.Go(out done, r); Is(only.Boosts, null, "no button, no list"); Is(only.Stats != null, true, "but the profile"); Is(string.Join(" ", g.Way), "journey character profile play", "nothing else is pressed");
+        g = new Menus(1) { NoMore = true, Stuck = true }; only = g.Go(out done, r); Is(only.Stats == null && g.At == "play", true, "the profile does not open: the menu is closed again");
+        for (int n = 1; n < 6; n++) { g = new Menus(1) { Stop = n }; only = g.Go(out done, r); Is(done, false, "the user comes back at press " + n); Is(only.Stats, null, "no picture then"); Is(g.Presses <= n + 1, true, "nothing is pressed after that"); }
+        using (Bitmap b = new Bitmap(1920, 1040)) { Is(Trip.Dots(b), null, "no dots in an empty picture"); Is(Trip.More(b), null, "no button in an empty picture"); }
+    }
+
     [STAThread]
     static int Main(string[] a)
     {
         if (a.Length > 0 && a[0] == "game") { Application.Run(new FakeGame(int.Parse(a[1]), int.Parse(a[2]), a[3], a.Length > 4)); return 0; }
-        if (a.Length == 0) Rules();
+        if (a.Length == 0) { Rules(); Resumes(); }
+        else if (a[0] == "toolbar") Squares();
+        else if (a[0] == "returns" || a[0] == "stays" || a[0] == "leaves") Returns(a[0]);
         else if (a[0] == "visit") Visiting();
         else if (a[0] == "click") RealClick();
         else if (a[0] == "alchemy") Alchemy();
@@ -430,7 +1040,7 @@ class WatchTest
         else if (a[0] == "opens") Opens();
         else if (a[0] == "lost") Lost();
         else if (a[0] == "links") Links();
-        else if (a[0] == "water") Water();
+        else if (a[0] == "water") Water(a[0], 9); else if (a[0] == "snow") Water(a[0], 17); else if (a[0] == "feeds") Feeds(); else if (a[0] == "gardens") Gardens(); else if (a[0].StartsWith("scale")) Scales(int.Parse(a[0].Substring(5))); else if (a[0].StartsWith("pouch")) Pouches(a[0].Substring(5)); else if (a[0].StartsWith("trips")) Trips(a[0] == "trips" ? 0 : int.Parse(a[0].Substring(5)) / 100.0); else if (a[0] == "cards") Cards(); else if (a[0] == "plans") Plans();
         else if (a[0] == "brews") Brews();
         else if (a[0] == "refused")
         {

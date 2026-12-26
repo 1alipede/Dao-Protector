@@ -63,7 +63,7 @@ public static class Webhook
         KeyValuePair<int, int>[] all = Tally(pills); StringBuilder s = new StringBuilder("```\n");
         // One line more is no longer than the line that would stand for it.
         int show = all.Length > MostLines + 1 ? MostLines : all.Length;
-        foreach (KeyValuePair<int, int> n in all.Take(show)) s.Append(Times(n.Key).PadRight(9)).Append(n.Value.ToString().PadLeft(4)).Append('\n');
+        foreach (KeyValuePair<int, int> n in all.Take(show)) s.Append(Times(n.Key).PadRight(9)).Append(n.Value.ToString().PadLeft(4)).Append(n.Value == 1 ? " pill\n" : " pills\n");
         if (show < all.Length) s.Append("+" + (all.Length - show) + " more values, " + all.Skip(show).Sum(n => n.Value) + " pills\n");
         return s.Append("```").ToString();
     }
@@ -79,18 +79,16 @@ public static class Webhook
         int show = names.Count > MostNames + 1 ? MostNames : names.Count;
         foreach (IGrouping<string, Pill> g in names.Take(show)) fields.Add(Field(g.Key + " (" + g.Count() + ")", Table(g), false));
         if (show < names.Count) { Pill[] rest = names.Skip(show).SelectMany(g => g).ToArray(); fields.Add(Field("Other Pills (" + rest.Length + ")", Table(rest), false)); }
-        fields.Add(Field("Total Made", pills.Count.ToString(), true));
         fields.Add(Field("Perfect Rings", share, true));
         fields.Add(Field("Running Time", Long(ran), true));
         // A path could hold the name of the Windows user. A card needs no half sentence, so all of it goes.
         why = why.IndexOf('\\') >= 0 ? "" : Clean(why, 200);
         if (done && why != "") fields.Add(Field("Why It Stopped", why, false));
         return Body(new Dictionary<string, object> {
-            { "author", new Dictionary<string, object> { { "name", done ? "Finished" : "Refining" } } },
-            { "title", (last.Times > 0 ? Times(last.Times) + "  " : "") + NameOf(last) },
-            { "description", "Newest pill: " + About(last) }, { "color", done ? Gold : Jade }, { "fields", fields } });
+            { "title", (done ? "✅ Finished: " : "⚗️ Refining: ") + pills.Count + (pills.Count == 1 ? " Pill" : " Pills") + " Made" },
+            { "description", "**Newest pill:** " + (last.Times > 0 ? Times(last.Times) + " " : "") + NameOf(last) + "\n" + About(last) }, { "color", done ? Gold : Jade }, { "fields", fields } });
     }
-    public static string Test() { return Body(new Dictionary<string, object> { { "title", "Test" }, { "description", "The pill cards of Dao Protector come here." }, { "color", Jade } }); }
+    public static string Test() { return Body(new Dictionary<string, object> { { "title", "🔔 The Test Works" }, { "description", "The pill cards of Dao Protector will come to this channel." }, { "color", Jade } }); }
 
     static string Body(object card)
     {

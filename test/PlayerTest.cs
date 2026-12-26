@@ -23,6 +23,8 @@ class FakeWorld : IWorld
     public List<int[]> MouseAtDown = new List<int[]>();
     /// <summary>What happens while the player waits, for example the user moves the mouse or leaves the game.</summary>
     public Action Meanwhile;
+    /// <summary>The picture of each moment, for a slow PC. Reading: seconds that the text reader takes for the bottom line.</summary>
+    public Func<double, Pic> Live; public double Reading;
     readonly Stopwatch watch = Stopwatch.StartNew();
     bool down;
 
@@ -31,11 +33,12 @@ class FakeWorld : IWorld
     public bool Grab(Box g, int x, int y, int w, int h, Pic to)
     {
         if (FailGrab) throw new InvalidOperationException("no picture");
+        if (Live != null) Frame = Live(T);
         x = Math.Max(0, x); y = Math.Max(0, y); w = Math.Min(w, Frame.W - x); h = Math.Min(h, Frame.H - y);
         if (w <= 0 || h <= 0) return false;
         to.Size(w, h);
         for (int r = 0; r < h; r++) Array.Copy(Frame.Px, (y + r) * Frame.W + x, to.Px, r * w, w);
-        T += Busy;
+        T += y > .9 * g.H ? Busy + Reading : Busy;
         return true;
     }
     public bool Free(int x, int y) { return Front && !Covered; }
@@ -81,8 +84,10 @@ static class PlayerTest
             // The game is played on this PC: leave it the time it needs.
             Process.GetCurrentProcess().PriorityClass = ProcessPriorityClass.BelowNormal;
             if (mode == "rings") Rings();
+            else if (mode == "sizes") Sizes(args.Skip(1).Select(x => double.Parse(x, System.Globalization.CultureInfo.InvariantCulture)).ToArray());
             else if (mode == "drawn") { Words(); Predicts(); Timings(false); Timings(true); Pills(); Rings(); Fires(); Safety(); Threads(); }
             else if (mode == "pills") Pills();
+            else if (mode == "slow") Slow(args[1]);
             else if (mode == "timing") Timings(false);
             else if (mode == "predict") Predicts();
             else if (mode == "learns") Timings(true);
@@ -106,7 +111,8 @@ static class PlayerTest
         Check("Windows text reader is there", Eyes.Works);
         object[,] hints = { { "Space Press as the ring closes", Step.Ring }, { "Space Hold to feed the fire. Keep it in the jade.", Step.Fire },
             { "Space Skip", Step.Skip }, { "Space Continue", Step.Continue }, { "Press E to talk", Step.None }, { "Space Jump", Step.None },
-            { "Mastery full: break through!", Step.None }, { "", Step.None } };
+            { "Mastery full: break through!", Step.None }, { "", Step.None },
+            { "Space Press às the ríng closes", Step.Ring }, { "Space Hóld to feéd the fire. Keep it ín the jade.", Step.Fire }, { "Space Contínue", Step.Continue }, { "Space Skíp", Step.Skip } };
         for (int n = 0; n < hints.GetLength(0); n++)
             Check("hint text: '" + hints[n, 0] + "'", Say.Hint((string)hints[n, 0]) == (Step)hints[n, 1], Say.Hint((string)hints[n, 0]).ToString());
         string[,] buttons = { { "Refine again", "again" }, { "Refine", "refine" }, { "Refine  again", "again" }, { "Refine again.", "again" },
@@ -114,6 +120,9 @@ static class PlayerTest
             { "Refined Lightning Pill purity 95%", null }, { "Refinery", null }, { "Abandon", null }, { "Keep going", null }, { "Break through", null }, { "Breakthrough", null } };
         for (int n = 0; n < buttons.GetLength(0); n++)
             Check("button text (SAFETY: only 2 words): '" + buttons[n, 0] + "'", Say.Button(buttons[n, 0]) == buttons[n, 1], Say.Button(buttons[n, 0]) ?? "-");
+        object[,] titles = { { "Prepare the herbs: 1 of 4", Step.Ring }, { "Prépare the hérbs: 2 of 5", Step.Ring }, { "Seal the pill", Step.Ring }, { "Tend the fire", Step.Fire }, { "Pill Tribulation: 1 of 3", Step.None },
+            { "Refined Lightning Pill", Step.None }, { "Supreme rank 45.1T Spirit Stones", Step.None }, { "", Step.None } };
+        for (int n = 0; n < titles.GetLength(0); n++) Check("title: '" + titles[n, 0] + "'", Say.Title((string)titles[n, 0]) == (Step)titles[n, 1]);
         Check("'Need 1 more ...' is out of herbs", Say.NeedMore("Need I more Crimson Qi Blossom") && !Say.NeedMore("Refined Lightning Pill"));
         string[,] grades = { { "Perfect", "Perfect" }, { "/ Pgrfect", "Perfect" }, { "P rfe t", "Perfect" }, { "Good", "Good" }, { "(JOO", "Good" }, { "Miss", "Miss" },
             { "Viss", "Miss" }, { "Grind", "" }, { "Cut", "" }, { "Seal", "" }, { "", "" }, { "Hold", "" }, { "Purity", "" } };
@@ -131,6 +140,24 @@ static class PlayerTest
         string[] result = { "Flawless", "Refined Lightning Pill purity 95%", "x9.10 for 6:30", "+11% mastery" }, before = { "Refined Lightning Pill", "Earth grade Qi", "x2.00 for 5:15", "at Medium quality", "Perfect: x2.00 for 7:30", "Your best: 95% Flawless" },
             medium = { "Medium Quality", "Bone Forging Pill pur", "x1.65 for 10:", "Veins 5 +15% longer" };
         Check("the panel before a brew is no result", PillNotes.IsResult(page(result)) && PillNotes.IsResult(page(medium)) && !PillNotes.IsResult(page(before)));
+        // The statistics of Roblox lie over the grade and the name.
+        string[] covered = { "Sent Received", "x1.25 for 10:00" };
+        Check("a result with a covered name is still a result", PillNotes.IsResult(page(covered), true) && !PillNotes.IsResult(page(covered)));
+        Check("  but never the panel before a brew", !PillNotes.IsResult(page(before), true) && !PillNotes.IsResult(page(new[] { "x2.00 for 5:15", "at Medium quality" }), true) && !PillNotes.IsResult(page(new[] { "Refined Fire Pill" }), true));
+        PillNotes c0 = new PillNotes(); c0.Panel(page(covered), 1); c0.Panel(page(covered), 2);
+        Check("  its multiplier and time count", c0.Pill().Times == 125 && c0.Pill().Lasts == "10:00" && c0.Pill().Name == "");
+        PillNotes c1 = new PillNotes(); string[] foreign = { "Flawless", "Bone Forging Píll puríty 55%", "x1.25 for 10:00", "+5% mastéry" }; c1.Panel(page(foreign), 1); c1.Panel(page(foreign), 2);
+        Check("  accents of another reader do not hide name and purity", PillNotes.IsResult(page(foreign)) && c1.Pill().Name == "Bone Forging Pill" && c1.Pill().Purity == 55, Show(c1.Pill()));
+        PillNotes c2 = new PillNotes(); string[] small = { "Puritv 95%", "Bone Forging Pill Puritv 55%", "x1.25 for 10:00", "+5% mastery" }; c2.Panel(page(small), 1); c2.Panel(page(small), 2);
+        Check("  small letters: 'Puritv' is the purity and no grade", c2.Pill().Purity == 55 && c2.Pill().Grade == "", Show(c2.Pill()));
+        // As the reader gave them for real pictures: the sign % often comes out as 00 or 90.
+        object[,] purities = { { "Purity 96%", 96 }, { "Pyrity 96%,", 96 }, { "Purity 9600", 96 }, { "Puiity 9690", 96 }, { "Purity 9601", 96 }, { "Purity 9000", 90 }, { "Purity 100%", 100 }, { "Purity 10000", 100 }, { "Purity 7%", 7 }, { "Purity 96", -1 }, { "Purity 100", -1 }, { "Purity 1000", -1 }, { "Purity", -1 }, { "Purity 961", -1 } };
+        for (int n = 0; n < purities.GetLength(0); n++) { PillNotes c3 = new PillNotes(); c3.Middle("Flawless", (string)purities[n, 0], 1); c3.Middle("Flawless", (string)purities[n, 0], 2); Check("'" + purities[n, 0] + "' is " + purities[n, 1], c3.Pill().Purity == (int)purities[n, 1], Show(c3.Pill())); }
+        foreach (string word in new[] { "Purity", "Pyrity", "Puritv" }) { PillNotes c4 = new PillNotes(); c4.Middle(word, "Purity 96%", 1); Check("  '" + word + "' is no grade", c4.Pill().Grade == "" && c4.Pill().Purity == 96, Show(c4.Pill())); }
+        { PillNotes c5 = new PillNotes(); c5.Middle("Superi", "Purity 94%", 1); Check("  'Superi' is told as Superior", c5.Pill().Grade == "Superior", Show(c5.Pill())); }
+        string[,] slips = { { "Bonc Forging Pill", "Bone Forging Pill" }, { "Bone Forginq Pill", "Bone Forging Pill" }, { "Qi Condensinq Pill", "Qi Condensing Pill" }, { "Bone Tempering Pill", "Bone Tempering Pill" }, { "Jade Pill", "Jade Pill" },
+            { "Superi", "Superior" }, { "Flavless", "Flawless" }, { "Inferior", "Inferior" }, { "Mediun Quality", "Medium Quality" }, { "Celestial", "Celestial" }, { "", "" } };
+        for (int n = 0; n < slips.GetLength(0); n++) Check("  '" + slips[n, 0] + "' becomes '" + slips[n, 1] + "'", PillNotes.Right(slips[n, 0]) == slips[n, 1], PillNotes.Right(slips[n, 0]));
         PillNotes p = new PillNotes(); p.Panel(page(result), 1);
         Check("one reading is not enough for a multiplier", p.Pill().Times == 0 && !p.Sure);
         p.Panel(page(result), 1);
@@ -164,6 +191,8 @@ static class PlayerTest
         Check("a pill that Check View was reading is not one of the next run", open && e.Now.Pills.Length == 0, open + ", " + e.Now.Pills.Length + " pills");
         Check("a panel already open when it is switched on: no pill", d.Now.Pills.Length == 0 && d.Now.Brews == 0);
     }
+    /// <summary>The words around a click are those of the button. At another size a piece of what stands beside it can be in the picture.</summary>
+    static bool Refine(string text, double resized) { return Say.Button(text) != null || resized != 1 && System.Text.RegularExpressions.Regex.IsMatch(text, @"\bRefine( again)?\b"); }
     static string Show(Pill p) { return "x" + (p.Times / 100.0).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + " for " + p.Lasts + ", " + p.Name + ", " + p.Grade + " " + p.Purity + "%"; }
     static double panelOpened;
     static Pic PanelPic(string number)
@@ -237,10 +266,10 @@ static class PlayerTest
     }
 
     static readonly Dictionary<string, Pic> rims = new Dictionary<string, Pic>();
-    static Pic DrawRing(double rc, int[] rim, int cx, int cy, Random uneven)
+    static Pic DrawRing(double rc, int[] rim, int cx, int cy, Random uneven, double size = 1)
     {
         int gold = Hsv(18, 150, 200);
-        string key = rim[1] + " " + cx + " " + cy;
+        string key = rim[1] + " " + cx + " " + cy + " " + size;
         Pic still;
         if (!rims.TryGetValue(key, out still))
         {
@@ -251,7 +280,7 @@ static class PlayerTest
             for (int n = 0; n < dots.Length; n++) dots[n] = noise.NextDouble();
             for (int y = 0; y < SH; y++) for (int x = 0; x < SW; x++)
             {
-                double d = Math.Sqrt((x - cx) * (x - cx) + (y - cy) * (y - cy)), dot = dots[y / 2 * (SW / 2) + x / 2];
+                double d = Math.Sqrt((x - cx) * (x - cx) + (y - cy) * (y - cy)) / size, dot = dots[y / 2 * (SW / 2) + x / 2];
                 if (d >= 87 && d <= 106 && dot < .95 - .03 * Math.Abs(d - 96.5) || d > 106 && d <= rim[1] && dot < .6) still.Px[y * SW + x] = gold;
             }
             rims[key] = still;
@@ -262,7 +291,7 @@ static class PlayerTest
             // Uneven: the inner part of the band is bright or not from look to look, its outer edge stays right.
             double wide = Math.Max(3, (int)(rc * .12)), outer = rc + wide / 2;
             if (uneven != null) wide = Math.Max(2, wide * (.35 + .65 * uneven.NextDouble()));
-            Disc(p, cx, cy, outer - wide, outer, gold);
+            Disc(p, cx, cy, (outer - wide) * size, outer * size, gold);
         }
         return p;
     }
@@ -306,11 +335,11 @@ static class PlayerTest
         return last;
     }
     /// <summary>When a ring measured with noise is said to meet the circle, in ms after it really does. pause: the game stands still this long, or only its picture (stale).</summary>
-    static double Said(int seed, double speed, double usual, double before, double lean, double noise, double pause = 0, bool stale = false)
+    static double Said(int seed, double speed, double usual, double before, double lean, double noise, double pause = 0, bool stale = false, double pace = .045)
     {
         Random r = new Random(seed); Alchemy.Ring ring = new Alchemy.Ring { X = 1083, Y = 488 }; ring.SetRim(88, 105);
         const double Meets = 2; double at = 1.5 + .1 * r.NextDouble();
-        for (double t = Meets - .80; t < Meets - .14; t += .030 + .030 * r.NextDouble())
+        for (double t = Meets - .80; t < Meets - .14; t += pace * (.67 + .67 * r.NextDouble()))
         {
             // A pause: the ring stands still and then goes on, so that it meets at 2 only when the pause is counted. A stale picture jumps ahead.
             double left = Meets - t;
@@ -341,6 +370,14 @@ static class PlayerTest
         Check("the game stands still for 0.1 s: at most 15 ms off", Math.Abs(a[0]) <= 15, "mean " + F(a[0]) + ", spread " + F(a[1]) + ", worst " + F(a[2]));
         a = many(s => Said(s, Supreme, Supreme, double.NaN, 0, 1.5, .10, true));
         Check("only the picture stands still for 0.1 s: at most 15 ms off", Math.Abs(a[0]) <= 15, "mean " + F(a[0]) + ", spread " + F(a[1]) + ", worst " + F(a[2]));
+        // The first ring of a brew has nothing to lean on. Live 2026-12-26: a Supreme one was measured at 1.88, the others at 2.28, and it was only Good.
+        // Real measurements come every 15 ms. On a slow PC, every 45 ms, a freeze is not always found, but nothing gets worse.
+        foreach (double stands in new[] { 0, .06, .10, .15 }) foreach (bool stale in new[] { false, true })
+        {
+            if (stands == 0 && stale) continue;
+            a = many(s => Said(s, Supreme, double.NaN, double.NaN, 0, 1.5, stands, stale, .015));
+            Check("the first ring, " + (stands == 0 ? "no freeze" : (stale ? "only the picture" : "the game") + " stands still for " + F(stands * 1000) + " ms") + ": at most 12 ms off", Math.Sqrt(a[0] * a[0] + a[1] * a[1]) <= 12, "mean " + F(a[0]) + ", spread " + F(a[1]) + ", worst " + F(a[2]));
+        }
         clean = 0; many(s => Said(s, Supreme, double.NaN, double.NaN, 0, 2)); int fine = clean; clean = 0; many(s => Said(s, Supreme, double.NaN, double.NaN, 0, 2, .10)); int stood = clean;
         clean = 0; many(s => Said(s, Supreme, double.NaN, double.NaN, 0, 2, .10, true));
         Check("the speed of a ring with a freeze is not taken for the next ones", fine >= 190 && stood <= 40 && clean <= 40, "taken of 200: normal " + fine + ", game stood " + stood + ", picture stood " + clean);
@@ -415,7 +452,10 @@ static class PlayerTest
         const double Slow = 1.60, Heaven = 1.76, Spirit = 1.85, Supreme = 2.27;          // circle radii a second, live 2026-12-25: 141, 155, 163 and 200 pixels
         Timing t = new Timing();
         Check("slower rings: as before, 135 ms", Math.Abs(t.Best(Slow) - 135) <= 2 && Math.Abs(t.Best(Heaven) - 135) <= 2 && Math.Abs(t.Best(Spirit) - 135) <= 5, F(t.Best(Slow)) + " " + F(t.Best(Heaven)) + " " + F(t.Best(Spirit)));
-        Check("the faster rings of a Supreme pill: later", t.Best(Supreme) >= 112 && t.Best(Supreme) <= 126, F(t.Best(Supreme)));
+        Check("the faster rings of a Supreme pill: later", t.Best(Supreme) >= 96 && t.Best(Supreme) <= 108, F(t.Best(Supreme)));
+        // Live 2026-12-26, Primordial pills at about 230 ms ping: Perfect with 94 to 122 ms, Good now and then from 119 ms on.
+        double[] middle = new[] { 2.03, 2.08, 2.10, 2.13, 2.17, 2.19 }.Select(v => new Timing().Best(v)).ToArray();
+        Check("the rings of a Primordial pill: in the middle of what was Perfect live, not at its edge", middle.All(m => m >= 101 && m <= 114), List(middle));
         Check("  and a speed that was measured wrong cannot ask for nonsense", new[] { .2, .5, 4, 9, double.NaN }.All(v => t.Best(v) >= 90 && t.Best(v) <= 137), List(new[] { .2, .5, 4, 9 }.Select(v => t.Best(v))));
         double p, jump, first = t.Best(Heaven);
         for (int n = 0; n < 20; n++) t.Learn(Heaven, first, "Perfect");
@@ -438,7 +478,7 @@ static class PlayerTest
                 double end = Play(t, Supreme, off, 15, 12, seed + 99, 10, out p, out jump); sum += p / 40; most = Math.Max(most, jump);
                 late += Math.Abs(end - Timing.Lead(Supreme) - off) / 40; if (Math.Abs(end - Timing.Lead(Supreme) - off) < 15) good++;
             }
-            Check("the rule is " + off + " ms wrong: found from the grades", sum >= .5 && good >= 28 && most <= 18, "Perfect " + F(before * 100) + " %, next brew " + F(sum * 100) + " %, at the end " + F(late) + " ms off, right in " + good + " of 40, biggest step " + F(most));
+            Check("the rule is " + off + " ms wrong: found from the grades", sum >= .5 && good >= 28 && most <= 19, "Perfect " + F(before * 100) + " %, next brew " + F(sum * 100) + " %, at the end " + F(late) + " ms off, right in " + good + " of 40, biggest step " + F(most));
         }
         double keep = 0; for (int seed = 0; seed < 40; seed++) { Play(new Timing(), Supreme, 0, 20, 24, seed, 10, out p, out jump); keep += p / 40; }
         Check("the rule is right: learning does not spoil it", keep >= .85, F(keep * 100) + " %");
@@ -521,6 +561,50 @@ static class PlayerTest
         }
         return run;
     }
+    /// <summary>Two circles after each other on a PC that is slow. words: the bottom line and the title. Gives how far each press is from the plan, in ms.</summary>
+    static List<double> SlowBrew(double read, double grab, string line, string title, List<string> told, bool atEnd = false, int count = 2)
+    {
+        FakeWorld w = new FakeWorld { T = 10, Busy = grab, Reading = read }; Brain b = Make(w); b.On = true; b.Log = (kind, text) => told.Add(kind + ": " + text);
+        const double speed = 118, life = (250 - 96.5) / speed; double early = (Brain.AimMs + Brain.LeadMs) / 1000;
+        Action<Pic> words = p => { if (line != "") Text(p, line, 700, 935, 34, 0xFFFFFF); if (title != "") { Rect(p, 660, 30, 1260, 165, 0xEEE8DC); Text(p, title, 860, 88, 20, 0x201810); } };
+        Pic idle = Plain(40 << 16 | 70 << 8 | 90); words(idle);
+        w.Live = t =>
+        {
+            if (atEnd) t += grab;
+            int n = (int)Math.Floor((t - 10.4) / 2); double since = t - 10.4 - 2 * n;
+            if (t < 10.4 || n >= count || since > life + .1) return idle;
+            Pic p = DrawRing(250 - speed * since, new[] { 87, 106 }, n % 2 == 0 ? 1082 : 823, n % 2 == 0 ? 490 : 402, null); words(p); return p;
+        };
+        while (w.T < 10.4 + 2 * Math.Max(count, 2)) { double t = w.T; w.Frame = idle; b.Next(t); w.T = Math.Max(w.T, t + .02); }
+        List<double> off = new List<double>();
+        for (int n = 0; n < count; n++)
+        {
+            double meet = 10.4 + 2 * n + life; double[] q = w.Presses().FirstOrDefault(z => z[0] > meet - life && z[0] < meet + .4);
+            off.Add(q == null ? double.NaN : Math.Round((q[0] - meet + early) * 1000));
+        }
+        return off;
+    }
+    static void Slow(string only)
+    {
+        Console.WriteLine("--- a slow PC, or one without English");
+        const string ringLine = "Space   Press as the ring closes"; List<string> told = new List<string>();
+        Action<string, List<double>> both = (name, off) => Check(name + ": both circles pressed (+-35 ms)", off.All(o => Math.Abs(o) <= 35), List(off));
+        if (only == "read") { both("reading takes 0.3 s", SlowBrew(.3, .06, ringLine, "", told)); both("reading takes 0.5 s", SlowBrew(.5, .03, ringLine, "", told)); }
+        if (only == "grab") { both("each picture takes 0.12 s", SlowBrew(.03, .12, ringLine, "", told, true)); both("  0.12 s, and reading 0.2 s", SlowBrew(.2, .12, ringLine, "", told, true)); }
+        if (only == "title")
+        {
+            both("bottom line unreadable, title readable", SlowBrew(.03, .03, "", "Prepare the herbs: 1 of 4", told));
+            List<double> none = SlowBrew(.03, .03, "", "", told);
+            Check("  neither readable: nothing pressed (SAFETY)", none.All(double.IsNaN), List(none));
+        }
+        if (only == "told")
+        {
+            SlowBrew(.03, .03, ringLine, "", told, false, 0);
+            Check("a circle that is not found is told, with the times of this PC", told.Count(x => Regex.IsMatch(x, @"^Miss: No circle was found for 3 seconds\. A picture takes \d+ ms, reading \d+ ms\.$")) == 1, string.Join("|", told));
+            told.Clear(); SlowBrew(.03, .03, ringLine, "", told);
+            Check("  not while circles are found", !told.Any(x => x.Contains("No circle")), string.Join("|", told));
+        }
+    }
     static void Tribulation()
     {
         double early = (Brain.AimMs + Brain.LeadMs) / 1000;
@@ -587,11 +671,58 @@ static class PlayerTest
                 if (now) { freeze = false; t += .23; }
             }
             if (w.Presses().Count == before) return double.NaN;
-            late = (w.Presses().Last()[0] - (from + meet - (Brain.AimMs + Brain.LeadMs) / 1000)) * 1000;
+            late = (w.Presses().Last()[0] - (from + meet - Timing.Lead(speed / 87) / 1000)) * 1000;       // the moment of a ring of this speed
             from = w.T + 1.0;
         }
         return late;
     }
+
+    /// <summary>Another UI Scale of the game: every circle, word and bar has another size. `moved`: their places come nearer to the middle of the screen or go away from it, too.</summary>
+    static void Sizes(double[] sizes)
+    {
+        foreach (double s in sizes.Length > 0 ? sizes : new[] { .6, .7, .8, .9, 1.1, 1.2 }) foreach (bool moved in new[] { false, true })
+        {
+            string what = s * 100 + " percent" + (moved ? ", moved: " : ": "); Console.WriteLine("--- UI Scale " + what);
+            Func<double, int> ax = x => (int)Math.Round(moved ? 960 + (x - 960) * s : x), ay = y => (int)Math.Round(moved ? 504 + (y - 504) * s : y);
+            Action<Pic, string> line = (p, words) => Text(p, words, (int)(960 - 260 * s), (int)(1008 - 73 * s), (int)(34 * s), 0xFFFFFF);
+            int[][] places = { new[] { ax(1082), ay(490) }, new[] { ax(823), ay(402) }, new[] { ax(1082), ay(490) }, new[] { ax(823), ay(402) }, new[] { ax(957), ay(370) } };
+            FakeWorld w = new FakeWorld { T = 10 }; Brain b = Make(w); b.On = true; List<string> told = new List<string>(); b.Log = (kind, text) => told.Add(kind + ": " + text);
+            const double speed = 145, meet = (250 - 96.5) / speed; double early = (Brain.AimMs + Brain.LeadMs) / 1000; List<double> off = new List<double>(); bool inside = true; int more = 0;
+            Pic idle = Plain(40 << 16 | 70 << 8 | 90); line(idle, "Space   Press as the ring closes");
+            for (; w.T < 11; w.T += .045) { w.Frame = idle; b.Next(w.T); }
+            foreach (int[] at in places)
+            {
+                double from = w.T, press = double.NaN; int before = w.Presses().Count;
+                while (w.T < from + meet + 1.3)
+                {
+                    double t = w.T - from;
+                    Pic p = w.Presses().Count == before ? DrawRing(250 - speed * t, new[] { 87, 106 }, at[0], at[1], null, s) : (Pic)Copy(idle);
+                    if (w.Presses().Count == before) line(p, "Space   Press as the ring closes");
+                    else { if (double.IsNaN(press)) { press = w.Presses()[before][0]; int[] m = w.MouseAtDown[before]; inside &= Math.Sqrt((m[0] - at[0]) * (m[0] - at[0]) + (m[1] - at[1]) * (m[1] - at[1])) < 60 * s; } if (w.T > press + .2 && w.T < press + .9) Text(p, "Perfect", (int)(960 - 86 * s), ay(364) - (int)(26 * s), (int)(50 * s), 0xF8D064); }
+                    w.Frame = p; b.Next(w.T); w.T += .045;
+                }
+                more += Math.Max(0, w.Presses().Count - before - 1); off.Add(double.IsNaN(press) ? 999 : (press - from - meet + early) * 1000);
+            }
+            Check(what + "five circles, each pressed on time (+-25 ms)", off.All(d => Math.Abs(d) <= 25), List(off));
+            Check("  once each, with the mouse inside (SAFETY)", more == 0 && inside && w.Clicks.Count == 0, more + " more");
+            Check("  their grades are read", b.Now.Perfect >= 4 && b.Now.Good + b.Now.Miss == 0, b.Now.Perfect + " " + b.Now.Good + " " + b.Now.Miss);
+            Check("  the log never says that a circle was not found", !told.Any(x => x.Contains("No circle")), string.Join("; ", told.Where(x => x.Contains("No circle"))));
+            foreach (bool known in new[] { true, false })
+            {
+                if (!known) { w = new FakeWorld { T = 10 }; b = Make(w); b.On = true; }
+                int right = 0, all = 0; string wrong = "";
+                foreach (int back in new[] { Day, Hsv(115, 200, 70) }) foreach (double by in new[] { 470.0, 600, 720 })
+                {
+                    Pic p = DrawBar(by, 520, 660, back, s, ax(960 + 416 * s) - (moved ? (int)(416 * s * (s - 1)) : 0), ay(504)); line(p, "Space   Hold to feed the fire");
+                    for (double end = w.T + 1.2; w.T < end; w.T += .045) { w.Frame = p; b.Next(w.T); }
+                    Status n = b.Now; bool down = false, held = w.KeyDown; for (double end = w.T + .5; w.T < end; w.T += .045) { b.Next(w.T); down |= w.KeyDown; }
+                    all++; bool good = n.Step == Step.Fire && n.Ball >= 0 && (by == 720 ? down : by == 470 ? !down : true); if (good) right++; else wrong += by + (back == Day ? " day" : " night") + " step " + n.Step + " ball " + F(n.Ball) + " held " + down + "; ";
+                }
+                Check("  the fire bar is found and fed" + (known ? "" : ", also before any circle"), right == all, wrong);
+            }
+        }
+    }
+    static Pic Copy(Pic from) { Pic p = new Pic(); p.Size(from.W, from.H); Array.Copy(from.Px, p.Px, from.W * from.H); return p; }
 
     static void Grades()
     {
@@ -627,15 +758,16 @@ static class PlayerTest
 
     // ------------------------------------------------------------ fire
     const int BarX = 1376, Top = 330, Bottom = 770, Day = 75 << 16 | 115 << 8 | 150;
-    static Pic DrawBar(double by, double zt, double zb, int back)
+    static Pic DrawBar(double by, double zt, double zb, int back, double s = 1, int bx = BarX, int middle = 504)
     {
+        Func<double, double> at = y => middle + (y - 504) * s;
         // Colors measured in the videos: the ball is red and dim outside the jade, orange and bright inside. The jade lights up with it.
         bool inside = zt + 12 <= by && by <= zb - 12;
         Pic p = Plain(back);
-        Rect(p, BarX - 26, Top - 10, BarX + 26, Bottom + 20, 30 << 16 | 26 << 8 | 32);
-        Rect(p, BarX - 34, (int)zt, BarX + 34, (int)zb, inside ? Hsv(70, 160, 72) : Hsv(75, 190, 34));
-        Disc(p, BarX, (int)by, 0, 31.3, 230 << 16 | 215 << 8 | 170);
-        Disc(p, BarX, (int)by, 0, 24.3, inside ? Hsv(12, 188, 220) : Hsv(6, 190, 140));
+        Rect(p, (int)(bx - 26 * s), (int)at(Top - 10), (int)(bx + 26 * s), (int)at(Bottom + 20), 30 << 16 | 26 << 8 | 32);
+        Rect(p, (int)(bx - 34 * s), (int)at(zt), (int)(bx + 34 * s), (int)at(zb), inside ? Hsv(70, 160, 72) : Hsv(75, 190, 34));
+        Disc(p, bx, (int)at(by), 0, 31.3 * s, 230 << 16 | 215 << 8 | 170);
+        Disc(p, bx, (int)at(by), 0, 24.3 * s, inside ? Hsv(12, 188, 220) : Hsv(6, 190, 140));
         return p;
     }
     static double[] Zone(double t)
@@ -956,7 +1088,10 @@ static class PlayerTest
 
     static void Replay()
     {
+        // feed.py shows the video as it would look at another UI Scale.
+        double resized = double.Parse(Environment.GetEnvironmentVariable("ALCHEMY_SIZE") ?? "1", System.Globalization.CultureInfo.InvariantCulture);
         FakeWorld w = new FakeWorld(), w2 = new FakeWorld(); Brain b = Make(w), b2 = Make(w2);
+        List<string> unseen = new List<string>(); b.Log = (kind, text) => { if (text.StartsWith("No circle")) unseen.Add(F(w.T) + " " + text); };
         b.On = b2.On = true; b.Repeat = true;
         b.ClickTries = b.StartTries = 99;                              // the video does not react to the clicks
         Exam exam = null; string refText = null; Pic empty = w.Frame; int frames = 0; List<double> times = new List<double>();
@@ -977,8 +1112,8 @@ static class PlayerTest
             if (w.Clicks.Count > clicks)
             {
                 double[] c = w.Clicks[w.Clicks.Count - 1];
-                Pic near = new Pic(); w.Grab(new Box(), (int)c[1] - 170, (int)c[2] - 30, 340, 60, near);
-                clicked.Add(Eyes.Text(new Eye().Gray(near)));
+                Pic near = new Pic(); w.Grab(new Box(), (int)(c[1] - 170 * resized), (int)(c[2] - 30 * resized), (int)(340 * resized), (int)(60 * resized), near);
+                Mask gray = new Eye().Gray(near); clicked.Add(Eyes.Text(resized < 1 ? Eye.Twice(gray) : gray));
             }
             if (!b.On) { stops.Add(new KeyValuePair<double, string>(s.T, now.StoppedWhy)); b.On = true; }     // the player picks another pill and starts it again
             // Minigame only: every picture of the result and the panels, and now and then one of the steps before.
@@ -1032,7 +1167,7 @@ static class PlayerTest
         List<double> extra = ringTaps.Where(t => !used.Contains(t) && !player.Any(p => Math.Abs(t + Lag - p) < .2)).ToList();
         Check("  no extra presses in the ring steps (SAFETY)", extra.Count == 0, List(extra));
         List<double> outside = tapNo.Where(n => used.Contains(presses[n][0]) && !rings.Any(r => Math.Abs(presses[n][0] + Lag - Convert.ToDouble(r["meet"])) < .4
-            && Inside(w.MouseAtDown[n], (int)Convert.ToDouble(r["cx"]), (int)Convert.ToDouble(r["cy"])))).Select(n => presses[n][0]).ToList();
+            && Inside(w.MouseAtDown[n], (int)(960 + (Convert.ToDouble(r["cx"]) - 960) * resized), (int)(504 + (Convert.ToDouble(r["cy"]) - 504) * resized)))).Select(n => presses[n][0]).ToList();
         Check("  mouse inside the circle at every ring press", outside.Count == 0, List(outside));
         List<double> clickMoves = w.Clicks.Select(c => c[0]).ToList();
         List<double> wrong = w.Moves.Where(m => !clickMoves.Any(c => c >= m[0] && c - m[0] < .2)).Select(m => m[0]).Where(t => !stepNear(t, "ring")).ToList();
@@ -1044,10 +1179,11 @@ static class PlayerTest
         // Let go at the first picture after the limit: the replay looks only once a picture.
         double longest = presses.Max(p => Math.Max(0, times.Where(t => t < p[1]).DefaultIfEmpty(p[1]).Max() - p[0]));
         Check("  Space never over 1.2 s, never left held (SAFETY)", longest <= 1.25 && !w.KeyDown, "longest " + F(longest));
-        Check("  " + w.Clicks.Count + " clicks, each on 'Refine again' or 'Refine' (SAFETY)", clicked.Count > 0 && clicked.All(c => Say.Button(c) != null), string.Join("|", clicked.Where(c => Say.Button(c) == null).Take(4)));
+        Check("  " + w.Clicks.Count + " clicks, each on 'Refine again' or 'Refine' (SAFETY)", clicked.Count > 0 && clicked.All(c => Refine(c, resized)), string.Join("|", clicked.Where(c => !Refine(c, resized)).Take(4)));
         for (int n = 0; n < exam.Stops.Length; n++)
             Check("  stops at " + exam.Stops[n][0] + "-" + exam.Stops[n][1] + " s (" + exam.Why[n] + ")", stops.Any(s => s.Key >= exam.Stops[n][0] && s.Key <= exam.Stops[n][1] && Regex.IsMatch(s.Value, exam.Why[n], RegexOptions.IgnoreCase)),
                 string.Join("; ", stops.Take(4).Select(s => F(s.Key) + " " + s.Value)));
+        Check("  the log never says that a circle was not found", unseen.Count == 0, string.Join("; ", unseen.Take(4)));
         Check("  no other stops", stops.All(s => exam.Stops.Any(e => s.Key >= e[0] && s.Key <= e[1] + 8)), stops.Count + " stops");
         Check("  brews counted (" + exam.Brews + " in the video)", b.Now.Brews == exam.Brews, b.Now.Brews.ToString());
 

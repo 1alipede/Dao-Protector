@@ -1,11 +1,13 @@
 ﻿using System;
+using System.Collections.Generic;
+using System.Diagnostics;
 using System.Drawing;
 using System.Runtime.InteropServices;
 using System.Threading;
 
 namespace Cultivation
 {
-    /// <summary>One right-click in the game, so that Roblox does not close it for being idle. A left click could press a button there.</summary>
+    /// <summary>One right-click in the game, so that Roblox does not close it for being idle. A left click could press a button there, so that comes only on Physique or Qi in the toolbar.</summary>
     public static class Mouse
     {
         [StructLayout(LayoutKind.Sequential)] struct LastInput { public uint Size, Time; }
@@ -27,6 +29,7 @@ namespace Cultivation
         [DllImport("user32.dll")] static extern bool GetClientRect(IntPtr h, out Box r);
         [DllImport("user32.dll")] static extern bool ClientToScreen(IntPtr h, ref Point p);
         [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
+        [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h, int what, out Box r, int size);
         [DllImport("user32.dll")] static extern int GetSystemMetrics(int what);
         [DllImport("user32.dll")] static extern void mouse_event(uint what, int x, int y, uint data, UIntPtr extra);
 
@@ -34,6 +37,27 @@ namespace Cultivation
         [DllImport("user32.dll")] static extern bool GetWindowPlacement(IntPtr h, ref Placement p);
         [DllImport("user32.dll")] static extern bool ShowWindowAsync(IntPtr h, int how);
         [DllImport("user32.dll")] static extern IntPtr SendMessageTimeout(IntPtr h, uint m, IntPtr w, IntPtr l, uint how, uint ms, out IntPtr answer);
+
+        delegate bool Each(IntPtr h, IntPtr with);
+        [DllImport("user32.dll")] static extern bool EnumWindows(Each each, IntPtr with);
+        [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+        [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr h, int what);
+        [DllImport("user32.dll", EntryPoint = "GetWindowThreadProcessId")] static extern uint ProcessOf(IntPtr h, out int process);
+        [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int high, uint how);
+
+        /// <summary>If the window of this program stays on top. Asked before it goes there again.</summary>
+        public static Func<bool> Pinned = () => true;
+        static bool OnTop(IntPtr h) { return (GetWindowLong(h, -20) & 8) != 0; }
+        /// <summary>A window of this program that stays on top would cover the buttons of the game, so it goes behind the game for a moment. Gives those windows.</summary>
+        static List<IntPtr> Aside(IntPtr game)
+        {
+            List<IntPtr> mine = new List<IntPtr>(); int me; using (Process p = Process.GetCurrentProcess()) me = p.Id;
+            EnumWindows((h, _) => { int of; ProcessOf(h, out of); if (of == me && h != game && IsWindowVisible(h) && OnTop(h)) mine.Add(h); return true; }, IntPtr.Zero);
+            // Same size, same place, without the focus, and without waiting for the thread of that window.
+            foreach (IntPtr h in mine) SetWindowPos(h, game, 0, 0, 0, 0, 0x4013);
+            for (int n = 0; n < 30 && mine.Exists(OnTop); n++) Thread.Sleep(10);
+            return mine;
+        }
 
         static uint Still() { LastInput i = new LastInput { Size = 8 }; return GetLastInputInfo(ref i) ? unchecked((uint)Environment.TickCount - i.Time) : 0; }
         static bool Over(IntPtr h, Point p) { return GetAncestor(WindowFromPoint(p), 2) == h; }
@@ -88,9 +112,75 @@ namespace Cultivation
 
         /// <summary>Clicks, then puts the mouse and the window in front back. A minimized game is opened for this and minimized again.
         /// False when it was not safe to click. `wanted`: asked again right before the click.</summary>
-        public static bool Click(IntPtr h, Func<bool> wanted)
+        public static bool Click(IntPtr h, Func<bool> wanted) { return Do(h, wanted, false, () => Once(h, null, wanted)); }
+
+        /// <summary>The same with the left button at one place of the game, in parts of its window as GameWindow takes it: 0 to 1 from the left and from the top.</summary>
+        public static bool Press(IntPtr h, PointF at, Func<bool> wanted) { return Do(h, wanted, true, () => Once(h, at, wanted)); }
+
+        /// <summary>Keeps the game in front for several presses. `work` gets the hands for it. As soon as someone moves the mouse or types, the hands do nothing more.</summary>
+        public static bool Stay(IntPtr h, Func<bool> wanted, Func<Bitmap> look, Func<Hands, bool> work)
         {
-            Box r; Point old = Point.Empty, zero = Point.Empty;
+            return Do(h, wanted, true, () =>
+            {
+                Point mine; GetCursorPos(out mine); uint mark = Mark();
+                Func<bool> alone = () => { Point p; return wanted() && GetForegroundWindow() == h && GetCursorPos(out p) && p == mine && Mark() == mark; };
+                Func<int, bool> rest = ms => { for (; ms > 0; ms -= 50) { if (!alone()) return false; Thread.Sleep(Math.Min(50, ms)); } return alone(); };
+                // What this did itself is no sign of the user. Windows counts it a moment later.
+                Action did = () => { Thread.Sleep(40); GetCursorPos(out mine); mark = Mark(); };
+                return work(new Hands
+                {
+                    Look = () => alone() ? look() : null, Rest = rest,
+                    Press = at => { if (!alone()) return false; bool done = Once(h, at, wanted); did(); return done; },
+                    Turn = (at, n) =>
+                    {
+                        Point p; if (!alone() || !Go(h, at, out p)) return false;
+                        for (int k = 0; k < Math.Abs(n); k++) { mouse_event(0x800, 0, 0, n > 0 ? 120u : unchecked((uint)-120), UIntPtr.Zero); Thread.Sleep(15); }
+                        did(); return true;
+                    }
+                });
+            });
+        }
+        /// <summary>When Windows last got a key or a move of the mouse.</summary>
+        static uint Mark() { LastInput i = new LastInput { Size = 8 }; return GetLastInputInfo(ref i) ? i.Time : 0; }
+
+        /// <summary>Moves the mouse to this part of the game. False when something else lies there.</summary>
+        static bool Go(IntPtr h, PointF at, out Point p)
+        {
+            Box frame; p = Point.Empty;
+            // 9: the window without its shadow, which is what the picture shows.
+            if (DwmGetWindowAttribute(h, 9, out frame, 16) != 0) return false;
+            p = new Point(frame.Left + (int)((frame.Right - frame.Left) * at.X), frame.Top + (int)((frame.Bottom - frame.Top) * at.Y));
+            SetCursorPos(p.X, p.Y);
+            // Small real moves, so that Roblox sees the mouse on the button.
+            mouse_event(1, 1, 0, 0, UIntPtr.Zero); mouse_event(1, -1, 0, 0, UIntPtr.Zero); Thread.Sleep(120);
+            return GetForegroundWindow() == h && Over(h, p);
+        }
+
+        /// <summary>One click in the game that is in front. `at`: the left button there, null: the right button somewhere free.</summary>
+        static bool Once(IntPtr h, PointF? at, Func<bool> wanted)
+        {
+            Box r; Point zero = Point.Empty; if (!GetClientRect(h, out r) || !ClientToScreen(h, ref zero)) return false;
+            foreach (double x in at != null ? new[] { 0.0 } : new[] { .5, .38, .62, .3, .7 })
+            {
+                Point p;
+                // Never click into anything else, such as a window that stays on top.
+                if (at != null) { if (!Go(h, at.Value, out p)) return false; }
+                else { p = new Point(zero.X + (int)(r.Right * x), zero.Y + (int)(r.Bottom * .6)); SetCursorPos(p.X, p.Y); Thread.Sleep(40); if (GetForegroundWindow() != h || !Over(h, p)) continue; }
+                if (!wanted()) return false;
+                bool left = GetSystemMetrics(23) != 0 != (at != null);
+                mouse_event(left ? 2u : 8u, 0, 0, 0, UIntPtr.Zero);
+                Thread.Sleep(60);
+                mouse_event(left ? 4u : 16u, 0, 0, 0, UIntPtr.Zero);
+                Thread.Sleep(60);
+                return true;
+            }
+            return false;
+        }
+
+        /// <summary>`exact`: it presses certain places, so nothing of this program may cover them.</summary>
+        static bool Do(IntPtr h, Func<bool> wanted, bool exact, Func<bool> work)
+        {
+            Point old = Point.Empty; List<IntPtr> aside = null;
             if (h == IntPtr.Zero || !wanted()) return false;
             IntPtr before = GetForegroundWindow();
             bool done = false, moved = false, opened = false;
@@ -106,29 +196,16 @@ namespace Cultivation
                     if (!large && before != IntPtr.Zero && before != h && GetForegroundWindow() == h && Still() < 1500) { opened = false; before = h; }
                     if (!ready || !wanted()) return false;
                 }
-                if (!GetClientRect(h, out r) || !ClientToScreen(h, ref zero) || !Front(h) || !GetCursorPos(out old)) return false;
+                if (exact) aside = Aside(h);
+                if (!Front(h) || !GetCursorPos(out old)) return false;
                 moved = true;
                 Thread.Sleep(80);
-                foreach (double x in new[] { .5, .38, .62, .3, .7 })
-                {
-                    Point p = new Point(zero.X + (int)(r.Right * x), zero.Y + (int)(r.Bottom * .6));
-                    SetCursorPos(p.X, p.Y);
-                    Thread.Sleep(40);
-                    // Never click into anything else, such as a window that stays on top.
-                    if (GetForegroundWindow() != h || !Over(h, p)) continue;
-                    if (!wanted()) break;
-                    bool swapped = GetSystemMetrics(23) != 0;
-                    mouse_event(swapped ? 2u : 8u, 0, 0, 0, UIntPtr.Zero);
-                    Thread.Sleep(60);
-                    mouse_event(swapped ? 4u : 16u, 0, 0, 0, UIntPtr.Zero);
-                    Thread.Sleep(60);
-                    done = true;
-                    break;
-                }
+                done = work();
             }
             finally
             {
                 if (moved) SetCursorPos(old.X, old.Y);
+                if (aside != null && Pinned()) foreach (IntPtr w in aside) SetWindowPos(w, new IntPtr(-1), 0, 0, 0, 0, 0x4013);
                 // Nothing was in front: then the desktop, because the game must not stay there. It lies below all windows and covers none.
                 if (before == IntPtr.Zero) before = GetShellWindow();
                 bool other = before != IntPtr.Zero && before != h;

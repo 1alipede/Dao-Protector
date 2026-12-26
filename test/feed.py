@@ -23,6 +23,7 @@ cv2.setNumThreads(1)                       # the PC may be running the game
 MACRO = os.environ.get("ALCHEMY_MACRO", "")      # the folder of the older Python macro, which holds the test pictures
 VIDEOS = os.path.join(os.path.expanduser("~"), "Videos", "Roblox")
 NAMES = ["Roblox-2026-12-21T08_49_23", "Roblox-2026-12-21T09_54_57"]
+SIZE = float(os.environ.get("ALCHEMY_SIZE", "1"))     # the video as it would look at another UI Scale of the game: 0.6 to 1.2
 SAMPLES = [os.path.join(os.environ.get("TEMP", ""), "alchold"), os.path.join(MACRO, "alchemy_rec")]
 out = sys.stdout.buffer
 
@@ -33,6 +34,30 @@ def send(name, t=0.0, img=None):
     out.write(struct.pack("<i", len(n)) + n + struct.pack("<dii", t, w, h))
     if img is not None:
         out.write(memoryview(np.ascontiguousarray(img)).cast("B"))
+
+
+def resized(img):
+    """The windows of the game stand where they are fastened: the bottom line below, the title above, the panels at the right, the rest in the middle."""
+    if SIZE == 1:
+        return img
+    h, w = img.shape[:2]
+    out_ = np.full_like(img, (60, 50, 40))
+
+    def put(x0, y0, x1, y1, ax, ay):
+        part = img[int(y0 * h):int(y1 * h), int(x0 * w):int(x1 * w)]
+        part = cv2.resize(part, None, fx=SIZE, fy=SIZE, interpolation=cv2.INTER_AREA if SIZE < 1 else cv2.INTER_CUBIC)
+        x, y = round((ax + (x0 - ax) * SIZE) * w), round((ay + (y0 - ay) * SIZE) * h)
+        cx, cy = max(0, -x), max(0, -y)
+        part = part[cy:cy + h - max(0, y), cx:cx + w - max(0, x)]
+        out_[max(0, y):max(0, y) + part.shape[0], max(0, x):max(0, x) + part.shape[1]] = part
+
+    put(0, 0, 1, 1, .5, .5)
+    put(.25, .92, .75, 1, .5, 1)
+    put(.36, 0, .64, .16, .5, 0)
+    put(.77, 0, 1, .22, 1, 0)
+    if SIZE < 1:  # larger, it would cover the fire bar
+        put(.77, .40, 1, .95, 1, .5)
+    return out_
 
 
 def stills():
@@ -50,7 +75,7 @@ def video(which):
     v = cv2.VideoCapture(paths[0])
     while v.grab():
         t = v.get(cv2.CAP_PROP_POS_MSEC) / 1000     # the real time of each picture: they are uneven, 10 to 300 ms apart
-        send("video%d" % which, t, v.retrieve()[1])
+        send("video%d" % which, t, resized(v.retrieve()[1]))
 
 
 def samples():

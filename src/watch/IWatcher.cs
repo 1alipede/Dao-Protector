@@ -18,6 +18,22 @@ namespace Cultivation
         void KeepAwake(bool on, int minutes);
         /// <summary>The next click, or null when that is off or nothing is watched.</summary>
         DateTime? NextClick { get; }
+        /// <summary>The status card: a message every so many minutes with the boosts, the time left of the pills and a picture of the stats. Works at once, also in the middle of a session.</summary>
+        void Report(bool on, int minutes);
+        /// <summary>Takes pills of the kind that is trained. Works at once, also while the watch runs.</summary>
+        void Pills(bool on);
+        /// <summary>The choices for that switch. A new object each time. They work at once, also while the watch runs.</summary>
+        void Wish(PillWishes w);
+        /// <summary>A few capital letters for that switch, such as "3:12 LEFT" or "NO PILLS", or "" for nothing.</summary>
+        string PillWords { get; }
+        /// <summary>The herb timer: looks at the garden about once an hour and tells when herbs are ready. It goes to the link for cards. Works at once, also while the watch runs.</summary>
+        void Herbs(bool on);
+        /// <summary>A few capital letters for that switch, such as "READY IN 7:11" or "HARVEST NOW", or "" for nothing.</summary>
+        string HerbWords { get; }
+        /// <summary>The webhook link for the status cards, or "" for none. The alerts can be off while this is on.</summary>
+        string Cards { get; set; }
+        /// <summary>The next status card, or null when that is off or nothing is watched.</summary>
+        DateTime? NextReport { get; }
         /// <summary>True while Anti AFK has the game in front for its click. Any thread, returns at once.</summary>
         bool Visiting { get; }
         /// <summary>True while alchemy is switched on. Then nobody can cultivate, so a missing gain is no reason for an alert. A closed, minimized or disconnected game still is.</summary>

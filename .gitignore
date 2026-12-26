@@ -4,3 +4,8 @@ test/pictures/
 *.log
 timing.txt
 macros/
+test/menu/
+test/scale/
+test/pills/
+test/boosts/
+test/transitions.gif
