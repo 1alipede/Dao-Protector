@@ -4,7 +4,7 @@ using System.Windows.Forms;
 
 [assembly: System.Reflection.AssemblyTitle("Dao Protector")]
 [assembly: System.Reflection.AssemblyProduct("Dao Protector")]
-[assembly: System.Reflection.AssemblyVersion("1.1.1.0")]
+[assembly: System.Reflection.AssemblyVersion("1.1.2.0")]
 
 /// <summary>Where the program begins. The only place that knows the real player, the real watcher and the real macros.</summary>
 public partial class App

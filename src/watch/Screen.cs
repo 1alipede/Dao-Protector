@@ -191,7 +191,17 @@ namespace Cultivation
             IBuffer data;
             using (DataWriter to = new DataWriter()) { to.WriteBytes(bytes); data = to.DetachBuffer(); }
             using (SoftwareBitmap soft = SoftwareBitmap.CreateCopyFromBuffer(data, BitmapPixelFormat.Bgra8, b.Width, b.Height, BitmapAlphaMode.Ignore))
-                return Wait(engine.RecognizeAsync(soft)).Lines.SelectMany(l => l.Words).Select(w => new Word { Text = w.Text, At = Place(w) }).ToList();
+            {
+                OcrResult all = Wait(engine.RecognizeAsync(soft)); double tilt = (all.TextAngle ?? 0) * Math.PI / 180;
+                return all.Lines.SelectMany(l => l.Words).Select(w => new Word { Text = w.Text, At = Back(Place(w), tilt, b.Size) }).ToList();
+            }
+        }
+        /// <summary>One tilted text, such as the game's "890 HITS", is enough for Windows to turn the whole picture before it reads. Its places are those in the turned picture, up to 50 points off, so they are turned back around the middle.</summary>
+        static Rectangle Back(Rectangle r, double tilt, Size size)
+        {
+            if (tilt == 0) return r;
+            double x = r.X + r.Width / 2.0 - size.Width / 2.0, y = r.Y + r.Height / 2.0 - size.Height / 2.0, c = Math.Cos(tilt), s = Math.Sin(tilt);
+            return new Rectangle((int)Math.Round(size.Width / 2.0 + x * c - y * s - r.Width / 2.0), (int)Math.Round(size.Height / 2.0 + x * s + y * c - r.Height / 2.0), r.Width, r.Height);
         }
         /// <summary>The compiler cannot see inside of the rectangle without one more file of Windows, so it is asked while the program runs.</summary>
         static Rectangle Place(OcrWord w)

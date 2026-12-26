@@ -656,12 +656,12 @@ class WatchTest
     /// <summary>A pretend game out of real pictures of the menus. It fails when the trip presses anywhere but on the right button.</summary>
     class Menus
     {
-        public string At = "play"; public int Page, Presses, Looks, Stop = 999, Deaf; public bool Journey = true, NoMore, Stuck; public List<string> Way = new List<string>();
+        public string At = "play"; public int Page, Presses, Looks, Stop = 999, Deaf; public bool Journey = true, NoMore, Stuck, Hits; public List<string> Way = new List<string>();
         readonly double size; readonly Dictionary<string, Bitmap> all = new Dictionary<string, Bitmap>();
         public Menus(double size) { this.size = size; }
         public Bitmap Look()
         {
-            Looks++; string name = At == "list" ? "list " + (Page + 1) : At; Bitmap b;
+            Looks++; string name = At == "list" ? "list " + (Page + 1) : Hits && At == "character" ? "tilted" : At; Bitmap b;
             if (!all.TryGetValue(name, out b)) using (Bitmap f = new Bitmap("test/menu/" + name + ".jpg")) all[name] = b = new Bitmap(f, (int)(f.Width * size), (int)(f.Height * size));
             b = new Bitmap(b); if (NoMore && At == "play") using (Graphics g = Graphics.FromImage(b)) g.FillRectangle(Brushes.Navy, 0, b.Height * .85f, b.Width * .3f, b.Height);
             return b;
@@ -1022,6 +1022,17 @@ class WatchTest
         g = new Menus(1) { At = "profile" }; Trip only = g.Go(out done, r); Is(only.Stats != null, true, "a profile that is open is used"); Is(g.At, "play", "and closed");
         g = new Menus(1) { NoMore = true }; only = g.Go(out done, r); Is(only.Boosts, null, "no button, no list"); Is(only.Stats != null, true, "but the profile"); Is(string.Join(" ", g.Way), "journey character profile play", "nothing else is pressed");
         g = new Menus(1) { NoMore = true, Stuck = true }; only = g.Go(out done, r); Is(only.Stats == null && g.At == "play", true, "the profile does not open: the menu is closed again");
+        // The counter "890 HITS" stands tilted. The reader of Windows then takes the whole picture for tilted.
+        using (Bitmap b = new Bitmap("test/menu/tilted.jpg"))
+        {
+            List<Word> words = r.Words(b);
+            foreach (string at in new[] { "Inventory 961 419", "Quests 802 508", "Skills 1118 506", "Character 764 865", "Settings 1156 868" })
+            {
+                string[] a = at.Split(' '); Word w = words.FirstOrDefault(o => o.Text == a[0]); string got = w == null ? "nowhere" : (w.At.X + w.At.Width / 2) + "," + (w.At.Y + w.At.Height / 2);
+                Is(w != null && Math.Abs(w.At.X + w.At.Width / 2 - int.Parse(a[1])) < 9 && Math.Abs(w.At.Y + w.At.Height / 2 - int.Parse(a[2])) < 9, true, "the place of a word beside tilted letters: " + at + ", got " + got);
+            }
+        }
+        g = new Menus(1) { Hits = true }; only = g.Go(out done, r); Is(string.Join(" ", g.Way), "list play journey character profile play", "the way beside tilted letters"); Is(only.Stats != null, true, "the profile beside tilted letters");
         for (int n = 1; n < 6; n++) { g = new Menus(1) { Stop = n }; only = g.Go(out done, r); Is(done, false, "the user comes back at press " + n); Is(only.Stats, null, "no picture then"); Is(g.Presses <= n + 1, true, "nothing is pressed after that"); }
         using (Bitmap b = new Bitmap(1920, 1040)) { Is(Trip.Dots(b), null, "no dots in an empty picture"); Is(Trip.More(b), null, "no button in an empty picture"); }
     }
