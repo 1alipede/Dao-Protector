@@ -8,7 +8,7 @@
 ![C#](https://img.shields.io/badge/C%23-.NET%20Framework%204-FFD262?style=flat-square&labelColor=090D0E)
 ![Dependencies](https://img.shields.io/badge/dependencies-none-EAF2EE?style=flat-square&labelColor=090D0E)
 
-[**Download 1.1.0**](https://github.com/1alipede/Dao-Protector/releases/latest) · [**Try 1.1.1 Beta**](https://github.com/1alipede/Dao-Protector/releases/tag/v1.1.1-beta) · [Quick Start](#quick-start) · [Cultivation](#cultivation) · [Alchemy](#alchemy) · [Macro](#macro) · [Working Together](#working-together) · [Discord](#discord) · [Frame Rate and Ping](#frame-rate-and-ping) · [Privacy](#privacy-and-safety) · [Build](#build-from-source)
+[**Download 1.1.0**](https://github.com/1alipede/Dao-Protector/releases/latest) · [**Try 1.1.2 Beta**](https://github.com/1alipede/Dao-Protector/releases/tag/v1.1.2-beta) · [Quick Start](#quick-start) · [Cultivation](#cultivation) · [Alchemy](#alchemy) · [Macro](#macro) · [Working Together](#working-together) · [Discord](#discord) · [Frame Rate and Ping](#frame-rate-and-ping) · [Privacy](#privacy-and-safety) · [Build](#build-from-source)
 
 <img src="docs/preview.gif" alt="The window while it watches the training and plays a brew" width="352">
 
@@ -22,7 +22,7 @@ A **Dao Protector** (护道者) is the one who stands guard while someone else c
 > Roblox or the game may not allow macros or automatic clicking. Check the rules first. You use this at your own risk.
 
 > [!IMPORTANT]
-> **1.1.1 is a beta, and this page describes it.** Alchemy still needs work: on the fast rings of high grades, a ring can come out Good instead of Perfect. Make a cheap pill first, and keep good herbs for later.
+> **1.1.2 is a beta, and this page describes it.** Alchemy still needs work: on the fast rings of high grades, a ring can come out Good instead of Perfect. Make a cheap pill first, and keep good herbs for later.
 >
 > Only the beta has Status Card, Auto Pills, Herb Timer, Back to Training and the small **i** signs. For the regular version, take [1.1.0](https://github.com/1alipede/Dao-Protector/releases/latest).
 
@@ -76,7 +76,7 @@ A **Dao Protector** (护道者) is the one who stands guard while someone else c
 > [!IMPORTANT]
 > Close Cultivation Watcher and Cauldron Keeper first. If one of them runs next to this app, you get double alerts and double key presses.
 
-1. Download [**1.1.0**](https://github.com/1alipede/Dao-Protector/releases/latest) or [**1.1.1 Beta**](https://github.com/1alipede/Dao-Protector/releases/tag/v1.1.1-beta) and put it in a folder of its own. There is nothing to install.
+1. Download [**1.1.0**](https://github.com/1alipede/Dao-Protector/releases/latest) or [**1.1.2 Beta**](https://github.com/1alipede/Dao-Protector/releases/tag/v1.1.2-beta) and put it in a folder of its own. There is nothing to install.
 2. For messages on your phone, [create a webhook](#create-a-webhook) in Discord and paste its link into **Webhook** on the **Discord** page. To be pinged, also enter [your Discord ID](#get-your-discord-id) into **ID to Ping**.
 3. **To watch your training:** start Roblox and begin to train. Choose **Cultivation** at the top of the app and press **Start**.
 4. **To brew:** go to the cauldron. Choose **Alchemy** at the top of the app, then **Minigame Only** or **Repeat**. Press **F6** or **Start**, then start the brew in the game. Press **F6** again to stop.
@@ -88,7 +88,7 @@ A **Dao Protector** (护道者) is the one who stands guard while someone else c
 The app is not signed, so Windows may show a warning when you open it for the first time.
 
 > [!WARNING]
-> **Some antivirus programs flag this app**, among them BitDefender. Microsoft Defender flags 1.1.0 (`Trojan:Win32/Wacatac.C!ml`), but found nothing in 1.1.1 Beta. So Windows may block or delete the download. This looks like a false alarm. [Why, and what you can do](#why-antivirus-programs-flag-it).
+> **Some antivirus programs flag this app**, among them BitDefender. Microsoft Defender flags 1.1.0 (`Trojan:Win32/Wacatac.C!ml`), but found nothing in 1.1.2 Beta. So Windows may block or delete the download. This looks like a false alarm. [Why, and what you can do](#why-antivirus-programs-flag-it).
 
 ## The Window
 
@@ -459,7 +459,7 @@ For the best result:
 
 ## Why Antivirus Programs Flag It
 
-On VirusTotal, 10 of 70 engines flag version **1.1.1 Beta**. The other 60 detected nothing, including Microsoft, Kaspersky, ESET, Malwarebytes, Avast and Sophos. Scanned on December 26, 2026.
+On VirusTotal, 10 of 70 engines flag version **1.1.2 Beta**. The other 60 detected nothing, including Microsoft, Kaspersky, ESET, Malwarebytes, Avast and Sophos. Scanned on December 27, 2026.
 
 | Engine | Label |
 |---|---|
@@ -481,7 +481,7 @@ Version 1.1.0 was flagged by 10 of 68 on December 25, 2026: the same ones withou
 
 ### What VirusTotal Lists Under Behavior
 
-The [Behavior](https://www.virustotal.com/gui/file/e57dd638c38ce0818044044a69387b78104df1638875d4a769ce5fbe1bf0d366/behavior) page lists what a program is able to do, and describes it as if every program were harmful. All 18 entries have the lowest level, "info". This is what the ones that sound bad mean here:
+The [Behavior](https://www.virustotal.com/gui/file/bc4ca9a3722db92e471a8de4c995cf812bc284a011494bc0637d44da8244567b/behavior) page lists what a program is able to do, and describes it as if every program were harmful. On December 27, 2026, the entries had the levels "info", "low" and "medium". This is what the ones that sound bad mean here:
 
 | VirusTotal says | What it is in this app |
 |---|---|
@@ -496,8 +496,12 @@ The [Behavior](https://www.virustotal.com/gui/file/e57dd638c38ce0818044044a69387
 | **Create, Read, Write, Move and Delete File** | Your settings and your saved macros. |
 | **Hide graphical window** | Anti AFK opens a minimized Roblox and minimizes it again. |
 | **Analysis Tool Discovery** | A match with some text in the file. The app does not look for such tools. |
+| **Process Injection, Impair Defenses, WMI, Sandbox Evasion**, most of the "medium" entries | The entries mostly say that code runs from "dynamically allocated memory". Every .NET program does that: .NET turns the program into machine code in memory while it runs. The app has no code that writes into other programs, uses WMI, or changes Windows security or antivirus settings. |
+| **Creates a process in a suspended state** | One sandbox saw this, and I do not know why. The app starts another program only when you press **GitHub**: your browser. |
+| **Data Destruction, Permission Groups Discovery** | Many questions to Windows about the rights of the user. The app has no code for that, so it probably comes from .NET. The only files it deletes are its own temporary ones. |
+| **Masquerading, Subvert Trust Controls** | The file has no valid signature, because the app is not signed. |
 
-VirusTotal found no network traffic, no dropped files and no matches with its attack rules (IDS and Sigma). That says little: some of its sandboxes had not finished on December 26, 2026, and the game does not run there.
+VirusTotal found no network traffic, no dropped files and no matches with its attack rules (IDS and Sigma). That says little: some of its sandboxes had not finished on December 27, 2026, and the game does not run there.
 
 **Is it safe?** Yes, for what this page describes. The app has no code that steals passwords or files, reads the memory of other programs, installs itself or starts with Windows. You do not have to take my word for it: everything is in the source.
 
@@ -510,6 +514,7 @@ Only files with these SHA-256 values are the original:
 
 | Version | SHA-256 | Report |
 |---|---|---|
+| **1.1.2 Beta** | `bc4ca9a3722db92e471a8de4c995cf812bc284a011494bc0637d44da8244567b` | [VirusTotal](https://www.virustotal.com/gui/file/bc4ca9a3722db92e471a8de4c995cf812bc284a011494bc0637d44da8244567b) |
 | **1.1.1 Beta** | `e57dd638c38ce0818044044a69387b78104df1638875d4a769ce5fbe1bf0d366` | [VirusTotal](https://www.virustotal.com/gui/file/e57dd638c38ce0818044044a69387b78104df1638875d4a769ce5fbe1bf0d366) |
 | **1.1.0** | `dd2c93967c7040ed2e19ceeb0a63cc6f921551be4a87b0805e94adcaeb1a9ffa` | [VirusTotal](https://www.virustotal.com/gui/file/dd2c93967c7040ed2e19ceeb0a63cc6f921551be4a87b0805e94adcaeb1a9ffa) |
 
