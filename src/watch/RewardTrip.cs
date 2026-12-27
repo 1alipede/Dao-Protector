@@ -37,6 +37,8 @@ namespace Cultivation
         public bool Button;
         /// <summary>The button, only when it says "Claim".</summary>
         public PointF? Claim;
+        /// <summary>Its middle in a window of the usual size, and how its button looks, so that a later look knows without reading that it says the same.</summary>
+        internal double Y; internal byte[] Face, Label;
     }
 
     /// <summary>What one look at the open window "Rewards" shows.</summary>
@@ -79,9 +81,7 @@ namespace Cultivation
             try
             {
                 if (OpenRewards()) { ClaimDaily(v); ClaimPlaytime(v); v.Played = Most(times.Select(t => t[0])); v.Resets = Most(times.Select(t => t[1])) ?? v.Resets; }
-                // In front of the menu, and then the menu itself.
-                Shut(s => { Magnify(s); Fit f = Scroll.On(s); if (f != null) return f.At(s, 1276, 235); f = Journey.On(s); return f != null ? f.At(s, 960, 553) : Middle(s); });
-                return v;
+                ShutRewards(); return v;
             }
             catch (Back) { return null; }
         }
@@ -117,143 +117,227 @@ namespace Cultivation
         /// <summary>Looks until this is so, but only so many times.</summary>
         bool Till(int looks, Func<Sight, bool> so) { for (int n = 0; n < looks; n++) { if (n > 0) Rest(250); using (Sight s = Peek()) if (so(s)) return true; } return false; }
 
+        /// <summary>1: the game, 2: the menu on another page, 3: the menu on the page Journey, 4: the window "Rewards". `next`: the button that leads on, or null.</summary>
+        static int Where(Sight s, out PointF? next)
+        {
+            next = null; if (Scroll.On(s) != null) return 4; Fit f = Journey.On(s); if (f != null) { next = f.At(s, 960, 750); return 3; }
+            // The names in the bar are small. When they are not clear, the page Character still tells that the menu is open.
+            f = Menu.On(s) ?? Hexes.On(s); next = f == null ? Dots(s.Game) : f.At(s, 894, 867); return f == null ? 1 : 2;
+        }
         bool OpenRewards()
         {
-            int[] tries = new int[4];
+            int[] tries = new int[4]; int what = 0, same = 0;
             for (int step = 0; step < 5; step++)
             {
-                // 1: the game, 2: the menu on another page, 3: the menu on the page Journey. While the menu still moves, or after a bad look, it seems to be something else, so it takes two looks that agree.
-                PointF? next = null; bool there = false; int what = 0, same = 0;
-                Till(7, s =>
-                {
-                    if (Scroll.On(s) != null) return there = true;
-                    Fit page = Journey.On(s), menu = page == null ? Menu.On(s) : null; int now = page != null ? 3 : menu != null ? 2 : 1; if (now != what) { what = now; same = 0; }
-                    next = page != null ? page.At(s, 960, 750) : menu != null ? menu.At(s, 894, 867) : Dots(s.Game); return ++same > 1 && next != null;
-                });
-                if (there) { Rest(500); return true; }
+                // While the menu still moves, or after a bad look, it seems to be something else, so a button of the menu takes two looks that agree.
+                PointF? next = null; Func<Sight, bool> look = s => { int now = Where(s, out next); same = now == what ? same + 1 : 1; what = now; return what == 4 || next != null && same > (what == 1 ? 0 : 1); };
+                if (!Till(7, look)) return false; if (what == 4) { Rest(400); return true; }
                 // A second press on the button of the menu would close it again.
-                if (next == null || same < 2 || ++tries[what] > (what == 1 ? 1 : 2)) return false;
+                int before = what; if (++tries[before] > (before == 1 ? 1 : 2)) return false;
                 Press(next.Value); Rest(300);
                 // The first menu after the game has loaded takes longer than three seconds.
-                if (!Till(what == 1 ? 14 : 8, s => Scroll.On(s) != null || what < 3 && Journey.On(s) != null || what < 2 && Menu.On(s) != null) && what == 1) return false;
+                if (!Till(before == 1 ? 14 : 8, s => { look(s); return what > before; }) && before == 1) return false;
             }
             return false;
         }
+        /// <summary>Closes the window with its X, and the menu when that is open. That nothing is open any more is believed only after two looks.</summary>
+        void ShutRewards()
+        {
+            for (int n = 0, gone = 0; n < 4;)
+            {
+                PointF? at; bool window; using (Sight s = Peek()) { Fit f = Scroll.On(s); window = f != null; at = window ? f.At(s, 1276, 235) : (f = Journey.On(s)) != null ? f.At(s, 960, 553) : Middle(s); }
+                if (at == null) { if (++gone > 1) return; Rest(200); continue; }
+                gone = 0; n++;
+                // The X hangs on a tassel. That starts to swing when the mouse arrives, and the game loses a press at that moment.
+                if (window) { if (!hands.Turn(at.Value, 0)) throw new Back(); Rest(450); }
+                Press(at.Value); Rest(400);
+            }
+        }
 
+        /// <summary>The place of the window, from the last look that read it.</summary>
+        Fit rolled;
         /// <summary>The window as soon as it can be read like this, or null.</summary>
         RewardPage Rolled(int looks, Func<RewardPage, bool> so)
         {
             for (int n = 0; n < looks; n++)
             {
-                if (n > 0) Rest(250); RewardPage p; using (Sight s = Glance()) p = ReadRewards(reader, s.Game, peeks++);
-                if (p != null && (p.Played != null || p.Resets != null)) times.Add(new[] { p.Played, p.Resets }); if (p != null && so(p)) return p;
+                if (n > 0) Rest(250); RewardPage p; using (Sight s = Glance()) p = ReadRewards(reader, s.Game, peeks++, out rolled);
+                if (p != null && p.Playtime && p.Played != null) times.Add(new[] { p.Played, p.Resets }); if (p != null && so(p)) return p;
             }
             return null;
         }
-        /// <summary>To one of the two pages.</summary>
-        bool ToPage(RewardVisit v, bool daily)
+        /// <summary>Goes to one of the two pages. Null when that does not work.</summary>
+        RewardPage ToPage(RewardVisit v, bool daily)
         {
             for (int n = 0; n < 3; n++)
             {
-                RewardPage p = Rolled(5, q => q.Daily || q.Playtime); if (p == null) return false; v.Opened = true; if (daily ? p.Daily : p.Playtime) return true;
+                RewardPage p = Rolled(5, q => q.Daily || q.Playtime); if (p == null) return null; v.Opened = true; if (daily ? p.Daily : p.Playtime) return p;
                 Press(daily ? p.ToDaily : p.ToPlaytime); Rest(350);
             }
-            return false;
+            return null;
         }
 
         void ClaimDaily(RewardVisit v)
         {
-            if (!ToPage(v, true)) return; int day = 0;
-            for (int n = 0; ; n++)
+            RewardPage p = ToPage(v, true); if (p == null) return; int day = 0; Func<RewardPage, bool> clear = q => q.Daily && (q.Claimed || q.Claim != null); if (!clear(p) && (p = Rolled(5, clear)) == null) return;
+            bool asked = false;
+            for (int n = 0; !p.Claimed; n++)
             {
-                RewardPage p = Rolled(5, q => q.Daily && (q.Claimed || q.Claim != null)); if (p == null) return;
-                if (p.Claimed) { v.Daily = true; v.Resets = p.Resets; if (n > 0) v.Day = day > 0 ? day : p.Day > 0 ? p.Day : -1; return; }
                 if (n > 1) return; if (p.Day > 0) day = p.Day;
-                Press(p.Claim.Value); Rest(400); Rolled(6, q => q.Claimed);
+                Press(p.Claim.Value); asked = true; Rest(350); if ((p = Rolled(6, q => q.Claimed) ?? Rolled(5, clear)) == null) return;
             }
+            v.Daily = true; v.Resets = p.Resets; if (asked) v.Day = day > 0 ? day : p.Day > 0 ? p.Day : -1;
         }
 
         void ClaimPlaytime(RewardVisit v)
         {
-            if (!ToPage(v, false)) return; RewardPage p = Rolled(4, q => q.Rows != null); if (p == null) return; PointF middle = p.Middle;
+            RewardPage page = ToPage(v, false); if (page == null) return; PointF middle = page.Middle; Fit f = rolled;
             // The list stays where it was left, so first to its top.
-            if (!hands.Turn(middle, 20)) throw new Back(); int[] pressed = new int[9]; bool[] stamped = new bool[9]; int last = -1, still = 0;
-            for (int turn = 0; turn < 12; turn++)
+            if (!hands.Turn(middle, 20)) throw new Back(); Rest(400); RewardRow[] rows = Lines(f, true);
+            for (int n = 0; n < 5 && Most(times.Select(x => x[0])) == null; n++) using (Sight s = Glance()) Today(s.Game, f, n);
+            if (rows == null) return;
+            const int Open = 0, Stamped = 1, Left = 2; int[] state = new int[9], pressed = new int[9], none = new int[9]; int asked = -1, odd = 0, before = -1, same = 0;
+            for (int step = 0; step < 60; step++)
             {
-                Rest(400); int covered = 0; p = Rolled(5, q => q.Rows != null); if (p == null) return;
-                while (true)
+                foreach (RewardRow r in rows)
                 {
-                    foreach (RewardRow r in p.Rows) stamped[r.Number] |= r.Stamped;
-                    RewardRow row = p.Rows.FirstOrDefault(r => r.Claim != null);
-                    if (row == null)
-                    {
-                        // Sparks of the fight fly over the window and cover a word for a moment.
-                        if (!p.Rows.Any(r => r.Button) || ++covered > 3) break;
-                        Rest(200); p = Rolled(5, q => q.Rows != null); if (p == null) return; continue;
-                    }
-                    // A game that does not answer to two presses does not answer to the next ones either.
-                    if (++pressed[row.Number] > 2) return;
-                    Press(row.Claim.Value); RewardRow now = null;
-                    for (int n = 0; n < 6 && (now == null || !now.Stamped); n++)
-                    {
-                        Rest(n == 0 ? 300 : 250); p = Rolled(5, q => q.Rows != null); if (p == null) return; now = p.Rows.FirstOrDefault(r => r.Number == row.Number);
-                        // A button below the mouse may look different.
-                        if (n == 3 && !hands.Turn(middle, 0)) throw new Back();
-                    }
-                    if (now != null && now.Stamped) { v.Took.Add(row.Name); stamped[row.Number] = true; }
-                    // Neither a button nor a stamp: nobody knows what this is.
-                    else if (now == null || !now.Button) return;
+                    if (r.Stamped) { if (r.Number == asked) { v.Took.Add(r.Name); asked = -1; odd = 0; } state[r.Number] = Stamped; }
+                    // The rows stand in the order of their time. When one is not reached yet, the ones below are not either. That takes two looks, because something may lie over the button.
+                    else if (!r.Button && r.Number != asked && ++none[r.Number] > 1) for (int n = r.Number; n < 9; n++) if (state[n] == Open && n != asked) state[n] = Left;
                 }
-                v.Playtime = stamped.All(x => x); RewardRow lowest = p.Rows[p.Rows.Length - 1]; if (v.Playtime || lowest.Number == 8) return;
-                // The rows stand in the order of their time. When this one is not reached yet, the ones below are not either.
-                if (!lowest.Stamped && !lowest.Button) return;
-                still = lowest.Number == last ? still + 1 : 0; last = lowest.Number; if (still > 1) return;
-                if (!hands.Turn(middle, -2)) throw new Back();
+                // First the one that was pressed: only its stamp tells that it is claimed.
+                int next = asked >= 0 ? asked : Array.IndexOf(state, Open); if (next < 0) break;
+                RewardRow row = rows.FirstOrDefault(r => r.Number == next);
+                if (row == null)
+                {
+                    // Out of sight. The game moves the list by itself too: after a press at its lower end it went up by one row. One notch is about one row.
+                    int first = rows[0].Number; same = first == before ? same + 1 : 0; before = first; if (same > 2) { state[next] = Left; asked = -1; same = 0; continue; }
+                    double too = FirstRow + NextRow * (rows[0].Number - next) - rows[0].Y - 16; int notches = (int)Math.Ceiling(too / 100); if (notches == 0) notches = next < first ? 1 : -1;
+                    if (!hands.Turn(middle, notches)) throw new Back(); Rest(400); if ((rows = Lines(f, false)) == null) return; continue;
+                }
+                same = 0; before = -1;
+                if (row.Claim == null)
+                {
+                    // Sparks of the fight fly over the window and cover a word for a moment.
+                    if (++odd > 4) { state[next] = Left; asked = -1; odd = 0; continue; }
+                    Rest(200); if ((rows = Lines(f, false)) == null) return; continue;
+                }
+                // A game that does not answer to two presses does not answer to the next ones either.
+                if (++pressed[next] > 2) break;
+                Press(row.Claim.Value); asked = next; odd = 0;
+                if (Stamp(rows, row, f, middle)) { v.Took.Add(row.Name); state[next] = Stamped; asked = -1; } else if ((rows = Lines(f, false)) == null) return;
             }
+            v.Playtime = state.All(s => s == Stamped); v.Took = v.Took.OrderBy(name => Array.IndexOf(RewardPage.Names, name)).ToList();
         }
+        /// <summary>The visible lines of the list, as soon as they can be read, or null.</summary>
+        RewardRow[] Lines(Fit f, bool top)
+        {
+            for (int n = 0; n < 6; n++)
+            {
+                if (n > 0) Rest(250);
+                // Only the list is read again, because that is much faster than the whole window. A window that is gone shows no names there.
+                using (Sight s = Glance())
+                {
+                    if (top) Today(s.Game, f, n); RewardRow[] rows = Rows(reader, s, f, new double[0], peeks++); if (rows != null) return rows;
+                }
+            }
+            return null;
+        }
+        /// <summary>Reads the line "Played today" alone.</summary>
+        void Today(Bitmap game, Fit f, int look) { RewardPage p = new RewardPage(); if (Times(Line(reader, game, f, 670, 367, 1250, new[] { 1, 1.5, 2, 1.25 }[look % 4]), p)) times.Add(new[] { p.Played, p.Resets }); }
+        /// <summary>After a press: waits up to three seconds for the red stamp. That is seen by its color, without reading. False when it does not come, or when the list moves: then the lines have to be read again.</summary>
+        bool Stamp(RewardRow[] rows, RewardRow row, Fit f, PointF middle)
+        {
+            List<RewardRow> others = rows.Where(r => r != row).ToList(); int moved = 0;
+            for (int n = 0; n < 14; n++)
+            {
+                Rest(200); using (Sight s = Glance())
+                {
+                    // The names of the others still stand where they were. A spark may cover one of them.
+                    if (others.Count(r => Alike(r.Label, Dots(s.Game, f, 752, r.Y, 792))) < Math.Max(1, others.Count - 1)) { if (++moved > 1) return false; continue; }
+                    moved = 0;
+                    if (Share(s.Game, f, 1122, row.Y - 26, 1232, row.Y + 26, true) > .08 && Share(s.Game, f, 1122, row.Y - 26, 1232, row.Y + 26, false) < .4)
+                    {
+                        row.Stamped = true; row.Button = false; row.Claim = null; row.Label = Dots(s.Game, f, 752, row.Y, 792);
+                        // A button that still looks the same still says "Claim". What looks different is read again.
+                        foreach (RewardRow r in others.Where(r => r.Claim != null)) if (!Alike(r.Face, Dots(s.Game, f, 1140, r.Y, 1214))) r.Claim = null;
+                        return true;
+                    }
+                }
+                // A button below the mouse may look different.
+                if (n == 8 && !hands.Turn(middle, 0)) throw new Back();
+            }
+            return false;
+        }
+        /// <summary>How light one line of the window is between two places, point by point.</summary>
+        static byte[] Dots(Bitmap game, Fit f, double left, double y, double right)
+        {
+            List<byte> all = new List<byte>(); for (double v = y - 14; v < y + 14; v += 2) for (double u = left; u < right; u += 2) { int a = (int)(f.X + u * f.One), b = (int)(f.Y + v * f.One); Color c = a < 0 || b < 0 || a >= game.Width || b >= game.Height ? Color.Black : game.GetPixel(a, b); all.Add((byte)((c.R + c.G + c.B) / 3)); }
+            return all.ToArray();
+        }
+        static bool Alike(byte[] a, byte[] b) { return a != null && a.Length == b.Length && a.Zip(b, (x, y) => Math.Abs(x - y)).Average() < 6; }
 
         /// <summary>Reads the open window "Rewards". Null when it is not open or not clear. `look`: each number reads at another size.</summary>
-        public static RewardPage ReadRewards(Reader reader, Bitmap game, int look)
+        public static RewardPage ReadRewards(Reader reader, Bitmap game, int look) { Fit f; return ReadRewards(reader, game, look, out f); }
+        static RewardPage ReadRewards(Reader reader, Bitmap game, int look, out Fit place)
         {
             double h = game.Height / 1040.0, half = game.Width / 2.0; Sight s = new Sight { Game = game };
             s.Words = Larger(reader, game, new[] { 1.5, 1.9, 1.25 }[look % 3] / h, half - 460 * h, 60 * h, half + 460 * h, 1010 * h);
-            Fit f = Scroll.On(s); if (f == null) return null; RewardPage p = new RewardPage { ToDaily = f.At(s, 878, 296), ToPlaytime = f.At(s, 1042, 296), Middle = f.At(s, 960, 650), X = f.At(s, 1276, 235) };
-            var words = s.Words.Select(w => new { w.Text, X = (w.At.X + w.At.Width / 2.0 - f.X) / f.One, Y = (w.At.Y + w.At.Height / 2.0 - f.Y) / f.One }).Where(w => w.X > 610 && w.X < 1310).OrderBy(w => w.X).ToList();
-            Func<double, string> line = y => string.Join(" ", words.Where(w => Math.Abs(w.Y - y) < 14).Select(w => w.Text)); string top = line(367), button = line(868);
+            Fit f = place = Scroll.On(s); if (f == null) return null; RewardPage p = new RewardPage { ToDaily = f.At(s, 878, 296), ToPlaytime = f.At(s, 1042, 296), Middle = f.At(s, 960, 650), X = f.At(s, 1276, 235) };
+            // When a line is not clear, it alone is read once more.
+            Func<double, double, double, List<Written>> again = (left, y, right) => Line(reader, game, f, left, y, right, new[] { 1.5, 1, 2 }[look % 3]);
+            List<Written> words = Place(s.Words, f); Func<double, List<Written>> line = y => words.Where(w => Math.Abs(w.Y - y) < 14).ToList(); Func<List<Written>, string> text = l => string.Join(" ", l.Select(w => w.Text)); string top = text(line(367));
             p.Playtime = Regex.IsMatch(top, @"\bPlayed|\bResets"); p.Daily = !p.Playtime && Regex.IsMatch(top, @"\b(claimed|Come back|tomorrow|Log in|climb|starts over)\b");
             if (p.Daily)
             {
-                double light = Share(game, f, 835, 842, 1085, 894, false); var claim = words.FirstOrDefault(w => w.Text == "Claim" && Math.Abs(w.X - 920) < 15 && Math.Abs(w.Y - 867) < 12);
+                double light = Share(game, f, 835, 842, 1085, 894, false); List<Written> low = line(868); if (!Regex.IsMatch(text(low), @"\bClaim Day \d\b|\bNext in \d+:\d\d:\d\d\b")) low = again(842, 868, 1078);
+                string button = text(low); bool claim = low.Any(w => w.Text == "Claim" && Math.Abs(w.X - 920) < 15 && Math.Abs(w.Y - 867) < 12);
                 Match day = Regex.Match(button, @"\bClaim Day (\d)\b"); if (!day.Success) day = Regex.Match(top, @"\bDay (\d) claimed"); if (day.Success) p.Day = int.Parse(day.Groups[1].Value);
-                if (claim != null && light > .7 && Regex.IsMatch(button, @"\bClaim Day\b")) p.Claim = f.At(s, 960, 868);
+                if (claim && light > .7 && Regex.IsMatch(button, @"\bClaim Day\b")) p.Claim = f.At(s, 960, 868);
                 Match next = Regex.Match(button, @"\bNext in (\d+):(\d\d):(\d\d)\b"); if (next.Success) p.Resets = new TimeSpan(int.Parse(next.Groups[1].Value), int.Parse(next.Groups[2].Value), 0);
-                p.Claimed = claim == null && light < .7 && (Regex.IsMatch(top, @"\bclaimed\b") || Regex.IsMatch(button, @"\bNext in\b"));
+                p.Claimed = !claim && light < .7 && (Regex.IsMatch(top, @"\bclaimed\b") || Regex.IsMatch(button, @"\bNext in\b"));
             }
             if (p.Playtime)
             {
-                Match both = Regex.Match(top, @"\APlayed today\W* (.+?)( \W+)? Resets in (.+)\z"); if (both.Success) { p.Played = Span(both.Groups[1].Value); p.Resets = Span(both.Groups[3].Value); }
+                if (!Times(line(367), p)) Times(again(670, 367, 1250), p);
                 // Nobody has played longer than the day is old.
                 if (p.Played != null && p.Resets != null && p.Played + p.Resets > TimeSpan.FromMinutes(24 * 60 + 3)) p.Played = p.Resets = null;
-                p.Rows = Rows(reader, s, f, words.Where(w => w.Text == "Claim" && Math.Abs(w.X - 1177) < 20).Select(w => w.Y).ToArray());
+                p.Rows = Rows(reader, s, f, words.Where(w => w.Text == "Claim" && Math.Abs(w.X - 1177) < 20).Select(w => w.Y).ToArray(), look);
             }
             return p;
         }
-        /// <summary>"4h 3m", "56m" or "3h" as a time, or null.</summary>
-        static TimeSpan? Span(string text)
+        /// <summary>A word and its place in the window, as in a game of 1920 x 1040.</summary>
+        class Written { public string Text; public double Left, Right, Y; public double X { get { return (Left + Right) / 2; } } }
+        static List<Written> Place(IEnumerable<Word> all, Fit f) { return all.Select(w => new Written { Text = w.Text, Left = (w.At.X - f.X) / f.One, Right = (w.At.Right - f.X) / f.One, Y = (w.At.Y + w.At.Height / 2.0 - f.Y) / f.One }).Where(w => w.X > 610 && w.X < 1310 && w.Text.Any(char.IsLetterOrDigit)).OrderBy(w => w.X).ToList(); }
+        static List<Written> Line(Reader reader, Bitmap game, Fit f, double left, double y, double right, double large) { return Place(Larger(reader, game, large / f.One, f.X + left * f.One, f.Y + (y - 23) * f.One, f.X + right * f.One, f.Y + (y + 23) * f.One), f); }
+        /// <summary>The line "Played today: 4h 3m, Resets in 19h 56m". It stands in the middle, and its words close together. So a word that was overlooked leaves a gap, and then the line counts as not clear.</summary>
+        static bool Times(List<Written> l, RewardPage p)
         {
-            Match m = Regex.Match(text.Replace('O', '0').Replace('o', '0').Replace('l', '1').Replace('I', '1').Trim(), @"\A(?:(\d{1,2}) ?h)? ?(?:(\d{1,2}) ?m)? ?(?:(\d{1,2}) ?s)?\z"); if (!m.Success || m.Value == "") return null;
-            Func<int, int> n = g => m.Groups[g].Success ? int.Parse(m.Groups[g].Value) : 0; return n(1) > 24 || n(2) > 59 || n(3) > 59 ? (TimeSpan?)null : new TimeSpan(n(1), n(2), n(3));
+            int today = l.FindIndex(w => w.Text.StartsWith("today")), resets = l.FindIndex(w => w.Text == "Resets"); if (today != 1 || l[0].Text != "Played" || resets < 3 || resets > 4 || l.Count < resets + 3 || l.Count > resets + 4 || l[resets + 1].Text != "in") return false;
+            if (Math.Abs(l[0].Left + l[l.Count - 1].Right - 1920) > 24 || l[resets].Left - l[resets - 1].Right > 72) return false;
+            for (int n = 1; n < l.Count; n++) if (n != resets && l[n].Left - l[n - 1].Right > 20) return false;
+            p.Played = Span(l.Skip(2).Take(resets - 2)); p.Resets = Span(l.Skip(resets + 2)); return p.Played != null;
+        }
+        /// <summary>"4h 3m", "56m" or "3h" as a time, or null. In small letters an h is sometimes read as 11, and an m as 111 or rn. Of two words the first is hours and the second minutes, so that is no riddle.</summary>
+        static TimeSpan? Span(IEnumerable<Written> words)
+        {
+            string[] all = words.Select(w => w.Text.Replace('O', '0').Replace('o', '0').Replace('l', '1').Replace('I', '1')).ToArray(); int hours = 0, minutes = 0; if (all.Length > 2) return null;
+            Match h = Regex.Match(all[0], all.Length > 1 ? @"\A(\d{1,2}?)(h|11)\z" : @"\A(\d{1,2})h\z"), m = Regex.Match(all[all.Length - 1], all.Length > 1 ? @"\A(\d{1,2}?)(m|[rt]n|111)\z" : @"\A(\d{1,2})(m|[rt]n)\z"), s = Regex.Match(all[0], @"\A(\d{1,2})s\z");
+            if (all.Length > 1 ? !h.Success || !m.Success : !h.Success && !m.Success && !s.Success) return null; if (h.Success) hours = int.Parse(h.Groups[1].Value); if (m.Success) minutes = int.Parse(m.Groups[1].Value);
+            return hours > 24 || minutes > 59 ? (TimeSpan?)null : new TimeSpan(hours, minutes, 0);
         }
 
-        /// <summary>The visible lines of the list. The nine names stand always in the same order and at the same distance, so two that are read tell where all of them are.</summary>
-        static RewardRow[] Rows(Reader reader, Sight s, Fit f, double[] claims)
+        /// <summary>The visible lines of the list. The nine names stand always in the same order and at the same distance, so two that are read tell where all of them are. `claims`: where the word Claim was read already.</summary>
+        static RewardRow[] Rows(Reader reader, Sight s, Fit f, double[] claims, int look)
         {
-            List<double> downs = new List<double>(); List<Word> names = Larger(reader, s.Game, 2.2 / f.One, f.X + 690 * f.One, f.Y + 398 * f.One, f.X + 862 * f.One, f.Y + 908 * f.One);
-            foreach (Word w in names)
+            // The names and the buttons, each alone. The pictures between them would only disturb.
+            Func<double, double, double, List<Written>> strip = (left, right, large) => Place(Larger(reader, s.Game, large / f.One, f.X + left * f.One, f.Y + 398 * f.One, f.X + right * f.One, f.Y + 908 * f.One), f);
+            List<double> downs = new List<double>(); List<Written> names = strip(690, 862, new[] { 2.2, 1.5, 1.7 }[look % 3]); claims = claims.Concat(strip(1112, 1242, new[] { 1.5, 2, 1.25 }[look % 3]).Where(w => w.Text == "Claim" && Math.Abs(w.X - 1177) < 20).Select(w => w.Y)).ToArray();
+            foreach (Written w in names)
             {
-                Word unit = names.FirstOrDefault(o => o.At.X > w.At.Right && o.At.X - w.At.Right < 25 * f.One && Math.Abs(o.At.Y + o.At.Height / 2.0 - w.At.Y - w.At.Height / 2.0) < 12 * f.One); if (unit == null) continue;
-                int number = Array.IndexOf(RewardPage.Names, w.Text.Replace('I', '1').Replace('l', '1') + (unit.Text.StartsWith("mi") ? " min" : !unit.Text.StartsWith("ho") ? "" : w.Text == "2" || w.Text == "3" ? " hours" : " hour")); if (number < 0) continue;
-                double down = FirstRow + NextRow * number - (unit.At.Y + unit.At.Height / 2.0 - f.Y) / f.One; if (down > -12 && down < Deepest + 12) downs.Add(down);
+                Written unit = names.FirstOrDefault(o => o.Left > w.Right && o.Left - w.Right < 25 && Math.Abs(o.Y - w.Y) < 12); if (unit == null) continue;
+                int number = Array.IndexOf(RewardPage.Names, w.Text.Replace('I', '1').Replace('l', '1').Replace("()", "0").Replace('O', '0') + (unit.Text.StartsWith("mi") || unit.Text.StartsWith("rn") ? " min" : !unit.Text.StartsWith("ho") ? "" : w.Text == "2" || w.Text == "3" ? " hours" : " hour")); if (number < 0) continue;
+                double down = FirstRow + NextRow * number - unit.Y; if (down > -12 && down < Deepest + 12) downs.Add(down);
             }
             // Those that agree. A name that says something else was misread.
             List<double> most = downs.Select(d => downs.Where(o => Math.Abs(o - d) < 8).ToList()).OrderByDescending(l => l.Count).FirstOrDefault(); if (most == null || most.Count < 2 || most.Count * 2 <= downs.Count) return null;
@@ -261,8 +345,8 @@ namespace Cultivation
             for (int n = 0; n < 9; n++)
             {
                 double y = FirstRow + NextRow * n - at; if (y < 432 || y > 888) continue;
-                RewardRow r = new RewardRow { Number = n, Stamped = Share(s.Game, f, 1122, y - 26, 1232, y + 26, true) > .08, Button = Share(s.Game, f, 1122, y - 26, 1232, y + 26, false) > .7 };
-                if (r.Button && !r.Stamped && claims.Any(c => Math.Abs(c - y) < 14)) r.Claim = f.At(s, 1177, y);
+                RewardRow r = new RewardRow { Number = n, Y = y, Label = Dots(s.Game, f, 752, y, 792), Stamped = Share(s.Game, f, 1122, y - 26, 1232, y + 26, true) > .08, Button = Share(s.Game, f, 1122, y - 26, 1232, y + 26, false) > .6 };
+                if (r.Button && !r.Stamped && claims.Any(c => Math.Abs(c - y) < 14)) { r.Claim = f.At(s, 1177, y); r.Face = Dots(s.Game, f, 1140, y, 1214); }
                 rows.Add(r);
             }
             return rows.Count == 0 ? null : rows.ToArray();

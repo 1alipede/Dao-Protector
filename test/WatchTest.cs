@@ -299,6 +299,8 @@ class WatchTest
         return p;
     }
     static double Ago(DateTime t) { return (DateTime.Now - t).TotalSeconds; }
+    /// <summary>Closes the pretend game, also when it closes by itself at that moment.</summary>
+    static void End(Process game) { try { game.Kill(); } catch (InvalidOperationException) { } catch (System.ComponentModel.Win32Exception) { } game.WaitForExit(); }
     static State Now(Watcher w) { return w.Now ?? new State(); }
     static string Look(Watcher w) { State s = Now(w); return s.Text + " " + s.View + (s.Held ? " held" : "") + (s.Alarm ? " alarm" : ""); }
 
@@ -429,7 +431,7 @@ class WatchTest
             hangs = true; start(); Is(w.Visiting, true, "as long as the click takes"); w.On = false; Is(w.Visiting, true, "Stop in the middle: the game is still in front"); go.Set(); Is(Until(1, () => !w.Visiting), true, "over with the click, also after Stop");
             hangs = false; fails = true; start(); Is(Until(1, () => !w.Visiting), true, "over after an error"); w.On = false;
             fails = false; hangs = true; start(); w.Dispose(); go.Set(); Is(Until(1, () => !w.Visiting), true, "over after the end");
-            game.Kill(); game.WaitForExit();
+            End(game);
         }
     }
 
@@ -486,17 +488,17 @@ class WatchTest
             Until(25, () => gone() >= 9); Is(pressed, "", "not while a macro plays"); brewing = false;
             Is(Until(25, () => pressed != ""), true, "pressed"); string[] at = pressed.Trim().Split(' ')[0].Split(','); Is(Math.Abs(double.Parse(at[0], System.Globalization.CultureInfo.InvariantCulture) - .57) < .03, true, "the square of Qi, not of Physique:" + pressed); Is(during, true, "that is a visit, not the user");
             Is(Until(3, () => Now(w).Text.Contains("Pressed Qi in the toolbar.")), true, "says it: " + Now(w).Text); Is(w.NextClick > DateTime.Now.AddMinutes(9), true, "that press also counts against the idle kick"); Is(clicks, 0, "no right-click needed");
-            game.Kill(); game.WaitForExit(); w.On = false;
+            End(game); w.On = false;
         }
         if (part == "stays") using (Process game = Play(8, 40, "bar active")) using (w = new Watcher(Game, Take, click, press) { Link = "L", Seconds = 60 })
         {
             w.KeepAwake(true, 10); w.On = true; Until(8, () => Now(w).Kind == "Qi"); Until(35, () => gone() >= 14); Is(gone() >= 14, true, "no gains: " + Now(w).Text); Is(Now(w).Text.Contains("toolbar"), false, "it can see it: " + Now(w).Text); Is(pressed, "", "a golden square is on already, a press would stop it");
-            game.Kill(); game.WaitForExit(); w.On = false;
+            End(game); w.On = false;
         }
         if (part == "leaves") using (Process game = Play(8, 40, "bar idle")) using (w = new Watcher(Game, Take, click, press) { Link = "L", Seconds = 60 })
         {
             w.On = true; Until(8, () => Now(w).Kind == "Qi"); Until(35, () => gone() >= 14); Is(gone() >= 14, true, "no gains: " + Now(w).Text); Is(pressed, "", "Anti AFK is off");
-            game.Kill(); game.WaitForExit(); w.On = false;
+            End(game); w.On = false;
         }
     }
 
@@ -631,7 +633,7 @@ class WatchTest
             Is(during, true, "that is a visit"); Is(Until(3, () => w.NextReport > DateTime.Now.AddSeconds(40) && w.NextReport < DateTime.Now.AddSeconds(61)), true, "the user came back: again in a minute"); Is(sent.Count, 0, "and no card"); busy = false; due();
             Is(Until(25, () => sent.Count > 0), true, "the card is sent"); Is(w.NextReport > DateTime.Now.AddMinutes(29), true, "the next one in half an hour"); if (sent.Count > 0) { Is(sent[0].StartsWith("C {"), true, "to its own link"); Is(sent[0].Contains("Qi"), true, "says what is trained: " + sent[0]); Is(last != null && last.Jpeg.Length > 5000, true, "with the picture of the profile"); }
             Is(sent.Count, 1, "one card"); }
-            game.Kill(); game.WaitForExit(); w.On = false;
+            End(game); w.On = false;
         }
     }
 
@@ -1018,7 +1020,7 @@ class WatchTest
         {
             w.KeepAwake(true, 10); w.PauseFor = 1; w.On = true; Until(6, () => Now(w).Kind == "Qi"); Is(w.PausedUntil, null, "not paused"); w.Paused = true; Is(w.PausedUntil != null, true, "paused"); Until(4, () => Now(w).Paused); Is(Now(w).Text, "Paused.", "says so"); Is(Now(w).Alarm, false, "no alarm");
             Thread.Sleep(14000); Is(alerts, 0, "no alert although the gains stopped"); Is(presses, 0, "and nothing is pressed"); w.Paused = false; Is(w.PausedUntil, null, "over"); Until(3, () => !Now(w).Paused); Is(Until(25, () => presses > 0), true, "then it goes back to training (this waits for a quiet moment)"); Is(alerts <= 1, true, "at most the usual alert");
-            w.Paused = true; w.On = false; w.On = true; Is(w.PausedUntil, null, "a new session is not paused"); w.On = false; if (!game.HasExited) game.Kill(); game.WaitForExit();
+            w.Paused = true; w.On = false; w.On = true; Is(w.PausedUntil, null, "a new session is not paused"); w.On = false; End(game);
         }
     }
 
@@ -1044,7 +1046,7 @@ class WatchTest
                 w.Keep(folder); Is(w.Days.Length == 7 && w.Days[5].QiSeconds == 100, true, "yesterday is known"); w.On = true; Until(6, () => Now(w).Kind == "Qi"); Thread.Sleep(1500); Is(visits + trips, 0, "all off at first"); brewing = true; w.Claim(true); Is(w.ClaimWords, "WAITING", "it says that it waits"); Thread.Sleep(2500); Is(visits, 0, "not in a brew"); brewing = false;
                 Is(Until(14, () => visits > 0), true, "the visit begins (this waits until nobody uses the mouse for two seconds)"); Is(during, true, "a visit"); Is(w.Days[6].Rewards, 0, "the user came back"); busy = false; w.Claim(false); w.Claim(true); Is(Until(14, () => w.ClaimWords == "ALL CLAIMED"), true, "claimed: " + w.ClaimWords); int then = visits; Thread.Sleep(2500);
                 Is(visits, then, "not looked at again"); Is(w.Days[6].Rewards, 3, "counted"); Is(posts.Count, 0, "no message without a link"); w.Daily(true); w.Cards = "x"; Is(Until(8, () => posts.Count > 0), true, "the card about yesterday"); Is(posts[0].Contains("Your Day: " + was.ToString("MMMM d", System.Globalization.CultureInfo.InvariantCulture)), true, "that day: " + posts[0]); Is(Until(14, () => trips > 0), true, "it looks at the stats"); Thread.Sleep(2500); Is(posts.Count, 1, "one card");
-                Is(w.Days[6].QiSeconds > 5, true, "today counts too: " + w.Days[6].QiSeconds); w.On = false; if (!game.HasExited) game.Kill(); game.WaitForExit();
+                Is(w.Days[6].QiSeconds > 5, true, "today counts too: " + w.Days[6].QiSeconds); w.On = false; End(game);
             }
             using (Watcher next = new Watcher(Game, (to, body, shot) => null)) { next.Keep(folder); next.Claim(true); Is(next.ClaimWords, "ALL CLAIMED", "still known after a new start"); Is(next.Days[6].Rewards, 3, "the totals too"); Is(new Totals(Path.Combine(folder, "totals.txt")).Finished(DateTime.Now), null, "yesterday was sent"); }
         }
@@ -1065,7 +1067,7 @@ class WatchTest
                 Is(during && kind == "Qi", true, "a visit, for what is trained"); Is(said, "Looking at your boosts and pills.", "and it says so"); Thread.Sleep(3000); Is(visits, 1, "the user came back: not at once again"); busy = false; w.Pills(false); w.Wish(new PillWishes()); Is(w.PillWords, "", "off"); w.Pills(true); first = null;
                 Is(Until(14, () => w.PillWords == "3:51 LEFT"), true, "how long it lasts: " + w.PillWords); Thread.Sleep(2500); Is(visits, 2, "and then it rests"); w.On = false; w.On = true; Until(6, () => Now(w).Kind == "Qi"); Thread.Sleep(3000); Is(visits + " " + w.PillWords, "2 3:51 LEFT", "Stop and Start do not begin a new round"); Is(cards, 0, "no card without a link");
             }
-            if (!game.HasExited) game.Kill(); game.WaitForExit(); w.On = false;
+            End(game); w.On = false;
         }
     }
 
