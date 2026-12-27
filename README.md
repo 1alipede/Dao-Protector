@@ -156,7 +156,7 @@ Zoom in until you can easily read the gains yourself, and close the game's menus
 
 ### Boost Signs
 
-The line at the top of the **Watch** page shows the boosts for what you train, and your pill. A filled sign is on, an orange one is missing, and a gray one is not known yet. So you see at once why Auto Pills waits. The signs come from the last look at the boost list, which **Wait for Boosts**, the **Status Card** and the **Daily Card** take.
+The line at the top of the **Watch** page shows the boosts for what you train, and your pill. A green sign is on, an orange one is missing, and a gray one is not known yet. So you see at once why Auto Pills waits. The signs come from the last look at the boost list, which **Wait for Boosts**, the **Status Card** and the **Daily Card** take.
 
 ### Pause
 

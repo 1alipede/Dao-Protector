@@ -442,7 +442,7 @@ public partial class App : Form, ILively
         Explain(claim, claim.Text, "Claims the free Daily and Playtime Rewards in the game, and tells you in Discord what you got.\nWhat is claimed is not looked at again until the game resets, once a day.\nFor it Roblox comes to the front for some seconds. It waits while you play, brew or run a macro.");
         Explain(daily, daily.Text, "One message about the finished day, soon after midnight on this PC: how long you trained, what you gained, your pills and stops.\nTo know what you gained, the app opens your stats in the game when you begin, every three hours and before midnight.\nWithout it the hours still count, but not the gains.");
         Explain(pauseFor, "Pause For", "How long a pause lasts. The button Pause is beside Start.\nIt also begins by itself when you walk in the game, and then it counts from your last step.\nMeanwhile no alert goes out and nothing is pressed. After it the app goes back to training.");
-        Explain(lamps, "Boosts and Pill", "The boosts for what you train, and how long your pill still works.\nFilled: it is on. Orange: it is missing. Gray: not known yet.\nIt comes from the last look at the boost list, which Wait for Boosts and the Status Card take.");
+        Explain(lamps, "Boosts and Pill", "The boosts for what you train, and how long your pill still works.\nGreen: it is on. Orange: it is missing. Gray: not known yet.\nIt comes from the last look at the boost list, which Wait for Boosts and the Status Card take.");
         Explain(ping, "ID to Ping", "The alerts ping this Discord user. Leave it empty for no ping."); Explain(record, "Log", "Keeps what alchemy does until the app closes."); Hint(copy, "Puts all lines on the clipboard.");
         Hint(rec, "Records your keys and your mouse, only while Roblox is in front.\nChat that you type in Roblox is recorded too.");
         Hint(picker, "The macro that Start plays. Click its name to see all of them."); Hint(shelf, "Click a macro to choose it.");
@@ -682,7 +682,7 @@ public partial class App : Form, ILively
         bool alarm = on && s != null && s.Alarm;
         if (told != "" && (!on || t < toldUntil)) { Note = told; noteBad = toldBad; }
         // It works without Discord, but nobody should wait for a message that never comes.
-        if (!alarm && Note.Length < 60 && AlertGoal == "") Note += "\n" + (settings.Link == "" ? "There is no webhook link, so no alert is sent." : "Alerts are switched off, so no alert is sent.");
+        if (!alarm && Big != "PAUSED" && Note.Length < 60 && AlertGoal == "") Note += "\n" + (settings.Link == "" ? "There is no webhook link, so no alert is sent." : "Alerts are switched off, so no alert is sent.");
         if (testNote != "" && page != Discord) { Note = testNote; noteBad = testBad; }
     }
     internal string[] WatchFacts()
@@ -1172,7 +1172,7 @@ public partial class App : Form, ILively
         DateTime? until = watcher.PausedUntil; words = until == null ? "Pause" : "Resume " + Clock(until.Value - Today());
         if (pause.Text != words) { pause.Text = words; pause.AccessibleName = until == null ? "Pause" : "Resume"; } if (pause.Strong != (until != null)) { pause.Soft(); pause.Strong = until != null; pause.Invalidate(); }
         if (pause.Enabled != watcher.On) pause.Enabled = watcher.On;
-        if (mode == Cultivate) { TimeSpan? pill = watcher.On ? watcher.Pill : null; lamps.Set(watcher.On ? watcher.Boosts : new bool?[4], pill == null ? "" : (int)pill.Value.TotalHours + ":" + pill.Value.Minutes.ToString("00"), accent); }
+        if (mode == Cultivate) { TimeSpan? pill = watcher.On ? watcher.Pill : null; lamps.Set(watcher.On ? watcher.Boosts : new bool?[4], pill == null ? "" : (int)pill.Value.TotalHours + ":" + pill.Value.Minutes.ToString("00")); }
         if (mode == Cultivate && page == Sums && !Setup && !Mini) week.Set(watcher.Days);
         if (seconds.Enabled == watcher.On) seconds.Enabled = !watcher.On;
         foreach (TabButton b in tabs) b.Glow = accent;
