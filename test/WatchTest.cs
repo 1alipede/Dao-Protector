@@ -1007,6 +1007,8 @@ class WatchTest
         // The game holds the mouse at one point (Alt does that there), so no press would reach a button.
         int taps = 0, waits = 0; Rectangle free = new Rectangle(0, 0, 1920, 1080), one = new Rectangle(300, 300, 1, 1); Rectangle now = free; Func<bool, bool> loose = helps => Mouse.Loose(() => now, () => { taps++; if (helps) now = free; }, ms => waits += ms);
         Is(loose(true) && taps == 0, true, "a free mouse: no key"); now = one; Is(loose(true), true, "it lets go"); Is(taps, 1, "one press of Alt"); taps = 0; now = one; Is(loose(false), false, "it does not help"); Is(taps, 1, "and is not tried for ever"); Is(waits < 3000, true, "it does not take long");
+        // It lets go only after a while, and one that comes late is seen too.
+        taps = waits = 0; now = one; Is(Mouse.Loose(() => waits > 1000 ? free : one, () => taps++, ms => waits += ms) && taps == 1, true, "it lets go late"); taps = waits = 0; Is(Mouse.Loose(() => taps > 0 || waits < 150 ? free : one, () => taps++, ms => waits += ms) && taps == 1, true, "the lock comes late");
     }
     /// <summary>The watch in a pretend game while it is paused.</summary>
     static void Rests()

@@ -84,13 +84,15 @@ namespace Cultivation
         /// `clip`: where the mouse may go now. False when it stays held.</summary>
         internal static bool Loose(Func<Rectangle> clip, Action alt, Action<int> wait)
         {
-            Func<bool> held = () => { Rectangle r = clip(); return r.Width < 3 && r.Height < 3; };
+            Func<bool> held = () => Held(clip());
             // The game takes the mouse a moment after it came to the front.
-            for (int n = 0; n < 4 && !held(); n++) wait(50);
+            for (int n = 0; n < 6 && !held(); n++) wait(50);
             if (!held()) return true;
-            alt(); for (int n = 0; n < 12 && held(); n++) wait(50);
+            // It lets go at its next picture, or a good while later.
+            alt(); for (int n = 0; n < 40 && held(); n++) wait(50);
             return !held();
         }
+        static bool Held(Rectangle clip) { return clip.Width < 3 && clip.Height < 3; }
         static Rectangle Clip() { Box r; return GetClipCursor(out r) ? Rectangle.FromLTRB(r.Left, r.Top, r.Right, r.Bottom) : new Rectangle(0, 0, 9999, 9999); }
         static void Alt() { keybd_event(0xA4, 0x38, 0, UIntPtr.Zero); Thread.Sleep(70); keybd_event(0xA4, 0x38, 2, UIntPtr.Zero); }
 
@@ -148,7 +150,7 @@ namespace Cultivation
             return Do(h, wanted, true, () =>
             {
                 Point mine; GetCursorPos(out mine); uint mark = Mark();
-                Func<bool> alone = () => { Point p; return wanted() && GetForegroundWindow() == h && GetCursorPos(out p) && p == mine && Mark() == mark; };
+                Func<bool> alone = () => { Point p; return wanted() && GetForegroundWindow() == h && GetCursorPos(out p) && (p == mine || Held(Clip())) && Mark() == mark; };
                 Func<int, bool> rest = ms => { for (; ms > 0; ms -= 50) { if (!alone()) return false; Thread.Sleep(Math.Min(50, ms)); } return alone(); };
                 // What this did itself is no sign of the user. Windows counts it a moment later.
                 Action did = () => { Thread.Sleep(40); GetCursorPos(out mine); mark = Mark(); };
@@ -175,9 +177,14 @@ namespace Cultivation
             // 9: the window without its shadow, which is what the picture shows.
             if (DwmGetWindowAttribute(h, 9, out frame, 16) != 0) return false;
             p = new Point(frame.Left + (int)((frame.Right - frame.Left) * at.X), frame.Top + (int)((frame.Bottom - frame.Top) * at.Y));
-            SetCursorPos(p.X, p.Y);
-            // Small real moves, so that Roblox sees the mouse on the button.
-            mouse_event(1, 1, 0, 0, UIntPtr.Zero); mouse_event(1, -1, 0, 0, UIntPtr.Zero); Thread.Sleep(120);
+            for (int n = 0; n < 2; n++)
+            {
+                SetCursorPos(p.X, p.Y);
+                // Small real moves, so that Roblox sees the mouse on the button.
+                mouse_event(1, 1, 0, 0, UIntPtr.Zero); mouse_event(1, -1, 0, 0, UIntPtr.Zero); Thread.Sleep(120);
+                // The game can take the mouse up to a second after it came to the front.
+                if (!Held(Clip())) break; if (n > 0 || GetForegroundWindow() != h || !Loose(Clip, Alt, Thread.Sleep)) return false;
+            }
             return GetForegroundWindow() == h && Over(h, p);
         }
 

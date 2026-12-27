@@ -1337,8 +1337,8 @@ static class WindowTest
     {
         foreach (float k in new[] { 1f, 1.5f, 2f }) using (Hidden a = Open(k))
         {
-            var pages = new[] { new { M = App.Cultivate, P = App.Watching, C = new Control[] { a.seconds, a.afk } }, new { M = App.Cultivate, P = App.Feeding, C = new Control[] { a.feed }.Concat(a.wishes).ToArray() }, new { M = App.Cultivate, P = App.Messages, C = new Control[] { a.stats, a.herbs } }, new { M = App.Cultivate, P = App.Discord, C = new Control[] { a.link, a.ping, a.alerts } },
-                new { M = App.Refine, P = App.Play, C = new Control[] { a.game, a.repeat } }, new { M = App.Refine, P = App.Discord, C = new Control[] { a.link, a.ping, a.alerts, a.cards } }, new { M = App.Mimic, P = App.Replay, C = new Control[] { a.rounds, a.speed } }, new { M = App.Mimic, P = -1, C = new Control[] { a.calm, a.minutes, a.often, a.chips[0], a.chips[1], a.record, a.chips[2], a.chips[3] } } };
+            var pages = new[] { new { M = App.Cultivate, P = App.Watching, C = new Control[] { a.lamps, a.seconds, a.afk } }, new { M = App.Cultivate, P = App.Feeding, C = new Control[] { a.feed }.Concat(a.wishes).ToArray() }, new { M = App.Cultivate, P = App.Messages, C = new Control[] { a.claim, a.herbs, a.stats } }, new { M = App.Cultivate, P = App.Sums, C = new Control[] { a.daily } }, new { M = App.Cultivate, P = App.Discord, C = new Control[] { a.link, a.ping, a.alerts } },
+                new { M = App.Refine, P = App.Play, C = new Control[] { a.game, a.repeat } }, new { M = App.Refine, P = App.Discord, C = new Control[] { a.link, a.ping, a.alerts, a.cards } }, new { M = App.Mimic, P = App.Replay, C = new Control[] { a.rounds, a.speed } }, new { M = App.Mimic, P = -1, C = new Control[] { a.calm, a.minutes, a.often, a.pauseFor, a.chips[0], a.chips[1], a.record, a.chips[2], a.chips[3] } } };
             foreach (var p in pages)
             {
                 a.Go(p.M); if (p.P < 0) a.gear.PerformClick(); else a.Turn(p.P); Info[] all = a.Infos.Where(i => i.Visible).ToArray(); Same(string.Join(" ", all.Select(i => Array.IndexOf(p.C, i.Of)).OrderBy(n => n)), string.Join(" ", Enumerable.Range(0, p.C.Length)), "one for each function, and no other, on page " + p.P + " of " + p.M);
@@ -1631,15 +1631,15 @@ static class WindowTest
         const string Id = "123456789012345678";
         using (Hidden a = OpenWatch())
         {
-            a.trial.PerformClick(); Is(a.Note.Contains("Paste a webhook link") && a.G.Tests == 0, "a test without a link: " + a.Note); a.Turn(App.Discord);
+            a.Turn(App.Discord); a.trial.PerformClick(); a.Turn(App.Watching); Is(a.Note.Contains("Paste a webhook link") && a.G.Tests == 0, "a test without a link: " + a.Note); a.Turn(App.Discord);
             a.link.Text = Link1; Same(a.G.Link, Link1, "the watcher gets the link at once"); a.ping.Text = " " + Id + " "; Same(a.G.Ping, Id, "and the ID"); Is(!a.ping.UseSystemPasswordChar && a.link.UseSystemPasswordChar, "only the link is hidden");
             bool bad; foreach (string s in new[] { "1234", "12345678901234567890123", "somebody#1234", "<@" + Id + ">", "１２３４５６７８９０１２３４５６７８" }) { a.ping.Text = s; string n = a.DiscordNote(out bad); Is(bad && n.Contains("17 to 20") && a.G.Ping == "", "a wrong ID pings nobody: " + s); Is(a.tabs[App.Discord].AccessibleName.Contains("needs a look"), "and marks the tab"); }
             Same(a.G.Link, Link1, "but the alerts still go out"); a.ping.Text = ""; a.DiscordNote(out bad); Is(!bad, "no ID is fine"); a.ping.Text = Id;
-            a.alerts.Checked = false; Same(a.G.Link, "", "Alerts off: the watcher has no link"); a.Turn(App.Watching); Is(a.Note.Contains("Alerts are switched off, so no alert is sent"), "said on the other page: " + a.Note); a.trial.PerformClick(); Is(a.G.Tests == 0 && a.Note.Contains("Turn on Alerts"), "nothing to test"); a.alerts.Checked = true; Same(a.G.Link, Link1, "on again");
+            a.alerts.Checked = false; Same(a.G.Link, "", "Alerts off: the watcher has no link"); a.Turn(App.Watching); Is(a.Note.Contains("Alerts are switched off, so no alert is sent"), "said on the other page: " + a.Note); a.Turn(App.Discord); a.trial.PerformClick(); a.Turn(App.Watching); Is(a.G.Tests == 0 && a.Note.Contains("Turn on Alerts"), "nothing to test"); a.alerts.Checked = true; Same(a.G.Link, Link1, "on again");
             a.cards.Checked = false; Same(a.G.Link, Link1, "Pill Cards off: the alerts stay"); a.Turn(App.Discord); a.alerts.Checked = false; Same(a.DiscordNote(out bad), "", "both off: the switches say it"); a.alerts.Checked = a.cards.Checked = true;
 
             a.trial.PerformClick(); Is(Until(() => a.DiscordNote(out bad).Contains("Test sent")) && a.G.Tests == 1 && a.F.Count == 0, "the test of cultivation is an alert"); a.After(1); a.trial.PerformClick(); Is(Until(() => a.G.Tests == 2), "and again"); Until(() => a.DiscordNote(out bad).Contains("Test sent"));
-            a.G.Answer = "Discord does not know this webhook link."; a.Turn(App.Watching); a.trial.PerformClick(); Is(Until(() => a.Note.Contains("does not know")), "what went wrong shows in the note: " + a.Note); a.After(30); Is(!a.Note.Contains("does not know"), "for a while");
+            a.G.Answer = "Discord does not know this webhook link."; a.Turn(App.Discord); a.trial.PerformClick(); a.Turn(App.Watching); Is(Until(() => a.Note.Contains("does not know")), "what went wrong shows in the note: " + a.Note); a.After(30); Is(!a.Note.Contains("does not know"), "for a while");
             a.Go(App.Refine); a.Turn(App.Discord); a.trial.PerformClick(); Is(Until(() => a.F.Count == 1) && a.G.Tests == 3 && a.F.Body(0).Contains("Dao Protector") && !a.F.Body(0).Contains("Cauldron"), "the test of alchemy is a card"); Until(() => a.DiscordNote(out bad).Contains("Test sent"));
             Is(!File.ReadAllText(file).Contains("secret"), "the link is not readable in the file");
             a.link.Text = "https://evil.com/api/webhooks/1/a"; Same(a.G.Link, "", "a wrong link is not used"); a.Go(App.Cultivate); a.Turn(App.Watching); a.start.PerformClick(); Is(a.G.On && a.Note.Contains("no alert is sent"), "it watches without a link, and says so: " + a.Note); Hit(a, Keys.F6); Is(a.P.On, "alchemy plays without one too"); a.link.Text = Link1; a.alerts.Checked = false; a.Close();
@@ -2073,7 +2073,7 @@ static class WindowTest
         of("herbs-empty", a => { a.Turn(App.Messages); a.herbs.Checked = true; Train(a, qi); a.G.HerbWords_ = "NOTHING PLANTED"; a.Tick(); });
         of("herbs-no-link", a => { a.Turn(App.Messages); a.herbs.Checked = true; a.Tick(); });
         of("settings", a => { a.stats.Checked = true; a.often.Number = 180; a.Gear(true); });
-        of("tested", a => { a.link.Text = Link1; a.trial.PerformClick(); Until(() => a.Note.StartsWith("Test sent")); });
+        of("tested", a => { a.link.Text = Link1; a.Turn(App.Discord); a.trial.PerformClick(); a.Turn(App.Watching); Until(() => a.Note.StartsWith("Test sent")); });
         PictureOf(size, "alchemy-alert", a => { Play(a); a.G.On = true; Look(a, new State { Alerted = true, LastGain = a.Today(), Text = "Roblox is not open." }); a.Time = Math.Floor(a.Time) + 5; a.Tick(); });
     }
 

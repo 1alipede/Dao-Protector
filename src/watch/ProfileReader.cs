@@ -91,7 +91,7 @@ namespace Cultivation
         /// <summary>The shapes of the letters in one number, from left to right.</summary>
         class Row
         {
-            /// <summary>One letter, or one digit. `Round`: its corners are empty, as those of an O and not of a D.</summary>
+            /// <summary>One letter, or one digit. `Round`: its corners on the left are empty, as those of an O and not of a D.</summary>
             class Shape { public Rectangle At; public bool Dot, Round; }
             List<Shape> shapes; int high;
 
@@ -144,39 +144,41 @@ namespace Cultivation
                     high = high, shapes = letters.Select(p => new Shape
                     {
                         At = p, Dot = p.Height < high * .3 && p.Width < high * .3 && Math.Abs(p.Bottom - foot) < high * .12,
-                        Round = new[] { p.X, p.Right - p.Width / 6 }.All(x => new[] { p.Y, p.Bottom - p.Height / 10 }.All(y => Enumerable.Range(0, p.Width / 6 * (p.Height / 10)).All(i => light[(y + i / Math.Max(1, p.Width / 6)) * w + x + i % Math.Max(1, p.Width / 6)] > most)))
+                        Round = Empty(light, w, most, new Rectangle(p.X, p.Y, high / 7, high / 10)) && Empty(light, w, most, new Rectangle(p.X, p.Bottom - high / 10, high / 7, high / 10))
                     }).ToList()
                 };
             }
 
+            static bool Empty(int[] light, int w, int most, Rectangle r) { for (int y = r.Y; y < r.Bottom; y++) for (int x = r.X; x < Math.Min(w, r.Right); x++) if (light[y * w + x] <= most) return false; return true; }
+
             /// <summary>What was read, as a number such as "8.1E27", or null when it does not fit to the shapes.</summary>
             public string Fits(string said)
             {
-                said = Regex.Replace(said, "[,·•]", "."); string letters = said.Replace(".", ""); List<Shape> solid = shapes.Where(s => !s.Dot).ToList();
-                if (letters.Length != solid.Count || said.Length != shapes.Count) return null;
-                for (int n = 0; n < said.Length; n++) if (said[n] == '.' != shapes[n].Dot) return null;
-                int step; int end = Ending(letters, solid, out step); if (end == 0) return null;
-                // Two letters that touch would be too wide for a digit.
-                if (solid.Take(solid.Count - end).Any(s => s.At.Width > high * .75 || !Near(s.At.Height, high, high * .15))) return null;
-                string number = Regex.Replace(Regex.Replace(said.Substring(0, said.Length - end), "[Il|i]", "1"), "[Oo]", "0");
+                said = Regex.Replace(said, "[,·•]", "."); int step, end = Ending(said, out step), digits = said.Length - end; if (end == 0 || digits < 1 || digits >= shapes.Count) return null;
+                for (int n = 0; n < digits; n++)
+                {
+                    Shape s = shapes[n]; if (said[n] == '.' != s.Dot) return null;
+                    // Two letters that touch would be too wide for a digit.
+                    if (!s.Dot && (s.At.Width > high * .75 || Math.Abs(s.At.Height - high) > high * .15)) return null;
+                }
+                List<Shape> rest = shapes.Skip(digits).ToList(); if (rest.Any(s => s.Dot)) return null;
+                if (Endings[step] == "Oc" || Endings[step] == "Dc")
+                {
+                    // The thin O falls into two halves, or touches the c. But both together are always as wide, and with a zero before them they would be wider. A D has corners on its left.
+                    double wide = (rest[rest.Count - 1].At.Right - rest[0].At.X) / (double)high;
+                    if (rest.Count > 3 || wide < 1.3 || wide > 1.65 || rest[0].Round != (Endings[step] == "Oc")) return null;
+                }
+                else if (rest.Count != end || rest.Any(s => s.At.Width > high * 1.3)) return null;
+                string number = Regex.Replace(Regex.Replace(said.Substring(0, digits), "[Il|i]", "1"), "[Oo]", "0");
                 return Regex.IsMatch(number, @"\A[1-9][0-9]{0,2}(\.[0-9]{1,2})?\z") ? number + "E" + 3 * (step + 1) : null;
             }
 
-            /// <summary>How many letters the ending has, or 0 when it is not clear.</summary>
-            int Ending(string letters, List<Shape> solid, out int step)
+            /// <summary>How many letters the ending has, or 0 when it is not clear. `step`: which one it is.</summary>
+            static int Ending(string said, out int step)
             {
-                step = -1; if (letters.Length < 2) return 0;
-                Shape first = solid[solid.Count - 2]; string two = letters.Substring(letters.Length - 2).ToLowerInvariant(); bool wide = first.At.Width > high * .75 && first.At.Width < high * 1.15;
-                // Only a wide and round letter is an O. A zero is thin, and a D has corners.
-                if (letters.Length > 2 && Regex.IsMatch(two, @"\A[o0q]c\z")) { if (wide && first.Round) step = Array.IndexOf(Endings, "Oc"); }
-                else if (letters.Length > 2 && two == "dc") { if (wide && !first.Round) step = Array.IndexOf(Endings, "Dc"); }
-                else if (letters.Length > 2 && Regex.IsMatch(two, @"\An[o0]\z")) step = Array.IndexOf(Endings, "No");
-                else if (letters.Length > 2 && Regex.IsMatch(two, @"\A[s5]x\z")) step = Array.IndexOf(Endings, "Sx");
-                else if (letters.Length > 2 && Regex.IsMatch(two, @"\A[s5]p\z")) step = Array.IndexOf(Endings, "Sp");
-                else if (letters.Length > 2 && Regex.IsMatch(two, @"\A[qo0]a\z")) step = Array.IndexOf(Endings, "Qa");
-                else if (letters.Length > 2 && Regex.IsMatch(two, @"\Aq[il1|!]\z")) step = Array.IndexOf(Endings, "Qi");
-                else { step = "KMBT".IndexOf(letters[letters.Length - 1]); if (letters[letters.Length - 1] == 'k') step = 0; return step < 0 ? 0 : 1; }
-                return step < 0 ? 0 : 2;
+                string[] looks = { "[o0q]c", "dc", "n[o0]", "[s5]x", "[s5]p", "[qo0]a", "q[il1|!]" }, means = { "Oc", "Dc", "No", "Sx", "Sp", "Qa", "Qi" };
+                for (int n = 0; n < looks.Length; n++) if (Regex.IsMatch(said, looks[n] + @"\z", RegexOptions.IgnoreCase)) { step = Array.IndexOf(Endings, means[n]); return 2; }
+                step = said == "" ? -1 : "KMBT".IndexOf(said[said.Length - 1] == 'k' ? 'K' : said[said.Length - 1]); return step < 0 ? 0 : 1;
             }
         }
     }

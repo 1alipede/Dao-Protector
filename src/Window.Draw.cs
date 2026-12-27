@@ -55,7 +55,7 @@ public partial class App
         PlaceMode();
         // Two columns on every page: 22 to 212, and 228 to 418.
         game.Bounds = Area(22, 540, 396, 38); repeat.Bounds = Area(22, 588, 396, 38);
-        lamps.Bounds = Area(22, 532, 396, 24); seconds.Bounds = Area(22, 584, 396, 36); afk.Bounds = Area(22, 630, 396, 34);
+        lamps.Bounds = Area(22, 530, 396, 24); seconds.Bounds = Area(22, 576, 396, 36); afk.Bounds = Area(22, 626, 396, 34);
         // The boosts have their own place even while they are not there, so that nothing moves away below the mouse.
         feed.Bounds = Area(22, 532, 396, 34); for (int n = 0; n < 4; n++) { wishes[n].Bounds = Area(n % 2 == 0 ? 22 : 228, 573 + 37 * (n / 2), 190, 30); needs[n].Bounds = Rectangle.FromLTRB(P(22 + 100.5f * n), P(647), n == 3 ? wishes[1].Right : P(116.5f + 100.5f * n), P(669)); }
         story.Bounds = Area(22, 534, 396, 102); copy.Bounds = Area(334, 643, 84, 26);
@@ -84,7 +84,7 @@ public partial class App
             i.K = k; if (i.Parent != this) { i.Place(); continue; }
             int row = Array.IndexOf(lines, i.Of); Slider s = i.Of as Slider;
             if (row >= 0) i.Bounds = Area(22 + (int)(Ink.Wide(g, RowNames[row], name, .2f * k) / k) + 5, Rows[row] - 11, 22, 22);
-            else if (s != null) i.Bounds = Area(s.Left / k + 4 + Ink.Wide(g, i.Title.ToUpperInvariant(), small, 1.4f * k) / k, s == seconds ? 570 : 594, 20, 14);
+            else if (s != null) i.Bounds = Area(s.Left / k + 4 + Ink.Wide(g, i.Title.ToUpperInvariant(), small, 1.4f * k) / k, s == seconds ? 562 : 594, 20, 14);
             else i.Bounds = Area(111, i.Of == link ? 540 : 582, 22, 22);
         }
     }
@@ -171,7 +171,7 @@ public partial class App
         if (clip.IntersectsWith(NoteArea)) DrawNote(g, 362);
         if (clip.IntersectsWith(BarArea)) Bars(g);
         for (int n = 0; n < 3; n++) if (clip.IntersectsWith(FactArea(n))) Fact(g, n);
-        if (clip.IntersectsWith(PageArea)) { if (page == Pills) PillPage(g); else if (page == Discord) DiscordPage(g); else if (page == Watching) Above(g, seconds, "ALERT AFTER", 22, 396, 570); else if (page == Replay) { Above(g, rounds, "REPEAT", 22, 190, 594); Above(g, speed, "SPEED", 228, 190, 594); } }
+        if (clip.IntersectsWith(PageArea)) { if (page == Pills) PillPage(g); else if (page == Discord) DiscordPage(g); else if (page == Watching) Above(g, seconds, "ALERT AFTER", 22, 396, 562); else if (page == Replay) { Above(g, rounds, "REPEAT", 22, 190, 594); Above(g, speed, "SPEED", 228, 190, 594); } }
     }
 
     static RectangleF Round(float r) { return new RectangleF(Core.X - r, Core.Y - r, 2 * r, 2 * r); }
