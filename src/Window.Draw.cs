@@ -240,15 +240,25 @@ public partial class App
             using (StringFormat mid = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center, Trimming = StringTrimming.EllipsisWord }) g.DrawString(Note, f, b, r, mid);
             return;
         }
-        // At one side. The first sentence is large when it is short.
-        string[] l = Note.Split(new[] { '\n' }, 2); float x = r.X + r.Width * o.NoteSide;
-        using (Font f = Ink.Font(o.NoteSize)) if (l[0].Length > 0 && Ink.Wide(g, l[0], f, 0) <= r.Width) { Ink.Spaced(g, l[0], f, c, x, Ink.Middle(f, r.Y + (l.Length > 1 ? 11 : r.Height / 2)), 0, o.NoteSide); if (l.Length > 1) Words1(g, l[1].Replace('\n', ' '), 12.5f, Ink.Dim, new RectangleF(r.X, r.Y + 23, r.Width, r.Height - 23), o.NoteSide, StringAlignment.Near); return; }
-        float size = 13.4f; for (; size > 11.5f; size -= .4f) using (Font f = Ink.Font(size)) if (g.MeasureString(Note, f, (int)r.Width).Height <= r.Height) break;
-        Words1(g, Note, size, c, r, o.NoteSide, StringAlignment.Center);
+        // At one side. The first sentence is large when it is short, and the others are quieter.
+        string[] all = Note.Split(new[] { '\n' }, 2); float x = r.X + r.Width * o.NoteSide, one = o.NoteSize, two = 12.4f; List<string> first, more = new List<string>();
+        using (Font f = Ink.Font(one)) if (Ink.Wide(g, all[0], f, 0) > r.Width) one = Math.Min(one, 13.6f);
+        for (; ; one -= .4f, two = Math.Min(two, one))
+        {
+            using (Font f = Ink.Font(one)) first = Rows0(g, all[0], f, r.Width); if (all.Length > 1) using (Font f = Ink.Font(two)) more = Rows0(g, all[1].Replace('\n', ' '), f, r.Width);
+            if (first.Count * one * 1.32f + more.Count * two * 1.32f <= r.Height + 2 || one < 11) break;
+        }
+        float y = r.Y + (r.Height - first.Count * one * 1.32f - more.Count * two * 1.32f) / 2;
+        using (Font f = Ink.Font(one)) foreach (string s in first) { Ink.Spaced(g, s, f, c, x, Ink.Middle(f, y + one * .66f), 0, o.NoteSide); y += one * 1.32f; }
+        using (Font f = Ink.Font(two)) foreach (string s in more) { Ink.Spaced(g, s, f, Ink.Dim, x, Ink.Middle(f, y + two * .66f), 0, o.NoteSide); y += two * 1.32f; }
     }
-    static void Words1(Graphics g, string text, float size, Color c, RectangleF r, float side, StringAlignment down)
+    /// <summary>The text in as few rows as it needs, all about as long, so that no word is left alone in the last one.</summary>
+    internal static List<string> Rows0(Graphics g, string text, Font f, float wide)
     {
-        using (Font f = Ink.Font(size)) using (SolidBrush b = new SolidBrush(c)) using (StringFormat s = new StringFormat(StringFormat.GenericTypographic) { Alignment = side == 0 ? StringAlignment.Near : StringAlignment.Far, LineAlignment = down, Trimming = StringTrimming.EllipsisWord }) g.DrawString(text, f, b, r, s);
+        Func<float, List<string>> cut = most => { List<string> rows = new List<string>(); string row = ""; foreach (string w in text.Split(' ')) { string more = row == "" ? w : row + " " + w; if (row != "" && Ink.Wide(g, more, f, 0) > most) { rows.Add(row); more = w; } row = more; } rows.Add(row); return rows; };
+        List<string> best = cut(wide); if (best.Count == 1) return best;
+        for (float w = wide - 4; w > wide / 3; w -= 4) { List<string> less = cut(w); if (less.Count > best.Count || less.Any(s => Ink.Wide(g, s, f, 0) > wide)) break; best = less; }
+        return best;
     }
 
     static readonly string[][] FactNames = { new[] { "Session", "With a gain", "Alerts" }, new[] { "Brews", "Perfect rings", "Fire in the jade" }, new[] { "Length", "Inputs", "Total time" } };

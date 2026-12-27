@@ -309,7 +309,7 @@ static class WindowTest
             if (args.Length > 2 && args[0] == "theme") { ThemePictures(int.Parse(args[1]), int.Parse(args[2])); return bad + errors; }
             if (args.Length > 0 && args[0] == "dots") { WholeDots(); Console.WriteLine(good + " good, " + bad + " bad"); return bad; }
             if (args.Length > 0 && args[0] == "pictures") { foreach (int size in args.Length > 1 ? args.Skip(1).Select(int.Parse) : new[] { 100, 150, 200 }) Pictures(size); Console.WriteLine(good + " good, " + bad + " bad"); return bad + errors; }
-            SettingsSurvive(); Buttons(); Modes(); Badges(); Themes0(); Cultivate(); KeepAwake(); AutoPills(); PillChoices(); Unfolding(); InfoSigns(); SignsStay(); StatusCard(); HerbTimer(); PauseButton(); BoostLamps(); ClaimSwitch(); TotalsPage(); Together(); Left(); Alerts(); LinkRow(); Story(); Allowed(); HotKeys(); Rebind(); Macros(); Recorder(); Rounds(); OneAtATime(); LongWait(); StopKeys(); MacroKeys(); MacroSettings(); Settings0(); Performance(); About(); Middles(); SmallShape(); SmallWords(); SmallKeys(); SmallPlace(); SmallFade(); Transitions(); Shelf(); CheckView(); Notes(); Counts(); Hidden.Ghost = true; Minimized(); Parts(); StoryCost(); Cost(); MacroCost(); SmallCost(); PerformanceCost(); Hidden.Ghost = false; Closing(); Covered(); OnlyOne(); Sizes(); Controls();
+            SettingsSurvive(); Buttons(); Modes(); Badges(); Rows1(); Themes0(); Cultivate(); KeepAwake(); AutoPills(); PillChoices(); Unfolding(); InfoSigns(); SignsStay(); StatusCard(); HerbTimer(); PauseButton(); BoostLamps(); ClaimSwitch(); TotalsPage(); Together(); Left(); Alerts(); LinkRow(); Story(); Allowed(); HotKeys(); Rebind(); Macros(); Recorder(); Rounds(); OneAtATime(); LongWait(); StopKeys(); MacroKeys(); MacroSettings(); Settings0(); Performance(); About(); Middles(); SmallShape(); SmallWords(); SmallKeys(); SmallPlace(); SmallFade(); Transitions(); Shelf(); CheckView(); Notes(); Counts(); Hidden.Ghost = true; Minimized(); Parts(); StoryCost(); Cost(); MacroCost(); SmallCost(); PerformanceCost(); Hidden.Ghost = false; Closing(); Covered(); OnlyOne(); Sizes(); Controls();
             Links(); Cards(); Sending(); Internet(); WholeDots(); PillsInWindow();
             foreach (int size in new[] { 100, 150, 200 }) Pictures(size);
         }
@@ -1254,6 +1254,15 @@ static class WindowTest
         }
     }
 
+    /// <summary>A sentence at the side has rows of about the same length, and all of its words.</summary>
+    static void Rows1()
+    {
+        using (Bitmap b = new Bitmap(9, 9)) using (Graphics g = Graphics.FromImage(b)) using (Font f = Ink.Font(13.4f)) foreach (string s in new[] { "Keeping the fire in the jade zone.", "No gain seen for 31 seconds.", "Press Start to play Alchemy Walk.", "Cultivating.", "Not cultivating. Pressing Physique did not help. Alert sent.", "Averyveryveryverylongwordthatdoesnotfitanywhere at all" })
+        {
+            List<string> rows = App.Rows0(g, s, f, 180); Same(string.Join(" ", rows), s, "all words are there"); float[] wide = rows.Select(r => Ink.Wide(g, r, f, 0)).ToArray(); if (s.StartsWith("Avery")) continue;
+            Is(wide.Max() <= 180 && wide.Last() > wide.Max() * .45, "even rows: " + string.Join(" | ", rows));
+        }
+    }
     /// <summary>The themes: chosen in the settings, kept, and every part takes the colors of the new one.</summary>
     static void Themes0()
     {
