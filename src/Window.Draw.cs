@@ -62,7 +62,7 @@ public partial class App
         back.Bounds = Area(22, 48, 76, 26);
         Control[] row = { calm, themes, minutes, often, pauseFor, chips[0], chips[1], record, chips[2], chips[3] }; for (int n = 0; n < row.Length; n++) row[n].Bounds = row[n] == themes ? Area(100, Rows[n] - 18, 318, 36) : Area(228, Rows[n] - 18, 190, 36); web.Bounds = Area(22, Rows[10] - 18, 190, 36); maker.Bounds = Area(228, Rows[10] - 18, 190, 36);
         Letters(link, 15 * k); Letters(ping, 15 * k);
-        link.Bounds = Area(138, 541 + D, 272, 20); ping.Bounds = Area(138, 583 + D, 272, 20); change.Bounds = Area(334, 538 + D, 78, 26);
+        link.Bounds = Area(138, 541 + D, 272, 20); ping.Bounds = Area(138, 583 + D, 272, 20); link.Top = (int)Math.Round(Ink.Middle(link.Font, (551 + D) * k)); ping.Top = (int)Math.Round(Ink.Middle(ping.Font, (593 + D) * k)); change.Bounds = Area(334, 538 + D, 78, 26);
         // Only as wide as its whole dots, so that none is cut in half at an edge.
         using (TextBox two = new TextBox { UseSystemPasswordChar = true, BorderStyle = BorderStyle.None, Font = link.Font, Width = link.Width, Text = "xx" })
         {

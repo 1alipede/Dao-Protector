@@ -1182,7 +1182,7 @@ public partial class App : Form, ILively, IGround
         foreach (GlowButton b in new[] { start, check, rec }) { string name = (b == rec && tape ? "Stop Recording" : b.Text) + (b.Key == "" ? "" : ", " + b.Key); if (b.AccessibleName != name) b.AccessibleName = name; }
         foreach (GlowButton b in new[] { start, rec }) Say1(b, Mini ? b.AccessibleName : b.AccessibleDescription);
         Say1(this, Mini ? Note : "");
-        start.Glow = on ? Ink.Bad : accent; start.Fill = on || mode != Cultivate && (mode == Mimic || face != Face.Idle) ? Ink.Deep(mode) : Ink.Look.Rest; rec.Fill = tape ? Ink.Deep(0) : Ink.Deep(2); pause.Fill = Ink.Deep(0); check.Fill = Ink.Deep(1);
+        start.Glow = on ? Ink.Bad : accent; start.Fill = on || mode != Cultivate && (mode == Mimic || face != Face.Idle) ? Ink.Deep(mode) : Ink.Look.Rest; rec.Fill = tape ? Ink.Look.Tape : Ink.Deep(2); pause.Fill = Ink.Deep(0); check.Fill = Ink.Deep(1);
         if (start.Strong != strong) { start.Soft(); start.Strong = strong; start.Invalidate(); }
         bool can = mode != Mimic || !tape; if (start.Enabled != can) start.Enabled = can;
         ShowMacro(tape, idle);

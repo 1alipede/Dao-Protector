@@ -70,6 +70,8 @@ abstract class Look
     public abstract Color Cult(bool cold);
     /// <summary>The color of a full button of this mode.</summary>
     public abstract Color Deep(int mode);
+    /// <summary>The button that ends a recording.</summary>
+    public virtual Color Tape { get { return Deep(0); } }
     /// <summary>A full button while nothing goes on.</summary>
     public virtual Color Rest { get { return Hex(0x6b6058); } }
     /// <summary>The fonts, as files in src/theme: the usual one, and one for a few large words. The factors make each font as large as the others look.</summary>

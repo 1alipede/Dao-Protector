@@ -179,7 +179,7 @@ class GlowButton : Button
             return;
         }
         {
-            float k = Height / (sign ? 34f : 46f); Color own = fill != Color.Empty ? fill : Ink.Mix(Glow, Ink.Back, .35); if (over && Enabled) own = Ink.Mix(own, Color.White, .12); if (down) own = Ink.Mix(own, Color.Black, .18);
+            float k = Height / (sign ? 34f : 46f); Color own = fill != Color.Empty ? fill : Ink.Mix(Glow, Ink.Back, .35); if (over && Enabled) own = Ink.Mix(own, Color.White, own.GetBrightness() > .7 ? .4 : .12); if (down) own = Ink.Mix(own, Color.Black, .18);
             bool right = Left > Parent.Width / 2; RectangleF all = new RectangleF(.8f * k, .8f * k, Width - 1.6f * k, Height - 1.6f * k), inside = all; inside.Inflate(-2.8f * k, -2.8f * k);
             using (GraphicsPath p = sign ? Ink.Look.Box(all, k) : Ink.Look.Button(all, k, right))
             {
@@ -715,7 +715,10 @@ class LogView : Control
         while (first > 0 && rows < Page) rows += Rows(g, Lines[--first]).Length;
         // The newest one ends at the bottom. Only the oldest page begins at the top.
         float y = rows <= Page || limit > 0 && Back == limit ? 0 : (Page - rows) * high;
+        // Each font has its own room above the letters, and the last row must not lose its lower end.
         using (Font f = Ink.Font(11.4f * k), bold = Ink.Font(11.4f * k)) using (SolidBrush dim = new SolidBrush(Ink.Dim), text = new SolidBrush(Ink.Text))
+        {
+            y += Ink.Middle(f, high / 2) - .6f;
             for (int n = first; n <= last; n++)
             {
                 Entry a = Lines[n];
@@ -723,6 +726,7 @@ class LogView : Control
                 using (SolidBrush b = new SolidBrush(Of(a.Kind))) g.DrawString(a.Word, bold, b, 51 * k, y, StringFormat.GenericTypographic);
                 foreach (string row in Rows(g, a)) { g.DrawString(row, f, text, 97 * k, y, StringFormat.GenericTypographic); y += high; }
             }
+        }
         if (limit == 0) return;
         // Where this is in the whole log.
         float bar = Math.Max(12 * k, Height * (float)(Lines.Count - limit) / Lines.Count), at = (Height - bar) * (limit - Back) / limit;
