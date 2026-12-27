@@ -25,7 +25,7 @@ class WeekView : Control
     }
     /// <summary>The day whose numbers are shown, or null.</summary>
     internal Day Shown { get { return over >= 0 && over < days.Length ? days[over] : days.LastOrDefault(); } }
-    static readonly string[] Names = { "TRAINED", "GAINED", "PILLS", "STOPS" };
+    static readonly string[] Names = { "Trained", "Gained", "Pills", "Stops" };
     static bool Physical(Day d) { return d.PhysiqueSeconds > d.QiSeconds; }
     internal static string[] Facts(Day d)
     {
@@ -45,14 +45,14 @@ class WeekView : Control
     protected override void Dispose(bool all) { if (all) melt.Dispose(); base.Dispose(all); }
     protected override void OnPaint(PaintEventArgs e)
     {
-        Graphics g = e.Graphics; GraphicsState was = g.Save(); Ink.Smooth(g); g.Clear(Ink.Back); g.ScaleTransform(K, K); Day day = Shown;
+        Graphics g = e.Graphics; GraphicsState was = g.Save(); Ink.Clear(g, this); Ink.Smooth(g); g.ScaleTransform(K, K); Day day = Shown;
         if (day != null)
         {
             string[] facts = Facts(day);
             for (int n = 0; n < 4; n++)
             {
                 float x = n % 2 == 0 ? 0 : 104, y = n < 2 ? 0 : 47; Color c = facts[n] == "–" ? Ink.Dim : n == 1 ? (Physical(day) ? Ink.Physique : Ink.Qi) : Ink.Text;
-                using (Font f = Ink.Font(11)) Ink.Spaced(g, Names[n], f, Ink.Dim, x, y, 1.4f, 0); using (Font f = Ink.Font(20, true)) Ink.Spaced(g, facts[n], f, c, x, y + 15, 0, 0);
+                using (Font f = Ink.Font(12)) Ink.Spaced(g, Names[n], f, Ink.Dim, x, y - 1, 0, 0); using (Font f = Ink.Font(19)) Ink.Spaced(g, facts[n], f, c, x, y + 13, 0, 0);
             }
             // The longest day fills the height, but a few minutes are not a full bar.
             double most = Math.Max(3600, days.Max(d => d.QiSeconds + d.PhysiqueSeconds));
@@ -63,9 +63,9 @@ class WeekView : Control
                 foreach (bool body in new[] { true, false })
                 {
                     float h = (float)((Most - 2) * (body ? d.PhysiqueSeconds : d.QiSeconds) / most); if (h < .5f) continue;
-                    using (SolidBrush b = new SolidBrush(Ink.Fade(body ? Ink.Physique : Ink.Qi, lit ? 1 : .42))) g.FillRectangle(b, x, low - h, Wide, h); low -= h;
+                    using (SolidBrush b = new SolidBrush(Ink.Fade(body ? Ink.Physique : Ink.Qi, lit ? 1 : .5))) g.FillRectangle(b, x, low - h, Wide, h); low -= h;
                 }
-                using (Font f = Ink.Font(11, lit)) Ink.Spaced(g, Name(d).Substring(0, 2).ToUpperInvariant(), f, lit ? Ink.Text : Ink.Dim, x + Wide / 2, Most + 7, 0, .5f);
+                using (Font f = Ink.Font(11.5f)) Ink.Spaced(g, Name(d).Substring(0, 2), f, lit ? Ink.Text : Ink.Dim, x + Wide / 2, Most + 7, 0, .5f);
             }
         }
         g.Restore(was); melt.Over(g);

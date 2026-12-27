@@ -79,13 +79,15 @@ public class Settings
     public int Rounds = 1, Speed = 100;
     /// <summary>No animations, so that the app uses as little power as possible.</summary>
     public bool Performance;
+    /// <summary>How the window looks: one of `Ink.Themes`.</summary>
+    public int Theme;
     /// <summary>The window is the small bar.</summary>
     public bool Small;
     public const int MostRounds = 100, LeastSpeed = 50, MostSpeed = 300;
     /// <summary>The hotkeys: Start / Stop and Check View of alchemy, then Record and Play of the macros.</summary>
     public readonly Keys[] Hot = { Keys.F6, Keys.F7, Keys.F8, Keys.F9 };
     static readonly string[] Lines = { "start key ", "check key ", "record key ", "play key " }, ModeLines = { "mode cultivation", "mode alchemy", "mode macro" };
-    const string MacroLine = "macro name ", RoundsLine = "macro rounds ", SpeedLine = "macro speed ", LinkLine = "discord link ", PingLine = "discord id ", SecondsLine = "alert after ", MinutesLine = "click every ", StatsLine = "status card ", OftenLine = StatsLine + "every ", PillsLine = "auto pills ", HerbsLine = "herb timer ", RewardsLine = "claim rewards ", BreakLine = "pause for ", DailyLine = "daily card ";
+    const string MacroLine = "macro name ", RoundsLine = "macro rounds ", SpeedLine = "macro speed ", LinkLine = "discord link ", PingLine = "discord id ", SecondsLine = "alert after ", MinutesLine = "click every ", StatsLine = "status card ", OftenLine = StatsLine + "every ", PillsLine = "auto pills ", HerbsLine = "herb timer ", RewardsLine = "claim rewards ", BreakLine = "pause for ", DailyLine = "daily card ", ThemeLine = "theme ";
     readonly string file;
     public Settings(string file)
     {
@@ -93,7 +95,7 @@ public class Settings
         try
         {
             string[] l = File.ReadAllLines(file); Repeat = l.Contains("repeat on"); Performance = l.Contains("performance on"); Small = l.Contains("small on"); OnTop = l.Contains("top on");
-            Mode = Math.Max(0, Array.FindIndex(ModeLines, l.Contains)); Afk = l.Contains("afk on"); Alerts = !l.Contains("alerts off"); Cards = !l.Contains("cards off"); Log = !l.Contains("log off");
+            Theme = Math.Max(0, Array.FindIndex(Ink.Themes, s => l.Contains(ThemeLine + s.ToLowerInvariant()))); Mode = Math.Max(0, Array.FindIndex(ModeLines, l.Contains)); Afk = l.Contains("afk on"); Alerts = !l.Contains("alerts off"); Cards = !l.Contains("cards off"); Log = !l.Contains("log off");
             Seconds = Number(l, SecondsLine, LeastSeconds, MostSeconds, Seconds); Minutes = Number(l, MinutesLine, AntiAfk.Least, AntiAfk.Most, Minutes);
             for (int n = 0; n < 4; n++) { Wishes[n] = l.Contains(WishLines[n] + "on"); Needs[n] = !l.Contains(NeedLines[n] + "off"); }
             Pills = l.Contains(PillsLine + "on"); Herbs = l.Contains(HerbsLine + "on"); Rewards = l.Contains(RewardsLine + "on"); Daily = l.Contains(DailyLine + "on"); Break = Number(l, BreakLine, Cultivation.Pause.Least, Cultivation.Pause.Most, Break); Stats = l.Contains(StatsLine + "on"); Often = Number(l, OftenLine, Cultivation.Report.Least, Cultivation.Report.Most, Often) / OftenStep * OftenStep;
@@ -125,7 +127,7 @@ public class Settings
     {
         List<string> l = new List<string> {
             ModeLines[Mode], SecondsLine + Seconds, Afk ? "afk on" : "afk off", MinutesLine + Minutes, PillsLine + (Pills ? "on" : "off"), HerbsLine + (Herbs ? "on" : "off"), RewardsLine + (Rewards ? "on" : "off"), BreakLine + Break, DailyLine + (Daily ? "on" : "off"), Repeat ? "repeat on" : "repeat off", Lines[0] + Hot[0], Lines[1] + Hot[1], Lines[2] + Hot[2], Lines[3] + Hot[3], RoundsLine + Rounds, SpeedLine + Speed,
-            OnTop ? "top on" : "top off", Alerts ? "alerts on" : "alerts off", Cards ? "cards on" : "cards off", StatsLine + (Stats ? "on" : "off"), OftenLine + Often, Log ? "log on" : "log off", Performance ? "performance on" : "performance off", Small ? "small on" : "small off" };
+            OnTop ? "top on" : "top off", Alerts ? "alerts on" : "alerts off", Cards ? "cards on" : "cards off", StatsLine + (Stats ? "on" : "off"), OftenLine + Often, Log ? "log on" : "log off", Performance ? "performance on" : "performance off", Small ? "small on" : "small off", ThemeLine + Ink.Themes[Theme].ToLowerInvariant() };
         for (int n = 0; n < 4; n++) l.Add(WishLines[n] + (Wishes[n] ? "on" : "off")); for (int n = 0; n < 4; n++) l.Add(NeedLines[n] + (Needs[n] ? "on" : "off"));
         if (Macro != "") l.Add(MacroLine + Macro);
         if (Ping != "") l.Add(PingLine + Ping);
@@ -189,7 +191,7 @@ class OpenMacro
 }
 
 /// <summary>The window. It only shows what the watcher, the player and the macros say, and turns them on and off. This part holds what happens, Window.Draw.cs how it looks.</summary>
-public partial class App : Form, ILively
+public partial class App : Form, ILively, IGround
 {
     enum Face { Idle, Stopped, NoEnglish, Waiting, Watching, Ring, Fire, Skip, Result }
 
@@ -210,23 +212,23 @@ public partial class App : Form, ILively
     readonly int[] open = { Watching, Play, Replay };
     internal int page { get { return open[mode]; } }
 
-    internal readonly ModeTab[] modes = { new ModeTab(0) { Text = "Cultivation", Glow = Ink.Qi }, new ModeTab(1) { Text = "Alchemy" }, new ModeTab(2) { Text = "Macro", Glow = Ink.Violet } };
+    internal readonly ModeTab[] modes = { new ModeTab(0) { Text = "Cultivation" }, new ModeTab(1) { Text = "Alchemy" }, new ModeTab(2) { Text = "Macro" } };
     internal readonly TabButton[] tabs = { new TabButton { Text = "Play" }, new TabButton { Text = "Pills" }, new TabButton { Text = "Discord" }, new TabButton { Text = "Watch" }, new TabButton { Text = "Log" }, new TabButton { Text = "Play" }, new TabButton { Text = "Macros" }, new TabButton { Text = "Auto" }, new TabButton { Text = "Pills" }, new TabButton { Text = "Totals" } };
-    internal readonly GlowButton start = new GlowButton { Text = "Start", AccessibleName = "Start", Strong = true }, check = new GlowButton { Text = "Check View", AccessibleName = "Check View", Glow = Ink.Gold },
-        trial = new GlowButton { Text = "Send a Test" }, rec = new GlowButton { Text = "Record", AccessibleName = "Record", Glow = Ink.Violet };
-    internal readonly Choice game = new Choice { Text = "Minigame Only", AccessibleName = "Minigame Only: you start each brew" }, repeat = new Choice { Text = "Repeat", AccessibleName = "Repeat: refines again until the herbs run out" };
-    internal readonly KeyChip[] chips = { new KeyChip(), new KeyChip(), new KeyChip { Glow = Ink.Violet }, new KeyChip { Glow = Ink.Violet } };
+    internal readonly GlowButton start = new GlowButton { Text = "Start", AccessibleName = "Start", Strong = true }, check = new GlowButton { Text = "Check View", AccessibleName = "Check View" },
+        trial = new GlowButton { Text = "Send a Test" }, rec = new GlowButton { Text = "Record", AccessibleName = "Record" };
+    internal readonly Choice game = new Choice { Text = "Minigame Only", About = "Plays the rings and the fire of each brew", AccessibleName = "Minigame Only: you start each brew" }, repeat = new Choice { Text = "Repeat", About = "Also starts the next brew by itself", AccessibleName = "Repeat: refines again until the herbs run out" };
+    internal readonly KeyChip[] chips = { new KeyChip(), new KeyChip(), new KeyChip(), new KeyChip() };
     /// <summary>The number after the last one of `rounds` means: until it is stopped.</summary>
-    internal readonly Slider rounds = new Slider(1, Settings.MostRounds + 1, 1, "") { AccessibleName = "Repeat: how often the macro plays", Glow = Ink.Violet, Words = n => n > Settings.MostRounds ? "Until Stopped" : n == 1 ? "1 Time" : n + " Times" };
-    internal readonly Slider speed = new Slider(Settings.LeastSpeed, Settings.MostSpeed, 25, "") { AccessibleName = "Speed of the macro", Glow = Ink.Violet, Words = n => (n / 100.0).ToString("0.##", CultureInfo.InvariantCulture) + "x" };
-    internal readonly Picker picker = new Picker { Glow = Ink.Violet };
+    internal readonly Slider rounds = new Slider(1, Settings.MostRounds + 1, 1, "") { AccessibleName = "Repeat: how often the macro plays", Words = n => n > Settings.MostRounds ? "Until Stopped" : n == 1 ? "1 Time" : n + " Times" };
+    internal readonly Slider speed = new Slider(Settings.LeastSpeed, Settings.MostSpeed, 25, "") { AccessibleName = "Speed of the macro", Words = n => (n / 100.0).ToString("0.##", CultureInfo.InvariantCulture) + "x" };
+    internal readonly Picker picker = new Picker();
     internal readonly ShelfView shelf = new ShelfView { AccessibleName = "Saved Macros", About = m => Span(m.Milliseconds), Empty = "No macros yet." };
-    internal readonly SmallButton rename = new SmallButton { Text = "Rename", AccessibleName = "Rename the Macro", Glow = Ink.Violet }, remove = new SmallButton { Text = "Delete", AccessibleName = "Delete the Macro", Glow = Ink.Violet };
+    internal readonly SmallButton rename = new SmallButton { Text = "Rename", AccessibleName = "Rename the Macro" }, remove = new SmallButton { Text = "Delete", AccessibleName = "Delete the Macro" };
     /// <summary>The field for a new name. It lies in the list, over the row of the macro.</summary>
     internal readonly TextBox title = Field("New Name of the Macro", 40);
-    internal readonly Slider seconds = new Slider(Settings.LeastSeconds, Settings.MostSeconds, 5, " s") { AccessibleName = "Alert After: seconds without a gain", Words = n => n + " s" }, minutes = new Slider(AntiAfk.Least, AntiAfk.Most, 1, " min") { Glow = Ink.Qi, AccessibleName = "Right-Click Every: minutes between two clicks" };
+    internal readonly Slider seconds = new Slider(Settings.LeastSeconds, Settings.MostSeconds, 5, " s") { AccessibleName = "Alert After: seconds without a gain", Words = n => n + " s" }, minutes = new Slider(AntiAfk.Least, AntiAfk.Most, 1, " min") { AccessibleName = "Right-Click Every: minutes between two clicks" };
     /// <summary>The status card: how many minutes lie between two, and its switch.</summary>
-    internal readonly Slider often = new Slider(Cultivation.Report.Least, Cultivation.Report.Most, Settings.OftenStep, " min") { Glow = Ink.Qi, AccessibleName = "Status Card Every: minutes between two cards" };
+    internal readonly Slider often = new Slider(Cultivation.Report.Least, Cultivation.Report.Most, Settings.OftenStep, " min") { AccessibleName = "Status Card Every: minutes between two cards" };
     internal readonly Toggle stats = new Toggle { Text = "Status Card", AccessibleName = "Status Card to Discord, with your boosts, pills and stats" };
     internal readonly Toggle herbs = new Toggle { Text = "Herb Timer", AccessibleName = "Herb Timer: tells in Discord when the herbs are ready" };
     internal readonly Toggle claim = new Toggle { Text = "Claim Rewards", AccessibleName = "Claim Rewards: takes the free Daily and Playtime Rewards" };
@@ -234,8 +236,8 @@ public partial class App : Form, ILively
     internal readonly Toggle daily = new Toggle { Text = "Daily Card", AccessibleName = "Daily Card to Discord, with the totals of the day" };
     internal readonly WeekView week = new WeekView { AccessibleName = "Totals of the Last Seven Days" };
     /// <summary>Beside Start while cultivation is shown, and how long a pause is.</summary>
-    internal readonly GlowButton pause = new GlowButton { Text = "Pause", AccessibleName = "Pause", Glow = Ink.Qi };
-    internal readonly Slider pauseFor = new Slider(Cultivation.Pause.Least, Cultivation.Pause.Most, 1, " min") { Glow = Ink.Qi, AccessibleName = "Pause For: minutes of a pause" };
+    internal readonly GlowButton pause = new GlowButton { Text = "Pause", AccessibleName = "Pause" };
+    internal readonly Slider pauseFor = new Slider(Cultivation.Pause.Least, Cultivation.Pause.Most, 1, " min") { AccessibleName = "Pause For: minutes of a pause" };
     internal readonly Lamps lamps = new Lamps();
     internal readonly Toggle feed = new Toggle { Text = "Auto Pills", AccessibleName = "Auto Pills: takes the pills of what you train" };
     /// <summary>How Auto Pills works, in the order of the settings, and the boosts that `Wait for Boosts` waits for. These are only there while it is on.</summary>
@@ -244,24 +246,25 @@ public partial class App : Form, ILively
     internal readonly Toggle afk = new Toggle { Text = "Anti AFK", AccessibleName = "Anti AFK" }, alerts = new Toggle { Text = "Alerts", AccessibleName = "Alerts to Discord when the gains stop" }, cards = new Toggle { Text = "Pill Cards", AccessibleName = "Pill Cards to Discord, one for each run" };
     internal readonly TextBox link = Field("Discord webhook link", 1000), ping = Field("Discord ID to Ping", 40);
     /// <summary>A good link shows only a word and this button. `before`: the link when it was pressed.</summary>
-    internal readonly SmallButton change = new SmallButton { Text = "Change", AccessibleName = "Change the Webhook Link", BackColor = Ink.Panel }, copy = new SmallButton { Text = "Copy", AccessibleName = "Copy the Log" };
+    internal readonly SmallButton change = new SmallButton { Text = "Change", AccessibleName = "Change the Webhook Link" }, copy = new SmallButton { Text = "Copy", AccessibleName = "Copy the Log" };
     string before = "";
     bool field;
     internal readonly LogView story = new LogView { AccessibleName = "Log of Alchemy" };
-    internal readonly Toggle record = new Toggle { AccessibleName = "Log" };
+    internal readonly Toggle record = new Toggle { AccessibleName = "Log", Bare = true };
     /// <summary>What is only there on one page, in the order of `tabs`, and on the page of the settings.</summary>
     readonly Control[][] pages;
     readonly Control[] rows;
     readonly BarButton pin = new BarButton(0), hide = new BarButton(1) { AccessibleName = "Minimize" }, close = new BarButton(2) { AccessibleName = "Close" };
     internal readonly BarButton gear = new BarButton(3) { AccessibleName = "Settings" };
     internal readonly SmallButton back = new SmallButton { Text = "Back", AccessibleName = "Back" };
-    internal readonly Toggle calm = new Toggle { AccessibleName = "Performance Mode" };
+    internal readonly Toggle calm = new Toggle { AccessibleName = "Performance Mode", Bare = true };
+    internal readonly ThemePick themes = new ThemePick();
     /// <summary>The home of the app, and its maker in Discord: the name that people see there, and the username that finds the person. The only place where they stand.</summary>
     internal const string Home = "https://github.com/1alipede/Dao-Protector", Maker = "loaf", MakerId = "alipede";
     /// <summary>" Beta" for a test version, "" for a finished one.</summary>
     const string Stage = " Beta";
     internal static string Release { get { return "Version " + typeof(App).Assembly.GetName().Version.ToString(3) + Stage; } }
-    internal readonly MarkButton web = new MarkButton { Text = "GitHub", Mark = Glyph.GitHub, Glow = Color.FromArgb(214, 222, 219), AccessibleName = "GitHub: open the page of the app" }, maker = new MarkButton { Text = Maker, Lift = "Add me on Discord", Copies = true, Mark = Glyph.Discord, Glow = Color.FromArgb(124, 136, 255), AccessibleName = "Discord: " + Maker + ", copy the username " + MakerId };
+    internal readonly MarkButton web = new MarkButton { Text = "GitHub", Mark = Glyph.GitHub, AccessibleName = "GitHub: open the page of the app" }, maker = new MarkButton { Text = Maker, Lift = "Add me on Discord", Copies = true, Mark = Glyph.Discord, AccessibleName = "Discord: " + Maker + ", copy the username " + MakerId };
     internal Action<string> Browse = url => { using (Process.Start(new ProcessStartInfo(url) { UseShellExecute = true })) { } };
     double nameAt = -99, lostAt = -99;
     /// <summary>The page of the settings is open, over everything else.</summary>
@@ -382,7 +385,7 @@ public partial class App : Form, ILively
     internal Func<double> Seconds;
     internal Func<DateTime> Today = () => DateTime.Now;
 
-    static TextBox Field(string name, int most) { return new TextBox { UseSystemPasswordChar = most > 100, AccessibleName = name, BorderStyle = BorderStyle.None, BackColor = Ink.Panel, ForeColor = Ink.Text, MaxLength = most }; }
+    static TextBox Field(string name, int most) { return new TextBox { UseSystemPasswordChar = most > 100, AccessibleName = name, BorderStyle = BorderStyle.None, MaxLength = most }; }
 
     /// <summary>`file`, `scale` and `sender` are only for the test.</summary>
     public App(IPlayer player, IWatcher watcher, IMacro macro, string file = null, float scale = 0, Func<string, string, string, Answer> sender = null)
@@ -390,25 +393,25 @@ public partial class App : Form, ILively
         this.sender = sender ?? Webhook.Send; courier = new Courier(this.sender);
         pages = new[] { new Control[] { game, repeat }, new Control[0], new Control[] { link, change, ping, alerts, cards }, new Control[] { lamps, seconds, afk }, new Control[] { story, copy },
             new Control[] { picker, rounds, speed }, new Control[] { shelf, rename, remove }, new Control[] { claim, herbs, stats }, new Control[] { feed }.Concat(wishes).Concat(needs).ToArray(), new Control[] { week, daily } };
-        rows = new Control[] { back, calm, minutes, often, pauseFor, chips[0], chips[1], record, chips[2], chips[3], web, maker };
+        rows = new Control[] { back, calm, themes, minutes, often, pauseFor, chips[0], chips[1], record, chips[2], chips[3], web, maker };
         this.player = player; this.watcher = watcher; this.macro = macro;
         settings = new Settings(file ?? Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "settings.txt"));
         keys = settings.Hot; mode = settings.Mode;
         Stopwatch w = Stopwatch.StartNew(); Seconds = () => w.Elapsed.TotalSeconds;
         Text = "Dao Protector"; AutoScaleMode = AutoScaleMode.None; FormBorderStyle = FormBorderStyle.None; StartPosition = FormStartPosition.CenterScreen;
-        BackColor = Ink.Back; DoubleBuffered = true;
+        DoubleBuffered = true; Ink.Use(settings.Theme);
         using (Stream s = typeof(App).Assembly.GetManifestResourceStream("icon.ico")) if (s != null) Icon = new Icon(s);
         Controls.AddRange(new Control[] { wheel, start, check, trial, rec, pause, modes[0], modes[1], modes[2], tabs[3], tabs[8], tabs[0], tabs[1], tabs[4], tabs[7], tabs[9], tabs[2], tabs[5], tabs[6] });
         title.Visible = false; shelf.Controls.Add(title);
         foreach (Control[] all in pages) Controls.AddRange(all);
         Controls.AddRange(rows); Controls.AddRange(new Control[] { gear, pin, shape, hide, close });
-        wheel.Picture = BarRing; Mini = settings.Small; ShowMode();
+        Dress(); wheel.Picture = BarRing; Mini = settings.Small; ShowMode();
         given = scale > 0; full = given ? scale : Dpi(Handle) / 96f; k = Suit();
         Lay();
         (settings.Repeat ? repeat : game).Checked = true; player.Repeat = settings.Repeat;
         seconds.Number = settings.Seconds; minutes.Number = settings.Minutes; afk.Checked = settings.Afk; feed.Checked = settings.Pills; for (int n = 0; n < 4; n++) { wishes[n].Checked = settings.Wishes[n]; needs[n].Checked = settings.Needs[n]; } herbs.Checked = settings.Herbs; claim.Checked = settings.Rewards; daily.Checked = settings.Daily; pauseFor.Number = settings.Break; often.Number = settings.Often; stats.Checked = settings.Stats;
         link.Text = settings.Link; ping.Text = settings.Ping; alerts.Checked = settings.Alerts; cards.Checked = settings.Cards; record.Checked = settings.Log;
-        calm.Checked = settings.Performance; Perform();
+        calm.Checked = settings.Performance; Perform(); themes.Set(settings.Theme);
         rounds.Number = settings.Rounds == 0 ? Settings.MostRounds + 1 : settings.Rounds; speed.Number = settings.Speed;
         // The game comes to the front for the click too, and a macro must not take that for the user.
         macro.Visited = () => watcher.Visiting;
@@ -421,6 +424,7 @@ public partial class App : Form, ILively
         tip.SetToolTip(hide, "Minimize"); tip.SetToolTip(close, "Close");
         tip.SetToolTip(gear, "Settings"); tip.SetToolTip(back, "Back to the app. Esc does the same.");
         Explain(calm, "Performance Mode", "Turns off all animations, so that the app uses as little power as possible.\nThe watch, alchemy and the macros work exactly the same.");
+        Explain(themes, "Theme", "How the app looks. It works the same in each one.\nThe moon is red while you train Physique and silver while you train Qi. It gets darker while no gain comes, and the brush stroke gets shorter.");
         Hint(check, "Shows for 15 seconds what it sees. It presses nothing.");
         Explain(game, game.Text, "You start each brew. It plays the rings and the fire."); Explain(repeat, repeat.Text, "Refines again until the herbs run out.");
         Explain(chips[0], "Start / Stop", "Starts and stops alchemy. It works in every window.\nTo change the key, click it, then press the new one."); Explain(chips[1], "Check View", "Shows for 15 seconds what alchemy sees. It presses nothing.\nIt works in every window. To change the key, click it, then press the new one.");
@@ -442,7 +446,7 @@ public partial class App : Form, ILively
         Explain(claim, claim.Text, "Claims the free Daily and Playtime Rewards in the game, and tells you in Discord what you got.\nWhat is claimed is not looked at again until the game resets, once a day.\nFor it Roblox comes to the front for some seconds. It waits while you play, brew or run a macro.");
         Explain(daily, daily.Text, "One message about the finished day, soon after midnight on this PC: how long you trained, what you gained, your pills and stops.\nTo know what you gained, the app opens your stats in the game when you begin, every three hours and before midnight.\nWithout it the hours still count, but not the gains.");
         Explain(pauseFor, "Pause For", "How long a pause lasts. The button Pause is beside Start.\nIt also begins by itself when you walk in the game, and then it counts from your last step.\nMeanwhile no alert goes out and nothing is pressed. After it the app goes back to training.");
-        Explain(lamps, "Boosts and Pill", "The boosts for what you train, and how long your pill still works.\nGreen: it is on. Orange: it is missing. Gray: not known yet.\nIt comes from the last look at the boost list, which Wait for Boosts and the Status Card take.");
+        Explain(lamps, "Boosts and Pill", "The boosts for what you train, and how long your pill still works.\nBright: it is on. Red: it is missing. Gray: not known yet.\nIt comes from the last look at the boost list, which Wait for Boosts and the Status Card take.");
         Explain(ping, "ID to Ping", "The alerts ping this Discord user. Leave it empty for no ping."); Explain(record, "Log", "Keeps what alchemy does until the app closes."); Hint(copy, "Puts all lines on the clipboard.");
         Hint(rec, "Records your keys and your mouse, only while Roblox is in front.\nChat that you type in Roblox is recorded too.");
         Hint(picker, "The macro that Start plays. Click its name to see all of them."); Hint(shelf, "Click a macro to choose it.");
@@ -501,6 +505,7 @@ public partial class App : Form, ILively
         shape.Click += (s, e) => Shrink(!Mini); wheel.Click += (s, e) => Go((mode + 1) % 3);
         gear.Click += (s, e) => Gear(!Setup); back.Click += (s, e) => Gear(false);
         calm.CheckedChanged += (s, e) => { settings.Performance = calm.Checked; if (Still) Clear(); Perform(); Save(); Tick(); };
+        themes.Picked += Paint0;
         pin.Click += (s, e) => Pin();
         hide.Click += (s, e) => WindowState = FormWindowState.Minimized;
         close.Click += (s, e) => Close();
@@ -526,10 +531,23 @@ public partial class App : Form, ILively
         ActiveControl = null; Setup = gear.Lit = on; gear.Invalidate();
         ShowPage(); Invalidate(); ActiveControl = on ? (Control)back : start; Tick();
     }
+    /// <summary>The user chose another theme. The old one fades away over it.</summary>
+    internal void Paint0(int n) { if (n == settings.Theme) return; Blend(() => Dye(n)); Save(); }
+    internal void Dye(int n) { settings.Theme = n; Ink.Use(n); Repaint(); }
+    void Repaint() { Dress(); Lay(); themes.Set(settings.Theme); Array.Clear(drawn, 0, drawn.Length); sky = Sky; Edge(); Invalidate(true); Tick(); }
+    /// <summary>The colors of the theme for everything that does not ask for them itself.</summary>
+    void Dress()
+    {
+        BackColor = Ink.Back; foreach (Control c in Controls) Dress(c); foreach (TextBox b in new[] { link, ping, title }) { b.BackColor = Ink.Paper; b.ForeColor = Ink.Text; } change.BackColor = Ink.Paper;
+        for (int n = 0; n < 3; n++) modes[n].Glow = Ink.Own(n); check.Glow = record.Glow = chips[0].Glow = chips[1].Glow = copy.Glow = Ink.Jade; calm.Glow = Ink.Mix(Ink.Dim, Ink.Text, .5);
+        minutes.Glow = often.Glow = pauseFor.Glow = Ink.Cult; rec.Glow = chips[2].Glow = chips[3].Glow = rounds.Glow = speed.Glow = picker.Glow = rename.Glow = remove.Glow = shelf.Glow = Ink.Violet;
+        web.Glow = Ink.Mix(Ink.Dim, Ink.Text, .7); maker.Glow = Color.FromArgb(139, 148, 236); foreach (Entry l in story.Lines) l.Rows = null;
+    }
+    static void Dress(Control c) { c.BackColor = Ink.Back; c.ForeColor = Ink.Text; foreach (Control i in c.Controls) Dress(i); }
     /// <summary>Performance Mode begins or ends. What moved stands still in its first position.</summary>
     void Perform()
     {
-        turn = marks = 0; swirl.Dispose(); tip.UseAnimation = tip.UseFading = about.UseAnimation = about.UseFading = !Still; calm.Text = Still ? "On" : "Off";
+        turn = 0; tip.UseAnimation = tip.UseFading = about.UseAnimation = about.UseFading = !Still; calm.Text = Still ? "On" : "Off";
         Array.Clear(drawn, 0, drawn.Length); Invalidate(true);
     }
     protected override bool ProcessCmdKey(ref Message m, Keys key)
@@ -1151,19 +1169,20 @@ public partial class App : Form, ILively
             // On the taskbar too, also for a hidden window: 1 is the large icon, 0 the small one.
             SendMessage(Handle, 0x80, (IntPtr)1, emblem.ToIcon(SystemInformation.IconSize.Width));
             SendMessage(Handle, 0x80, IntPtr.Zero, emblem.ToIcon(SystemInformation.SmallIconSize.Width));
-            emblemOld = true;
         }
         bool top = !hidden && (active || (Mini ? Seen(12, 44) : Seen(100, 340))), low = top || !hidden && !Mini && Seen(16, High - 16);
 
         bool on = mode == Refine ? player.On : mode == Mimic ? doing.Mode == MacroMode.Playing : watcher.On, tape = doing.Mode == MacroMode.Recording, idle = doing.Mode == MacroMode.Idle, strong = mode != Mimic || on || idle && saved.Length > 0; string words = on ? "Stop" : "Start";
-        Color accent = mode == Refine ? Ink.Jade : mode == Mimic ? Ink.Violet : state != null && state.Kind == "Physique" ? Ink.Physique : Ink.Qi;
+        // What is trained colors the moon. With the sky the light changes everywhere, so all of it fades over.
+        bool cold = state != null ? state.Kind == null ? Ink.Cold : state.Kind == "Qi" : Ink.Cold; string other = null; if (cold != Ink.Cold || (other = Sky) != sky) Blend(() => { Ink.Cold = cold; sky = Sky; Dress(); Invalidate(true); });
+        Color accent = Ink.Own(mode);
         if (start.Text != words) start.Text = words;
         start.Sign = !Mini ? Sign.None : on ? Sign.Stop : Sign.Play; rec.Sign = !Mini ? Sign.None : tape ? Sign.Stop : Sign.Dot;
         start.Key = mode == Refine ? KeyOf(0) : mode == Mimic ? KeyOf(3) : ""; check.Key = KeyOf(1); rec.Key = KeyOf(2);
         foreach (GlowButton b in new[] { start, check, rec }) { string name = (b == rec && tape ? "Stop Recording" : b.Text) + (b.Key == "" ? "" : ", " + b.Key); if (b.AccessibleName != name) b.AccessibleName = name; }
         foreach (GlowButton b in new[] { start, rec }) Say1(b, Mini ? b.AccessibleName : b.AccessibleDescription);
         Say1(this, Mini ? Note : "");
-        start.Glow = on ? Ink.Bad : accent;
+        start.Glow = on ? Ink.Bad : accent; start.Fill = on || mode != Cultivate && (mode == Mimic || face != Face.Idle) ? Ink.Deep(mode) : Color.FromArgb(107, 96, 88); rec.Fill = tape ? Ink.Deep(0) : Ink.Deep(2); pause.Fill = Ink.Deep(0); check.Fill = Ink.Deep(1);
         if (start.Strong != strong) { start.Soft(); start.Strong = strong; start.Invalidate(); }
         bool can = mode != Mimic || !tape; if (start.Enabled != can) start.Enabled = can;
         ShowMacro(tape, idle);
@@ -1182,6 +1201,8 @@ public partial class App : Form, ILively
         foreach (Option o in wishes.Concat(needs)) { o.Glow = accent; o.Quiet = !feed.Checked; }
         bool bad; string discord = DiscordNote(out bad);
         for (int n = 0; n < tabs.Length; n++) tabs[n].Set(page == n, n == Pills ? Made.Length : n == Shelf ? saved.Length : 0, n == Discord && bad);
+        // A number makes a name wider.
+        string count = Made.Length + " " + saved.Length; if (count != counted0) { counted0 = count; if (!Mini) PlaceMode(); }
         if (AccessibleDescription != Note) AccessibleDescription = Note;
 
         if (low)
@@ -1191,29 +1212,28 @@ public partial class App : Form, ILively
             modes[1].Set(mode == 1, pot, pot != Light.Look || bright, pot == Light.Look ? "needs a look" : pot == Light.On ? "running" : "off");
             modes[2].Set(mode == 2, hand, hand != Light.Look || bright, hand == Light.Look ? "needs a look" : hand == Light.On ? "running" : "off");
             Countdown();
-            // At once, because Windows draws everything between two changed parts too.
-            if (emblemOld && !Mini) { emblemOld = false; Invalidate(Area(6, 4, 38, 38)); Update(); }
             if (Setup) New(1, "settings" + Note + noteBad, SayArea);
         }
         if (low && !Setup && !Mini)
         {
             string[] facts = Facts();
             New(1, Note + noteBad, NoteArea);
-            New(2, mode + (mode == Refine ? Grades : mode == Mimic ? Wave.Count + " " + waveAt + " " + roundsSeen : lookCount + " " + accent), BarArea);
             for (int n = 0; n < 3; n++) New(3 + n, mode + facts[n] + (n == 2 && on), FactArea(n));
             New(6, mode + " " + page + field + accent + discord + bad + Made.Length + (page == Replay ? rounds.Said + speed.Said + idle : page == Watching ? seconds.Said + on : ""), PageArea);
             if (page == Logbook && story.Old) story.Invalidate();
         }
-        bool moves = top && !Setup && !Still && (active || live);
+        // The clouds drift so slowly that few pictures are enough. The brush rests while nothing changes.
+        bool quick = Quick, moves = top && !Setup && !Still && (quick || !Ink.Drawn && (active || live));
         if (Mini) moves = ShowBar(top, live, new[] { eye, pot, hand });
         else if (top && !Setup && New(0, mode + Big + "|" + Small + "|" + Third + (Still ? Now0() : ""), RingArea) || moves) Invalidate(RingArea);
 
         // About 30 pictures a second while something happens, and few looks while nobody sees it.
-        int next = moves ? (Mini ? 66 : live ? 30 : 50) : emblem.Busy ? 50 : 250;
+        int next = moves ? (Mini ? 66 : quick ? 30 : 90) : emblem.Busy ? 50 : 250;
         // Without animations one look a second is enough. Only a brew changes faster, and a new key waits until it is let go.
         if (Still && !(mode == Refine && live) && fresh < 0) next = 1000;
         if (clock.Interval != next) clock.Interval = next;
     }
+    string counted0 = "0 0";
     /// <summary>The hotkey for a button, or "" while another program has it.</summary>
     string KeyOf(int n) { return taken[n] ? "" : HotKey.Name(keys[n]); }
     /// <summary>The controls of the macros. While one runs, nothing of it can be changed.</summary>
@@ -1232,9 +1252,8 @@ public partial class App : Form, ILively
         remove.Glow = unsure != null ? Ink.Bad : Ink.Violet; if (remove.Text != ask) { remove.Text = ask; remove.AccessibleName = unsure != null ? "Press again to delete " + unsure : "Delete the Macro"; }
     }
 
-    /// <summary>What each part of the window showed when it was drawn last, and if the emblem has changed since then.</summary>
+    /// <summary>What each part of the window showed when it was drawn last.</summary>
     readonly string[] drawn = new string[7];
-    bool emblemOld;
     bool New(int part, string what, Rectangle where) { if (drawn[part] == what) return false; drawn[part] = what; Invalidate(where); return true; }
 
     void Countdown()
@@ -1361,7 +1380,7 @@ public partial class App : Form, ILively
         {
             // Moved to a screen with another scale. Windows says where the window should be.
             int x = Marshal.ReadInt32(m.LParam), y = Marshal.ReadInt32(m.LParam, 4);
-            full = ((int)m.WParam & 0xFFFF) / 96f; given = false; k = Suit();
+            full = ((int)m.WParam & 0xFFFF) / 96f; given = false; k = Suit(); Art.Drop();
             Location = new Point(x, y); Lay(); return;
         }
         base.WndProc(ref m);
@@ -1381,7 +1400,7 @@ public partial class App : Form, ILively
     {
         if (all) Leave0();
         base.Dispose(all);
-        if (all) { emblem.Free(); swirl.Dispose(); Clean(); }
+        if (all) { emblem.Free(); stroke.Dispose(); hair.Dispose(); second.Dispose(); Clean(); }
     }
     /// <summary>However the window ends, the watcher, the macros and the player end too, and only once.</summary>
     void Leave0()

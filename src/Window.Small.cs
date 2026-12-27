@@ -218,13 +218,13 @@ public partial class App
 
     // ---- How it looks
 
-    /// <summary>The dark ground, with a little light behind the ring and a thin edge.</summary>
+    /// <summary>The ground with a little light behind the moon, and a thin edge.</summary>
     void BarGround(Graphics g)
     {
-        using (GraphicsPath p = new GraphicsPath())
+        if (!Ink.Drawn) using (GraphicsPath p = new GraphicsPath())
         {
             p.AddEllipse(-92, -72, 240, 200);
-            using (PathGradientBrush light = new PathGradientBrush(p) { CenterColor = new[] { Color.FromArgb(24, 42, 60), Color.FromArgb(22, 48, 44), Color.FromArgb(40, 32, 66) }[mode], SurroundColors = new[] { Ink.Back } }) g.FillPath(light, p);
+            using (PathGradientBrush light = new PathGradientBrush(p) { CenterColor = Ink.Mix(Ink.Back, sky.StartsWith("dark") ? Ink.Dim : Ink.Own(mode), .3), SurroundColors = new[] { Ink.Back } }) g.FillPath(light, p);
         }
         GraphicsState was = g.Save(); g.ResetTransform(); g.SmoothingMode = SmoothingMode.None; g.PixelOffsetMode = PixelOffsetMode.None; int thick = Math.Max(1, (int)k);
         using (SolidBrush b = new SolidBrush(Ink.Line)) foreach (Rectangle r in new[] { new Rectangle(0, 0, P(BarWide), thick), new Rectangle(0, P(BarHigh) - thick, P(BarWide), thick), new Rectangle(0, 0, thick, P(BarHigh)), new Rectangle(P(BarWide) - thick, 0, thick, P(BarHigh)) }) g.FillRectangle(b, r);
@@ -233,10 +233,10 @@ public partial class App
     }
     void BarText(Graphics g)
     {
-        float wide = TextEnd - TextFrom, size = 20;
-        for (; size > 15; size--) using (Font f = Ink.Font(size, true)) if (Ink.Wide(g, Big, f, 0) <= wide) break;
-        using (Font f = Ink.Font(size, true)) Ink.Spaced(g, Cut(g, Big, f, 0, wide), f, BigColor, TextFrom, 19.5f - f.Height / 2f, 0, 0);
-        using (Font f = Ink.Font(12.5f)) Ink.Spaced(g, Cut(g, line, f, .2f, rest == "" ? wide : wide - Ink.Wide(g, rest, f, .2f)) + rest, f, LineBad ? Ink.Warn : Ink.Dim, TextFrom, 31, .2f, 0);
+        float wide = TextEnd - TextFrom, size = 17.5f; string big = Ink.Calm(Big, true);
+        for (; size > 13; size--) using (Font f = Ink.Font(size, true)) if (Ink.Wide(g, big, f, 0) <= wide) break;
+        using (Font f = Ink.Font(size, true)) Ink.Spaced(g, Cut(g, big, f, 0, wide), f, BigColor, TextFrom, Ink.Middle(f, 19), 0, 0);
+        using (Font f = Ink.Font(12.4f)) Ink.Spaced(g, Cut(g, line, f, 0, rest == "" ? wide : wide - Ink.Wide(g, rest, f, 0)) + rest, f, LineBad ? Ink.Warn : Ink.Dim, TextFrom, Ink.Middle(f, 39), 0, 0);
     }
     /// <summary>As much of the text as there is room for, with dots at its end when something is missing.</summary>
     static string Cut(Graphics g, string text, Font f, float gap, float room)
@@ -249,10 +249,8 @@ public partial class App
     /// <summary>The ring says the same as the large one: the time until the alert, the ring of the minigame, the round.</summary>
     void BarRing(Graphics g)
     {
-        g.CompositingMode = CompositingMode.SourceCopy; g.InterpolationMode = InterpolationMode.NearestNeighbor; g.PixelOffsetMode = PixelOffsetMode.None;
-        g.DrawImage(Ground(), wheel.ClientRectangle, wheel.Bounds, GraphicsUnit.Pixel); g.CompositingMode = CompositingMode.SourceOver;
-        Ink.Smooth(g); g.ScaleTransform(k, k);
-        const float C = 24, R = 17.5f; RectangleF ring = new RectangleF(C - R, C - R, 2 * R, 2 * R);
+        Ink.Clear(g, wheel); Ink.Smooth(g); g.ScaleTransform(k, k);
+        const float C = 24, R0 = 19; RectangleF ring = new RectangleF(C - R0, C - R0, 2 * R0, 2 * R0);
         Color mood = Mood; bool on, alarm = false, seek = false; float sweep = 0; double beat = Still ? .5 : .5 + .5 * Math.Sin(turn * 2), whole = 0;
         if (mode == Cultivate)
         {
@@ -273,18 +271,24 @@ public partial class App
             if (doing.Mode == MacroMode.Idle) whole = done ? 1 : Broken ? .6 : 0; else if (doing.Waiting) seek = true;
             else { sweep = (float)(360 * (tape ? doing.Milliseconds % 60000 / 60000.0 : Swept)); if (tape && doing.Milliseconds >= 60000) whole = .3; }
         }
-        using (Pen track = new Pen(mode == Mimic ? Color.FromArgb(38, 38, 58) : Bed, 4)) g.DrawEllipse(track, ring);
-        if (whole > 0) using (Pen p = new Pen(Ink.Fade(mood, whole), 4)) g.DrawEllipse(p, ring);
-        if (seek) for (int n = 0; n < 4; n++) using (Pen p = new Pen(Ink.Fade(mood, .15 + .25 * n), 4)) g.DrawArc(p, ring, (float)(turn * 70 - 90 + n * 24), 25);
-        if (sweep > 1)
+        if (Ink.Drawn)
         {
-            using (Pen glow = new Pen(Ink.Fade(mood, .1 + .1 * beat), 9)) g.DrawArc(glow, ring, -90, sweep);
-            using (Pen p = new Pen(mood, 4)) g.DrawArc(p, ring, -90, sweep);
-            double end = (sweep - 90) * Math.PI / 180; Dot(g, Color.White, C + R * (float)Math.Cos(end), C + R * (float)Math.Sin(end), 1.8f);
+            // The sign of the mode, and beside it the stroke that gets shorter.
+            int s = P(42), high = P(44), left = (int)(high * (sweep > 1 ? sweep / 360 : whole > 0 ? 1 : 0)), top = P(2); Color c = on ? mode == Cultivate && !alarm ? Ink.Cult : mood : Ink.Dim;
+            Art.Put(g, Art.Of("mode" + mode, s, s, alarm || LineBad ? Ink.Mix(Ink.Bad, Ink.Back, Still ? 0 : .5 - .5 * whole) : on ? Ink.Text : Ink.Dim), P(8), P(2)); Bitmap b = Art.Of("bar", P(6), high, c), faint = Art.Of("bar", P(6), high, Ink.Mix(Ink.Back, Ink.Text, .2));
+            Art.Put(g, faint, P(1), top); if (left > 0) Art.Put(g, b, new Rectangle(P(1), top + high - left, b.Width, left), new Rectangle(0, high - left, b.Width, left));
+            if (seek) Dot(g, Ink.Text, 4, (float)(24 + 19 * Math.Sin(turn * 2.4)), 2.6f);
         }
-        Glyph.Draw(g, mode, new RectangleF(C - 10, C - 10, 20, 20), on ? Ink.Mix(mood, Color.White, .5) : Color.FromArgb(118, 130, 134), on ? mood : Color.FromArgb(72, 82, 87));
+        else
+        {
+            string[] what = sky.Split(' '); PointF m = new PointF(C, C); int side = P(2 * R0); Art.Put(g, Art.Made("small " + what[0], side, side, to => { using (TextureBrush sun = new TextureBrush(Art.Sky(what[0], side * 440 / 236, side * 400 / 236))) { sun.TranslateTransform(-side * 102f / 236, -side * 94f / 236); to.PixelOffsetMode = PixelOffsetMode.HighQuality; to.FillEllipse(sun, .5f, .5f, side - 1, side - 1); } }), P(C - R0), P(C - R0));
+            if (mode == Cultivate && on && !seek && level < .985) using (GraphicsPath p = Shade(m, R0, new PointF(C + (float)(3 + 36 * level) * .87f, C - (float)(3 + 36 * level) * .49f), R0 + .4f)) using (SolidBrush b = new SolidBrush(Color.FromArgb(235, 9, 8, 9))) g.FillPath(b, p);
+            if (mode == Refine && face == Face.Ring) { Dot(g, Ink.Back, C, C, 10.5f); if (now.Closing >= 0) using (Pen p = new Pen(Color.White, 1.6f)) { float r = (float)(10.5 + 8 * Math.Min(1, now.Closing)); g.DrawEllipse(p, C - r, C - r, 2 * r, 2 * r); } }
+            Color rim = mode == Cultivate && !alarm ? Ink.Cult : mood; if (whole > 0) using (Pen p = new Pen(Ink.Fade(rim, whole), 1.8f)) g.DrawEllipse(p, ring); if (mode == Mimic && sweep > 1) using (Pen p = new Pen(Color.White, 2.2f)) g.DrawArc(p, ring, -90, sweep); else if (mode == Mimic) using (Pen p = new Pen(Ink.Fade(Ink.Violet, .4), 1)) g.DrawEllipse(p, ring);
+            if (seek) for (int n = 0; n < 5; n++) using (Pen p = new Pen(Ink.Fade(Color.White, .1 + .18 * n), 2)) g.DrawArc(p, ring, (float)(turn * 70 - 90 + n * 18), 19);
+        }
         // Something goes on in another mode.
-        if (Other != Light.Off) { Dot(g, Ink.Back, 41, 7, 5.5f); Dot(g, Other == Light.Look ? Ink.Bad : new[] { Ink.Qi, Ink.Jade, Ink.Violet }[other], 41, 7, 3.5f); }
+        if (Other != Light.Off) { Dot(g, Ink.Back, 41, 7, 5.5f); Dot(g, Other == Light.Look ? Ink.Bad : Ink.Own(other), 41, 7, 3.5f); }
         if (wheel.Lit) using (Pen p = new Pen(Ink.Fade(Ink.Text, .55), 1.2f)) g.DrawEllipse(p, C - 21.5f, C - 21.5f, 43, 43);
     }
 

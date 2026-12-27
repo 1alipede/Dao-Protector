@@ -22,14 +22,16 @@ class Info : Control
     }
     /// <summary>The mouse is on it.</summary>
     public bool Lit { get { return over; } }
-    /// <summary>Lays it on the right end of a switch.</summary>
+    /// <summary>Lays it behind the name on a switch.</summary>
     public void Join(Control on)
     {
         on.Controls.Add(this); on.Resize += (s, e) => Place(); on.Invalidated += (s, e) => Invalidate(); Place();
     }
-    public void Place() { int side = Math.Min(Parent.Height - 4, (int)Math.Round(22 * K)); Bounds = new Rectangle(Parent.Width - side - (int)Math.Round(4 * K), (Parent.Height - side) / 2, side, side); }
-    /// <summary>How much of a switch it takes at the right end, in its own pixels.</summary>
-    public static float Room(Control on) { return on.Controls.Count == 0 ? 0 : on.Width - on.Controls[0].Left; }
+    public void Place()
+    {
+        int side = Math.Min(Parent.Height - 2, (int)Math.Round(20 * K)); ISigned s = Parent as ISigned; float from = s == null ? Parent.Width - side - 4 * K : s.SignAt;
+        Bounds = new Rectangle((int)Math.Round(from), Parent is Choice ? (int)Math.Round((Ink.Drawn ? 6 : 8) * Parent.Height / 52f) : (Parent.Height - side) / 2, side, side);
+    }
     protected override void OnMouseEnter(EventArgs e) { melt.From(); over = true; Invalidate(); base.OnMouseEnter(e); }
     protected override void OnMouseLeave(EventArgs e) { melt.From(); over = false; Invalidate(); base.OnMouseLeave(e); }
     protected override void Dispose(bool all) { if (all) melt.Dispose(); base.Dispose(all); }
@@ -39,9 +41,9 @@ class Info : Control
         Graphics g = e.Graphics; GraphicsState s = g.Save(); g.TranslateTransform(-Left, -Top);
         using (PaintEventArgs below = new PaintEventArgs(g, Bounds)) InvokePaint(Parent, below);
         g.Restore(s); Ink.Smooth(g); g.InterpolationMode = InterpolationMode.HighQualityBicubic;
-        float x = Width / 2f, y = Height / 2f, r = 6.2f * K; Color c = over ? Ink.Text : Ink.Fade(Ink.Dim, .8);
+        float x = Width / 2f, y = Height / 2f, r = 5.6f * K; Color c = over ? Ink.Text : Ink.Fade(Ink.Dim, .8);
         if (over) using (SolidBrush b = new SolidBrush(Ink.Fade(Ink.Text, .16))) g.FillEllipse(b, x - r, y - r, 2 * r, 2 * r);
-        using (Pen p = new Pen(c, 1.1f * K)) g.DrawEllipse(p, x - r, y - r, 2 * r, 2 * r);
+        using (Pen p = new Pen(c, K)) g.DrawEllipse(p, x - r, y - r, 2 * r, 2 * r);
         using (SolidBrush b = new SolidBrush(c)) { g.FillEllipse(b, x - .95f * K, y - 3.7f * K, 1.9f * K, 1.9f * K); g.FillRectangle(b, x - .7f * K, y - .8f * K, 1.4f * K, 4.2f * K); }
         melt.Over(g);
     }
@@ -62,9 +64,9 @@ class Bubble : ToolTip
     Size Lay(Graphics to, Graphics g, string title, string text)
     {
         float left = (title == "" ? 8 : 12) * K, y = (title == "" ? 5 : 10) * K, wide = 0, most = 300 * K; Ink.Smooth(g);
-        using (StringFormat f = new StringFormat(StringFormat.GenericTypographic)) using (Font head = Ink.Font(12 * K, true)) using (Font font = Ink.Font(13 * K)) using (SolidBrush b = new SolidBrush(title == "" ? Ink.Text : Ink.Mix(Ink.Dim, Ink.Text, .7)))
+        using (StringFormat f = new StringFormat(StringFormat.GenericTypographic)) using (Font head = Ink.Font(14 * K)) using (Font font = Ink.Font(13 * K)) using (SolidBrush b = new SolidBrush(title == "" ? Ink.Text : Ink.Mix(Ink.Dim, Ink.Text, .7)))
         {
-            if (title != "") { string t = title.ToUpperInvariant(); wide = Ink.Wide(g, t, head, K); if (to != null) Ink.Spaced(to, t, head, Ink.Text, left, y, K, 0); y += head.GetHeight(g) + 6 * K; }
+            if (title != "") { string t = title; wide = Ink.Wide(g, t, head, 0); if (to != null) Ink.Spaced(to, t, head, Ink.Text, left, y, 0, 0); y += head.GetHeight(g) + 6 * K; }
             string[] parts = (text ?? "").Split('\n');
             for (int n = 0; n < parts.Length; n++)
             {

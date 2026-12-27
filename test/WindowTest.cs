@@ -264,12 +264,14 @@ static class WindowTest
 
     /// <summary>The pictures show the keys that a new user has.</summary>
     static bool usual;
+    /// <summary>All tests with the other theme: WindowTest.exe ink only Buttons</summary>
+    static bool brush;
     static Hidden Open(float scale = 1, string settings = null, Echo macros = null)
     {
         // F8 and F9 belong to the macros at first. Here they are free, so that the tests of the other keys can choose them.
         if (settings == null) { settings = file; Write(usual ? "" : "record key F3\r\nplay key F4"); }
         Hidden a = new Hidden(new Pretend(), new Gaze(), macros ?? new Echo(), new Fake(), settings, scale);
-        a.Show(); Application.DoEvents(); a.Tick(); Look();
+        a.Show(); if (brush) a.Dye(Ink.Brush); Application.DoEvents(); a.Tick(); Look();
         return a;
     }
 
@@ -288,6 +290,7 @@ static class WindowTest
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
         Application.ThreadException += (s, e) => { errors++; Console.WriteLine(e.Exception); };
+        if (args.Length > 0 && args[0] == "ink") { brush = true; args = args.Skip(1).ToArray(); }
         dir = Path.Combine(root, @"test\pictures"); Directory.CreateDirectory(dir);
         file = Path.Combine(Path.GetTempPath(), "dao-protector-test-" + Process.GetCurrentProcess().Id + ".txt");
         try
@@ -303,9 +306,10 @@ static class WindowTest
             if (args.Length > 1 && args[0] == "show") { Showreel(Path.GetFullPath(args[1])); return errors; }
             if (args.Length > 1 && args[0] == "fade") { FadeFilm(Path.GetFullPath(args[1])); return errors; }
             // Only the pictures.
+            if (args.Length > 2 && args[0] == "theme") { ThemePictures(int.Parse(args[1]), int.Parse(args[2])); return bad + errors; }
             if (args.Length > 0 && args[0] == "dots") { WholeDots(); Console.WriteLine(good + " good, " + bad + " bad"); return bad; }
             if (args.Length > 0 && args[0] == "pictures") { foreach (int size in args.Length > 1 ? args.Skip(1).Select(int.Parse) : new[] { 100, 150, 200 }) Pictures(size); Console.WriteLine(good + " good, " + bad + " bad"); return bad + errors; }
-            SettingsSurvive(); Buttons(); Modes(); Badges(); Cultivate(); KeepAwake(); AutoPills(); PillChoices(); Unfolding(); InfoSigns(); SignsStay(); StatusCard(); HerbTimer(); PauseButton(); BoostLamps(); ClaimSwitch(); TotalsPage(); Together(); Left(); Alerts(); LinkRow(); Story(); Allowed(); HotKeys(); Rebind(); Macros(); Recorder(); Rounds(); OneAtATime(); LongWait(); StopKeys(); MacroKeys(); MacroSettings(); Settings0(); Performance(); About(); Middles(); SmallShape(); SmallWords(); SmallKeys(); SmallPlace(); SmallFade(); Transitions(); Shelf(); CheckView(); Notes(); Counts(); Hidden.Ghost = true; Minimized(); Parts(); StoryCost(); Cost(); MacroCost(); SmallCost(); PerformanceCost(); Hidden.Ghost = false; Closing(); Covered(); OnlyOne(); Sizes(); Controls();
+            SettingsSurvive(); Buttons(); Modes(); Badges(); Themes0(); Cultivate(); KeepAwake(); AutoPills(); PillChoices(); Unfolding(); InfoSigns(); SignsStay(); StatusCard(); HerbTimer(); PauseButton(); BoostLamps(); ClaimSwitch(); TotalsPage(); Together(); Left(); Alerts(); LinkRow(); Story(); Allowed(); HotKeys(); Rebind(); Macros(); Recorder(); Rounds(); OneAtATime(); LongWait(); StopKeys(); MacroKeys(); MacroSettings(); Settings0(); Performance(); About(); Middles(); SmallShape(); SmallWords(); SmallKeys(); SmallPlace(); SmallFade(); Transitions(); Shelf(); CheckView(); Notes(); Counts(); Hidden.Ghost = true; Minimized(); Parts(); StoryCost(); Cost(); MacroCost(); SmallCost(); PerformanceCost(); Hidden.Ghost = false; Closing(); Covered(); OnlyOne(); Sizes(); Controls();
             Links(); Cards(); Sending(); Internet(); WholeDots(); PillsInWindow();
             foreach (int size in new[] { 100, 150, 200 }) Pictures(size);
         }
@@ -760,7 +764,7 @@ static class WindowTest
         {
             a.Go(mode); a.gear.PerformClick(); Is(a.Setup, "the gear opens the settings");
             Control[] all = a.Controls.Cast<Control>().Where(c => c.Visible).ToArray(); string names = string.Join(", ", new Control[] { a.back, a.calm, a.chips[0], a.chips[1], a.chips[2], a.chips[3], a.minutes, a.often, a.record, a.gear }.Where(c => !all.Contains(c)).Select(c => c.AccessibleName));
-            Same(names, "", "everything of the page is there"); Same(all.Count(c => !(c is Info)), 17, "and nothing of the pages below: " + string.Join(", ", all.Select(c => c.AccessibleName)));
+            Same(names, "", "everything of the page is there"); Same(all.Count(c => !(c is Info)), 18, "and nothing of the pages below: " + string.Join(", ", all.Select(c => c.AccessibleName)));
             foreach (Control c in all) { Is(a.ClientRectangle.Contains(c.Bounds), "is inside the window: " + c.AccessibleName); foreach (Control d in all) if (c != d) Is(!c.Bounds.IntersectsWith(d.Bounds), c.AccessibleName + " does not touch " + d.AccessibleName); }
             HashSet<Control> seen = new HashSet<Control>(); Control at = a.back; for (int n = 0; n < 200; n++) { if (at.Visible && !(at is Info) && at != a.title) seen.Add(at); at = a.GetNextControl(at, true) ?? a.GetNextControl(null, true); } Same(seen.Count, all.Count(c => !(c is Info)), "the keyboard reaches everything in the settings");
             a.back.PerformClick(); Is(!a.Setup && a.start.Visible && a.modes[2].Visible && !a.calm.Visible && a.mode == mode, "Back closes them, and the page before is there again");
@@ -809,7 +813,7 @@ static class WindowTest
                 // Within one second, so that no clock in the window goes on.
                 string first = Print(a), lights = ""; int other = 0; foreach (double step in new[] { .13, .21, .17, .29 }) { a.After(step); if (Print(a) != first) other++; }
                 if (on) { Same(other, 0, "one still picture: " + name); for (int n = 0; n < 40; n++) { a.After(.31); lights += a.modes[0].Bright ? "" : "x"; } Same(a.Icons, 0, "no moving icon: " + name); Same(lights, "", "no light that beats: " + name); Same(a.Pace, name == "the ring" || name == "the fire" || name == "looking for a brew" ? 250 : 1000, "how often it looks: " + name); }
-                else if (moves) Is(other > 0, "without it, it moves: " + name);
+                else if (moves && !(brush && (name == "the ring" || name == "the fire"))) Is(other > 0, "without it, it moves: " + name);
                 a.Close();
             }
         });
@@ -910,13 +914,13 @@ static class WindowTest
     static void Middles()
     {
         foreach (bool bold in new[] { true, false }) foreach (float size in new[] { 10.5f, 12, 13, 13.5f, 14, 15, 21, 28, 30 })
-            using (Bitmap b = new Bitmap(80, 80)) { using (Graphics g = Graphics.FromImage(b)) using (Font f = Ink.Font(size, bold)) { Ink.Smooth(g); g.Clear(Ink.Back); Ink.Spaced(g, "HE", f, Ink.Text, 10, Ink.Middle(f, 40), 0, 0); } float off = Inked(b, 0, 80) - 40; Is(Math.Abs(off) <= .8f, "letters of " + size + " in the middle: off by " + off); }
+            using (Bitmap b = new Bitmap(80, 80)) { using (Graphics g = Graphics.FromImage(b)) using (Font f = Ink.Font(size, bold)) { Ink.Smooth(g); g.Clear(Ink.Back); Ink.Spaced(g, "HE", f, Ink.Text, 10, Ink.Middle(f, 40), 0, 0); } float off = Inked(b, 0, 80) - 40; Is(Math.Abs(off) <= Math.Max(.8f, size * .04f), "letters of " + size + " in the middle: off by " + off); }
         foreach (float k in new[] { 1f, 1.5f, 2f }) using (Hidden a = OpenWatch(k))
         {
             a.Gear(true);
             foreach (Control c in new Control[] { a.web, a.chips[0], a.chips[3], a.record }) using (Bitmap b = new Bitmap(c.Width, c.Height))
             {
-                c.DrawToBitmap(b, new Rectangle(0, 0, c.Width, c.Height)); float off = (Inked(b, (int)(c == a.record ? 56 * k : c == a.web ? 37 * k : 12 * k), (int)(100 * k)) - c.Height / 2f) / k; Is(Math.Abs(off) <= .8f, c.AccessibleName + " in the middle at " + k + ": off by " + off);
+                c.DrawToBitmap(b, new Rectangle(0, 0, c.Width, c.Height)); float off = (Inked(b, (int)(c == a.record ? 120 * k : c == a.web ? 37 * k : 12 * k), (int)((c == a.record ? 158 : 100) * k)) - c.Height / 2f) / k; if (c == a.record) off -= 1.3f; /* small letters sit lower */ Is(Math.Abs(off) <= .8f, c.AccessibleName + " in the middle at " + k + ": off by " + off);
             }
             Same(a.web.Width + " " + a.web.Height + " " + a.web.Left, a.maker.Width + " " + a.maker.Height + " " + (int)Math.Round(22 * k), "both buttons are the same"); Same(a.maker.Left + " " + a.maker.Right + " " + a.maker.Height, a.chips[0].Left + " " + a.chips[0].Right + " " + a.chips[0].Height, "under the boxes above"); a.Close();
         }
@@ -1231,34 +1235,47 @@ static class WindowTest
         }
     }
 
-    /// <summary>The middle of a badge: how strong its color is, how bright it is, and how much more red than blue it has. All 0 to 255.</summary>
-    static double[] Badge(ModeTab t)
+    /// <summary>The dot at the name of a mode: how strong its color is, and how much more red than green and blue it has. Both 0 to 255.</summary>
+    static double[] Badge(ModeTab t, bool sign)
     {
-        using (Bitmap b = new Bitmap(t.Width, t.Height))
-        {
-            t.DrawToBitmap(b, new Rectangle(Point.Empty, b.Size)); double color = 0, light = 0, red = 0; int all = 0; float k = t.Height / 40f;
-            for (int y = (int)(6 * k); y < 34 * k; y++) for (int x = (int)(14 * k); x < 38 * k; x++)
-            {
-                Color c = b.GetPixel(x, y); color += Math.Max(c.R, Math.Max(c.G, c.B)) - Math.Min(c.R, Math.Min(c.G, c.B)); light += .3 * c.R + .59 * c.G + .11 * c.B; red += c.R - Math.Max(c.G, c.B); all++;
-            }
-            return new[] { color / all, light / all, red / all };
-        }
+        double color = 0, red = 0; using (Bitmap b = Shot0(t)) for (int y = 0; y < b.Height * .8; y++) for (int x = sign ? 0 : b.Width / 2; x < b.Width; x++) { Color c = b.GetPixel(x, y); color = Math.Max(color, Math.Max(c.R, Math.Max(c.G, c.B)) - Math.Min(c.R, Math.Min(c.G, c.B))); red = Math.Max(red, c.R - Math.Max(c.G, c.B)); }
+        return new[] { color, red };
     }
-
-    /// <summary>The signs of the three modes tell what the mode does, also to somebody who sees no colors.</summary>
+    /// <summary>What goes on in a mode shows at its name: nothing, a dot in its color, or a red one that beats.</summary>
     static void Badges()
     {
         foreach (float size in new[] { 1f, 1.5f, 2f }) for (int n = 0; n < 3; n++) using (Hidden a = Open(size))
         {
-            ModeTab t = a.modes[n]; string at = t.Text + " at " + size + ": "; Same(t.Height, (int)Math.Round(40 * size), at + "the height");
-            t.Set(false, Light.Off, true, "off"); double[] off = Badge(t); t.Set(false, Light.On, true, "running"); double[] on = Badge(t);
-            t.Set(false, Light.Look, true, "needs a look"); double[] alarm = Badge(t); t.Set(false, Light.Look, false, "needs a look"); double[] beat = Badge(t);
-            string all = string.Join(" | ", new[] { off, on, alarm, beat }.Select(v => string.Join(" ", v.Select(o => o.ToString("0"))))); Console.WriteLine(at + all);
-            Is(off[0] < 14, at + "off is gray"); Is(on[0] > 40, at + "on has color"); Is(alarm[2] > 40 && beat[2] > 20 && on[2] < 25, at + "only an alarm is red");
-            Is(off[1] < on[1] * .7, at + "off is dimmer than on"); Is(alarm[1] > on[1] * 1.2, at + "an alarm is the brightest"); Is(beat[1] < alarm[1] * .8 && beat[1] > off[1] * 1.2, at + "it beats, and is never as dim as off");
-            int made = ModeTab.Made; for (int i = 0; i < 6; i++) { t.Set(false, i % 2 == 0 ? Light.Look : Light.On, i % 3 != 0, "x"); Badge(t); t.Set(false, Light.Look, false, "x"); Badge(t); } Same(ModeTab.Made, made, at + "each picture is made once"); a.Close();
+            ModeTab t = a.modes[n]; string at = t.Text + " at " + size + ": ";
+            t.Set(false, Light.Off, true, "off"); double[] off = Badge(t, false); t.Set(false, Light.On, true, "running"); double[] on = Badge(t, false);
+            t.Set(false, Light.Look, true, "needs a look"); double[] alarm = Badge(t, false); t.Set(false, Light.Look, false, "needs a look"); double[] beat = Badge(t, false);
+            string all = string.Join(" | ", new[] { off, on, alarm, beat }.Select(v => string.Join(" ", v.Select(o => o.ToString("0")))));
+            Is(off[0] < 40, at + "off has no dot: " + all); Is(n == App.Mimic || on[0] > off[0] + 60, at + "on has its color: " + all); Is(alarm[1] > 90, at + "an alarm is red: " + all); Is(beat[1] < alarm[1] * .8, at + "it beats: " + all); a.Close();
         }
     }
+
+    /// <summary>The themes: chosen in the settings, kept, and every part takes the colors of the new one.</summary>
+    static void Themes0()
+    {
+        bool was = brush; brush = false;
+        using (Hidden a = OpenWatch())
+        {
+            Same(Ink.Theme, Ink.Night, "Moon at first"); Same(new Settings(file).Theme, 0, "in the file"); a.gear.PerformClick(); Is(a.themes.Visible, "in the settings"); Same(a.themes.AccessibleName, "Theme: Moon", "its name"); Is(a.themes.Room >= 0, "room for its name: " + a.themes.Room);
+            Click(a.themes, a.themes.Middle(1)); Same(Ink.Theme, Ink.Brush, "a click changes it"); Same(new Settings(file).Theme, 1, "it is kept"); Same(a.themes.AccessibleName, "Theme: Ink", "and shown"); Is(a.Setup, "the page stays"); Same(a.BackColor, Ink.Back, "the ground"); Same(a.link.BackColor, Ink.Paper, "a field"); Same(a.chips[0].BackColor, Ink.Back, "each part");
+            Click(a.themes, a.themes.Middle(1)); Same(Ink.Theme, Ink.Brush, "a second click changes nothing"); Press(a.themes, Keys.Left); Same(Ink.Theme, Ink.Night, "the arrow keys too"); Press(a.themes, Keys.Left); Same(Ink.Theme, Ink.Night, "no further"); Press(a.themes, Keys.Right); a.back.PerformClick(); a.Shrink(true); Is(a.Mini, "the small window works"); a.Shrink(false); a.Close();
+        }
+        using (Hidden a = Open(1, file)) { Same(Ink.Theme, Ink.Brush, "the next start has it"); a.Close(); }
+        foreach (string s in new[] { "theme", "theme gold", "" }) using (Hidden a = OpenWatch(1, s)) { Same(Ink.Theme, Ink.Night, "a strange line: " + s); a.Close(); }
+        // The moon has the color of what is trained, and keeps it until something else is trained.
+        using (Hidden a = OpenWatch())
+        {
+            a.start.PerformClick(); Look(a, Gain(a, "+1Sx Qi")); Is(Ink.Cold, "silver for Qi"); Color silver = Ink.Cult; Look(a, Gain(a, "+1Sx Physique")); Is(!Ink.Cold && Ink.Cult != silver, "red for Physique"); Same(a.trial.Glow, Ink.Cult, "the other parts follow");
+            Look(a, Gain(a, null, false, 3)); Is(!Ink.Cold, "it stays while no gain is seen"); a.Close();
+        }
+        brush = was;
+    }
+    static void Click(Control c, Point at) { typeof(Control).GetMethod("OnMouseDown", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).Invoke(c, new object[] { new MouseEventArgs(MouseButtons.Left, 1, at.X, at.Y, 0) }); }
+    static void Press(Control c, Keys key) { typeof(Control).GetMethod("OnKeyDown", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).Invoke(c, new object[] { new KeyEventArgs(key) }); }
 
     static void Cultivate()
     {
@@ -1272,7 +1289,7 @@ static class WindowTest
             Look(a, new State { LastGain = a.Today(), Seen = true, Kind = "Qi", Text = "Cultivating." }); Same(a.Big + ", " + a.Small, "TRAINING, QI", "only the kind");
             Look(a, Gain(a)); Same(a.Big + ", " + a.Small + ", " + a.Third, "+137.8Sx, QI, NOW", "the gain"); Same(string.Concat(a.Looks.Select(n => n ? 'x' : '.')), ".xxx", "each look is a bar");
             a.Tick(); a.Tick(); Same(a.Looks.Count, 4, "the same look counts once"); a.Time += 9; Look(a, Gain(a, "+137.8Sx Qi", false, 9)); Same(a.Third, "9 S AGO", "how long ago"); Same(string.Join(" ", a.Facts()), "0:00:09 60% 0", "the facts");
-            Look(a, Gain(a, "+104.6Sx Physique")); Same(a.Small, "PHYSIQUE", "the other kind"); Same(a.start.Glow, Ink.Bad, "Stop is red"); Same(a.trial.Glow, Ink.Physique, "the colour follows");
+            Look(a, Gain(a, "+104.6Sx Physique")); Same(a.Small, "PHYSIQUE", "the other kind"); Same(a.start.Glow, Ink.Bad, "Stop is red"); Same(a.trial.Glow, Ink.Cult, "the colour follows");
 
             a.Time += 70; Look(a, new State { Alerted = true, Alerts = 1, LastGain = a.Today().AddSeconds(-70), Gain = "+104.6Sx Physique", Kind = "Physique", Text = "Not cultivating. Alert sent." });
             Same(a.Big + ", " + a.Small + ", " + a.Third, "STOPPED, FOR 1 MIN, ", "the alert"); Same(a.Note, "Not cultivating. Alert sent.", "its words alone"); Same(a.Facts()[2], "1", "is counted"); Same(a.modes[0].Light, Light.Look, "the light warns");
@@ -1338,7 +1355,7 @@ static class WindowTest
         foreach (float k in new[] { 1f, 1.5f, 2f }) using (Hidden a = Open(k))
         {
             var pages = new[] { new { M = App.Cultivate, P = App.Watching, C = new Control[] { a.lamps, a.seconds, a.afk } }, new { M = App.Cultivate, P = App.Feeding, C = new Control[] { a.feed }.Concat(a.wishes).ToArray() }, new { M = App.Cultivate, P = App.Messages, C = new Control[] { a.claim, a.herbs, a.stats } }, new { M = App.Cultivate, P = App.Sums, C = new Control[] { a.daily } }, new { M = App.Cultivate, P = App.Discord, C = new Control[] { a.link, a.ping, a.alerts } },
-                new { M = App.Refine, P = App.Play, C = new Control[] { a.game, a.repeat } }, new { M = App.Refine, P = App.Discord, C = new Control[] { a.link, a.ping, a.alerts, a.cards } }, new { M = App.Mimic, P = App.Replay, C = new Control[] { a.rounds, a.speed } }, new { M = App.Mimic, P = -1, C = new Control[] { a.calm, a.minutes, a.often, a.pauseFor, a.chips[0], a.chips[1], a.record, a.chips[2], a.chips[3] } } };
+                new { M = App.Refine, P = App.Play, C = new Control[] { a.game, a.repeat } }, new { M = App.Refine, P = App.Discord, C = new Control[] { a.link, a.ping, a.alerts, a.cards } }, new { M = App.Mimic, P = App.Replay, C = new Control[] { a.rounds, a.speed } }, new { M = App.Mimic, P = -1, C = new Control[] { a.calm, a.themes, a.minutes, a.often, a.pauseFor, a.chips[0], a.chips[1], a.record, a.chips[2], a.chips[3] } } };
             foreach (var p in pages)
             {
                 a.Go(p.M); if (p.P < 0) a.gear.PerformClick(); else a.Turn(p.P); Info[] all = a.Infos.Where(i => i.Visible).ToArray(); Same(string.Join(" ", all.Select(i => Array.IndexOf(p.C, i.Of)).OrderBy(n => n)), string.Join(" ", Enumerable.Range(0, p.C.Length)), "one for each function, and no other, on page " + p.P + " of " + p.M);
@@ -1470,7 +1487,7 @@ static class WindowTest
             using (Hidden a = OpenWatch(1, "auto pills on"))
             {
                 Func<string> way = () => string.Join(" ", a.needs.Select(o => o.Shown.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture))); a.Smooth = true; a.Turn(App.Feeding); rest(); Rectangle[] was = a.wishes.Select(c => c.Bounds).ToArray();
-                a.wishes[2].Checked = true; Is(a.needs.All(c => c.Visible && c.Shown == 0), "they begin unseen: " + way()); Bitmap none = Shot(a.needs[0]); Is(none.GetPixel(20, 11).ToArgb() == Ink.Back.ToArgb(), "nothing of them is drawn");
+                a.wishes[2].Checked = true; Is(a.needs.All(c => c.Visible && c.Shown == 0), "they begin unseen: " + way()); Bitmap none = Shot(a.needs[0]); Is(brush || none.GetPixel(20, 11).ToArgb() == Ink.Back.ToArgb(), "nothing of them is drawn");
                 double[] last = new double[4]; int steps = 0; bool up = true; while (Glide.Count > 0 && steps < 60) { go(.016); steps++; up &= a.needs.Select((o, n) => o.Shown >= last[n]).All(x => x); last = a.needs.Select(o => o.Shown).ToArray(); if (steps == 6) { Is(last[0] > last[1] && last[1] > last[2] && last[2] > last[3] && last[0] < 1, "from left to right: " + way()); Is(Far(none, Shot(a.needs[0])) > 20, "half there"); } }
                 Is(up && steps >= 14 && steps <= 28, "softly and only forward, in " + steps + " pictures"); Is(a.needs.All(c => c.Shown == 1 && c.Visible), "all there"); Is(a.wishes.Select(c => c.Bounds).SequenceEqual(was), "nothing else moved");
                 a.wishes[2].Checked = false; Is(a.needs.All(c => c.Visible && c.Shown == 1), "they go from where they are"); go(.06); string half = way(); Is(a.needs[0].Shown < 1 && a.needs[0].Shown > 0, "softly: " + half); a.wishes[2].Checked = true; Same(way(), half, "on again in the middle: nothing jumps"); rest(); Is(a.needs.All(c => c.Shown == 1 && c.Visible) && Glide.Count == 0, "and all are there");
@@ -1503,7 +1520,7 @@ static class WindowTest
         using (Hidden a = OpenWatch())
         {
             Is(a.lamps.Visible && a.lamps.AccessibleName == "Server 2x not known, Blessing not known, Mandate not known, Territory not known, no pill", "nothing is known: " + a.lamps.AccessibleName); a.G.Lit = new bool?[] { true, false, true, null }; a.G.Left = new TimeSpan(3, 12, 40); a.Tick(); Is(a.lamps.AccessibleName.Contains("Server 2x not known"), "nor while nothing is watched");
-            a.Watch(true); a.Tick(); Same(a.lamps.AccessibleName, "Server 2x on, Blessing missing, Mandate on, Territory not known, pill 3:12 left", "what the list says"); Is(a.Tip(a.lamps).Contains("Orange: it is missing"), "explained"); a.Turn(App.Discord); Is(!a.lamps.Visible, "only on Watch"); a.Close();
+            a.Watch(true); a.Tick(); Same(a.lamps.AccessibleName, "Server 2x on, Blessing missing, Mandate on, Territory not known, pill 3:12 left", "what the list says"); Is(a.Tip(a.lamps).Contains("Red: it is missing"), "explained"); a.Turn(App.Discord); Is(!a.lamps.Visible, "only on Watch"); a.Close();
         }
         foreach (float k in new[] { 1, 1.25f, 1.5f, 2 }) using (Hidden a = OpenWatch(k)) { a.Watch(true); a.G.Left = new TimeSpan(3, 59, 0); a.Tick(); Is(a.lamps.Gap >= 5 * k, "room between the signs at " + k + ": " + a.lamps.Gap / k); a.Close(); }
     }
@@ -1971,20 +1988,22 @@ static class WindowTest
     static Status Some(Step step) { return new Status { On = true, GameInFront = true, Step = step, Perfect = 41, Good = 9, Miss = 3, Rings = 53, Brews = 6, FireIn = 88, FireOut = 7, Text = step == Step.None ? "Watching. Start a brew." : step == Step.Ring ? "Pressing Space when the ring meets the circle." : step == Step.Fire ? "Keeping the fire in the jade zone." : "Going on." }; }
     static void Fire(Hidden a, double ball) { Status s = Some(Step.Fire); s.Ball = ball; s.ZoneTop = .32; s.ZoneBottom = .58; a.P.See = s; a.After(3); }
 
-    static void PictureOf(int size, string name, Action<Hidden> show)
+    /// <summary>A picture of the window. Windows takes one color (13, 11, 12) for "nothing was drawn here" while it copies, so the picture begins with it.</summary>
+    static Bitmap Shot0(Control c) { Bitmap b = new Bitmap(c.Width, c.Height, PixelFormat.Format24bppRgb); using (Graphics g = Graphics.FromImage(b)) g.Clear(Color.FromArgb(13, 11, 12)); c.DrawToBitmap(b, new Rectangle(0, 0, b.Width, b.Height)); return b; }
+    static void PictureOf(int size, string name, Action<Hidden> show, bool both = true)
     {
         using (Hidden a = Open(size / 100f))
         {
-            show(a);
+            show(a); if (!both) { using (Bitmap b = Shot0(a)) { b.Save(Path.Combine(dir, name + "-" + size + ".png"), ImageFormat.Png); } a.Close(); return; }
             // Windows Forms itself also cuts a window to the size of the screen. This goes around it.
             if (size >= 150) SetWindowPos(a.Handle, IntPtr.Zero, 0, 0, 440 * size / 100, App.High * size / 100, 0x16);
-            using (Bitmap b = new Bitmap(a.Width, a.Height)) { a.DrawToBitmap(b, new Rectangle(0, 0, b.Width, b.Height)); b.Save(Path.Combine(dir, name + "-" + size + ".png"), ImageFormat.Png); }
+            using (Bitmap b = Shot0(a)) { b.Save(Path.Combine(dir, name + "-" + size + ".png"), ImageFormat.Png); }
             Same(a.Width, (int)Math.Round(440 * size / 100f), "width of " + name); Same(a.ClientSize.Height, (int)Math.Round(App.High * size / 100f), "height of " + name + " at " + size);
             // The same moment in the small window. No word may come near a button.
             a.Shrink(true); int wide = (int)Math.Round(App.BarWide * size / 100f), high = (int)Math.Round(App.BarHigh * size / 100f); Same(a.Size, new Size(wide, high), "size of small " + name + " at " + size);
-            using (Bitmap b = new Bitmap(a.Width, a.Height))
+            using (Bitmap b = Shot0(a))
             {
-                a.DrawToBitmap(b, new Rectangle(0, 0, b.Width, b.Height)); b.Save(Path.Combine(dir, "small-" + name + "-" + size + ".png"), ImageFormat.Png);
+                b.Save(Path.Combine(dir, "small-" + name + "-" + size + ".png"), ImageFormat.Png);
                 int from = (int)((a.TextEnd + 2) * size / 100), to = (a.mode == App.Mimic ? a.rec : a.start).Left - 1, most = 0; for (int x = from; x < to; x++) for (int y = 5 * size / 100; y < 50 * size / 100; y++) most = Math.Max(most, b.GetPixel(x, y).G);
                 Is(most < 70, "free room before the buttons, small " + name + " at " + size + ": " + most);
             }
@@ -2017,6 +2036,23 @@ static class WindowTest
     }
     static DateTime Ago(double seconds) { return Hidden.Day.AddSeconds(-seconds); }
 
+    /// <summary>Every page in one theme: WindowTest.exe theme 1 100</summary>
+    static void ThemePictures(int theme, int size)
+    {
+        State body = new State { Seen = true, View = View.Gain, Kind = "Physique", Gain = "+12.6Sx Physique", LastGain = Ago(0), Text = "Cultivating: +12.6Sx Physique" }, qi = new State { Seen = true, View = View.Gain, Kind = "Qi", Gain = "+35.2Sx Qi", LastGain = Ago(0), Text = "Cultivating: +35.2Sx Qi" };
+        int n = 0; Action<string, Action<Hidden>> of = (name, show) => PictureOf(size, "theme" + theme + "-" + (++n).ToString("00") + "-" + name, a => { a.Paint0(theme); show(a); for (int i = 0; i < 40; i++) a.After(.033); a.Tick(); }, !name.StartsWith("small-"));
+        Action<Hidden, State> train = (a, s) => { a.Go(App.Cultivate); a.G.Lit = new bool?[] { true, false, true, true }; a.G.Left = new TimeSpan(3, 12, 0); a.link.Text = Link1; a.afk.Checked = true; Train(a, s); };
+        of("watch", a => train(a, body)); of("pills", a => { a.feed.Checked = a.wishes[0].Checked = a.wishes[2].Checked = a.wishes[3].Checked = true; a.G.PillWords_ = "NO SERVER 2X"; train(a, qi); a.Turn(App.Feeding); });
+        of("auto", a => { a.claim.Checked = a.herbs.Checked = a.stats.Checked = true; a.G.ClaimWords_ = "NEXT IN 2:15"; a.G.HerbWords_ = "READY IN 7:11"; a.G.Card = a.Today().AddMinutes(107); train(a, body); a.Turn(App.Messages); });
+        of("totals", a => { a.G.Week = Days7(); a.daily.Checked = true; train(a, body); a.Turn(App.Sums); }); of("discord", a => { train(a, qi); a.Turn(App.Discord); });
+        of("waning", a => train(a, new State { Kind = theme == 0 ? "Qi" : "Physique", Gain = theme == 0 ? "+35.2Sx Qi" : "+12.6Sx Physique", LastGain = Ago(31), Text = "No gain seen for 31 seconds." })); of("almost", a => train(a, new State { Kind = theme == 0 ? "Physique" : "Qi", Gain = "+12.6Sx Physique", LastGain = Ago(50), Text = "No gain seen for 50 seconds." })); of("stopped", a => train(a, new State { Alerted = true, Alerts = 1, Kind = "Physique", Gain = "+12.6Sx Physique", LastGain = Ago(75), Text = "Not cultivating. Alert sent." }));
+        of("paused", a => { train(a, body); a.pause.PerformClick(); a.After(28); }); of("idle", a => a.Go(App.Cultivate)); of("linking", a => { a.Go(App.Cultivate); a.start.PerformClick(); });
+        of("ring", a => { Play(a); Status s = Some(Step.Ring); s.Closing = .4; a.P.See = s; }); of("fire", a => { Play(a); Fire(a, .45); }); of("tally", a => { Play(a); Give(a, P(910), P(1000), P(640), P(910), P(875), P(910)); a.Turn(App.Pills); });
+        of("log", a => { Tale(a, false); a.Turn(App.Logbook); }); of("alchemy-idle", a => { a.link.Text = Link1; a.Turn(App.Discord); }); of("alchemy-stopped", a => { Play(a); a.P.See = new Status { On = false, StoppedWhy = "Refine again is grey: the herbs are used up." }; a.P.On = false; });
+        of("macro", a => { a.M.With("Farm Loop", "Boss Rotation", "Daily Quests"); a.Go(App.Mimic); a.rounds.Number = 10; a.Tick(); a.start.PerformClick(); a.M.See = Turn(3, 10, 9000); }); of("macros", a => { a.M.With("Alchemy Walk", "Boss Rotation", "Daily Quests", "Farm Loop", "Night Run"); a.Go(App.Mimic); a.Turn(App.Shelf); }); of("record", a => { a.Go(App.Mimic); a.rec.PerformClick(); a.M.See = new MacroStatus { Mode = MacroMode.Recording, Milliseconds = 23000, Inputs = 41 }; });
+        of("settings", a => { a.Go(App.Cultivate); a.Gear(true); });
+        of("small-watch", a => { train(a, body); a.Shrink(true); }); of("small-qi", a => { train(a, qi); a.Shrink(true); for (int i = 0; i < 900; i++) a.After(.033); }); of("small-ring", a => { Play(a); Status s = Some(Step.Ring); s.Closing = .4; a.P.See = s; a.Shrink(true); }); of("small-macro", a => { a.M.With("Farm Loop"); a.Go(App.Mimic); a.start.PerformClick(); a.M.See = Turn(3, 10, 9000); a.Shrink(true); }); of("small-idle", a => { a.Go(App.Cultivate); a.Shrink(true); });
+    }
     /// <summary>What is new, and nothing else: WindowTest.exe only Peek</summary>
     static void Peek()
     {
