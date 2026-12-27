@@ -24,7 +24,7 @@ A **Dao Protector** (护道者) is the one who stands guard while someone else c
 > [!IMPORTANT]
 > **1.1.2 is a beta, and this page describes it.** Alchemy still needs work: on the fast rings of high grades, a ring can come out Good instead of Perfect. Make a cheap pill first, and keep good herbs for later.
 >
-> Only the beta has Status Card, Auto Pills, Herb Timer, Back to Training and the small **i** signs. For the regular version, take [1.1.0](https://github.com/1alipede/Dao-Protector/releases/latest).
+> Only the beta has Claim Rewards, Totals, Pause, Status Card, Auto Pills, Herb Timer, Back to Training and the small **i** signs. For the regular version, take [1.1.0](https://github.com/1alipede/Dao-Protector/releases/latest).
 
 ## Features
 
@@ -40,6 +40,10 @@ A **Dao Protector** (护道者) is the one who stands guard while someone else c
 | **Status Card** | Your boosts, their time left and a picture of your stats in Discord, every 5 to 180 minutes |
 | **Auto Pills** | Takes your Supreme pills while you train: the weak ones first, a strong one on top, then it lets them run out. A message tells what it took |
 | **Herb Timer** | Reads your garden and tells you in Discord when the herbs are ready to harvest |
+| **Claim Rewards** | Claims the free Daily and Playtime Rewards, then leaves them alone until the game resets |
+| **Totals** | How long you trained, what you gained, your pills and stops, for each of the last seven days, and one card in Discord after midnight |
+| **Pause** | Stops alerts and clicks for 1 to 15 minutes, with a button or by itself when you walk |
+| **Boost signs** | Show which boosts are on and how long your pill still works |
 
 ### For Alchemy
 
@@ -98,7 +102,7 @@ The app is not signed, so Windows may show a warning when you open it for the fi
 |---|---|---|
 | **Blue** | Watches for Qi. The ring is full after a gain and drains until the alert goes out | |
 | **Orange** | The same for Physique | Waits for the game, or stopped by itself |
-| **Jade** | Pauses while alchemy is on | Looks for a brew, or plays the fire |
+| **Jade** | Waits while alchemy is on | Looks for a brew, or plays the fire |
 | **Gold** | Roblox is minimized | Plays a ring, or shows the result |
 | **Red** | You stopped, or Roblox closed or disconnected | |
 
@@ -108,7 +112,7 @@ On the **Macro** tab the ring is violet. It shows how far the macro is, or the t
 
 While Cultivation watches, energy in the color of the ring turns inside it: blue for Qi, orange for Physique.
 
-Cultivation has the pages **Watch**, **Pills**, **Cards** and **Discord**. Alchemy has **Play**, **Pills**, **Log** and **Discord**. Macro has **Play** and **Macros**. A big button shows its key next to its name. Rest the mouse on the small **i** beside a function to read what it does. Buttons explain themselves when the mouse rests on them.
+Cultivation has the pages **Watch**, **Pills**, **Auto**, **Totals** and **Discord**. Alchemy has **Play**, **Pills**, **Log** and **Discord**. Macro has **Play** and **Macros**. A big button shows its key next to its name. Rest the mouse on the small **i** beside a function to read what it does. Buttons explain themselves when the mouse rests on them.
 
 ### Small Window
 
@@ -125,6 +129,7 @@ The gear next to the pin opens the settings:
 - **Performance Mode** turns off all animations. The window then changes only when there is something new to show, so it needs less power. The parts themselves work the same.
 - **Anti AFK Clicks Every** sets the time between two clicks of Anti AFK.
 - **Status Card Every** sets the time between two status cards.
+- **Pause For** sets how long a pause lasts.
 - **Log** switches the log of alchemy on or off.
 - **Change** next to a key lets you choose another one.
 - **About** shows the version, opens this page on GitHub, and copies my Discord username.
@@ -148,6 +153,16 @@ The golden shield holds a living eye, with a flame on top. The eye stands for cu
 The app looks at the game about once a second. When it sees no gain for the time you choose at **Alert After**, from 15 to 300 seconds, it sends an alert. The last 5 looks must also show no gain, so on a busy PC the alert can come a few seconds later. To change the time, press **Stop** first.
 
 Zoom in until you can easily read the gains yourself, and close the game's menus. The app reads the same picture that you see.
+
+### Boost Signs
+
+The line at the top of the **Watch** page shows the boosts for what you train, and your pill. A filled sign is on, an orange one is missing, and a gray one is not known yet. So you see at once why Auto Pills waits. The signs come from the last look at the boost list, which **Wait for Boosts**, the **Status Card** and the **Daily Card** take.
+
+### Pause
+
+Press **Pause** next to **Stop** when you want to play for a while. Until it is over, no alert goes out, nothing is taken or claimed, and nothing starts your training again. Only the click of Anti AFK still comes when the game was idle for too long, so that Roblox does not close it. **Resume** ends the pause earlier.
+
+It also begins by itself when you walk with **W**, **A**, **S** or **D** in the game, and then counts from your last step. Afterwards the app goes back to your training if **Anti AFK** is on. Choose 1 to 15 minutes at **Pause For** in the settings.
 
 ### Alerts
 
@@ -192,7 +207,7 @@ Off until you turn it on. Choose 1 to 18 minutes at **Anti AFK Clicks Every** in
 
 ### Status Card
 
-A message in Discord that tells how your training goes, without a ping. Off until you turn on **Status Card** on the **Cards** page of Cultivation. Choose 5 to 180 minutes at **Status Card Every** in the settings.
+A message in Discord that tells how your training goes, without a ping. Off until you turn on **Status Card** on the **Auto** page of Cultivation. Choose 5 to 180 minutes at **Status Card Every** in the settings.
 
 <img src="docs/status.png" alt="The status card in Discord" width="440">
 
@@ -267,7 +282,7 @@ With a webhook link you get a message each time it took or paused something, and
 
 ### Herb Timer
 
-Tells you in Discord when the herbs in your garden are ready to harvest. Off until you turn on **Herb Timer** on the **Cards** page of Cultivation. It needs a webhook link.
+Tells you in Discord when the herbs in your garden are ready to harvest. Off until you turn on **Herb Timer** on the **Auto** page of Cultivation. It needs a webhook link.
 
 <img src="docs/herbs.png" alt="The messages of the herb timer in Discord" width="100%">
 
@@ -278,6 +293,24 @@ Tells you in Discord when the herbs in your garden are ready to harvest. Off unt
 - **It only looks.** It does not harvest, plant or water, and presses none of the plots.
 - Beside the switch stands when the next herbs are ready, or **Harvest Now**, **Nothing Planted**, **Cannot Read** or **Waiting**.
 - For it the game comes to the front for some seconds. Like the status card it starts only when you leave the mouse and keyboard alone, and **stops at once when you move the mouse**. Roblox must not be minimized, and Cultivation must be started.
+
+### Claim Rewards
+
+Claims the free **Daily** and **Playtime Rewards** of the game. Off until you turn on **Claim Rewards** on the **Auto** page of Cultivation.
+
+- Soon after it starts, it claims the daily reward and every playtime reward that is ready. It comes back when you have played for 3 hours that day, because then the last one is ready.
+- What is claimed is not looked at again until the game resets. That is one moment for all players, so it is a different hour in each time zone. The app works it out from the clock of your PC.
+- The switch shows when it goes again, for example **NEXT IN 2:15**, or **ALL CLAIMED**. With a webhook link, a message tells you what you got.
+- It presses only buttons that say **Claim** in the window **Rewards**. It never buys anything.
+- For it the game comes to the front for some seconds. It starts only when you leave the mouse and keyboard alone, and **stops at once when you move the mouse**.
+
+### Totals
+
+The **Totals** page shows how long you trained on each of the last seven days: blue for Qi, orange for Physique. On the left are the numbers of today. Rest the mouse on a bar to see another day.
+
+**Daily Card** sends one message about the finished day soon after midnight, by the clock of your PC. If the app was closed then, it comes at the next start. To know what you gained, the app opens your stats in the game when you begin, every three hours, and shortly before midnight. It needs a webhook link.
+
+The numbers are kept for 60 days in `totals.txt`, next to the app. They stay on your PC.
 
 ## Alchemy
 
@@ -377,6 +410,7 @@ One webhook link serves both parts. Each part has the same **Discord** page. A s
 - **Alerts** come from the watch. They can ping you.
 - **Status Card** also comes from the watch. It never pings you, and works with **Alerts** off too.
 - **Herb Timer** pings you when herbs are ready to harvest.
+- **Claim Rewards** and the **Daily Card** never ping you.
 - **Auto Pills** tells what it took. It pings you when no pill is left or when it could not take one.
 - **Pill Cards** come from alchemy. They never ping you.
 
@@ -452,7 +486,7 @@ For the best result:
 
 - **It does not touch the game's memory.** It does not read or change it, and it injects nothing.
 - **Pictures are not saved.** They stay in the memory of your PC. One leaves it only with an alert, a status card or a test, and only to your own webhook.
-- **Keys are recorded only when you ask for it.** The app listens to your keyboard and mouse only during a recording, and only while Roblox is in front. Macros stay on your PC.
+- **Keys are recorded only when you ask for it.** That happens only during a recording, and only while Roblox is in front. Macros stay on your PC. For the pause while you walk, the app checks whether **W**, **A**, **S** or **D** is held down in Roblox while Cultivation runs. It keeps nothing of that.
 - **The log stays in memory.** It is gone when the app closes, unless you copy it.
 - **Your webhook link is encrypted** in `settings.txt`, next to the app, for your Windows account. Never share that file.
 - **No tracking.** The app contacts nothing but your own Discord webhook.
@@ -529,6 +563,7 @@ Only files with these SHA-256 values are the original:
 - With the camera far away the letters are tiny, and the app misses many of the gains.
 - A gain, or the name or multiplier of a pill, can be wrong or missing, because it is read from a picture.
 - The pill counts start over with each run.
+- **Alt** locks the mouse in the game, also when you leave it with Alt+Tab. Then no button there can be pressed, so the app presses **Alt** once to free the mouse before it does something in the game.
 
 ## Build from Source
 
@@ -563,7 +598,7 @@ powershell -ExecutionPolicy Bypass -File build.ps1
 | `src/watch/IWatcher.cs` | What the window and the watch tell each other |
 | `src/watch/Screen.cs` | Cultivation: takes and reads the pictures |
 | `src/watch/Toolbar.cs` | Cultivation: finds Physique and Qi in the toolbar |
-| `src/watch/Mouse.cs` | The clicks of Anti AFK, the status card, Auto Pills and the herb timer |
+| `src/watch/Mouse.cs` | The clicks of Anti AFK, the status card, Auto Pills, the herb timer and the rewards |
 | `src/watch/Trip.cs` | The way through the menus of the game for the status card |
 | `src/watch/Pills.cs` | Which pill comes next, and when |
 | `src/watch/Pouch.cs`, `src/watch/PillReader.cs` | The way to the pill page of the game, and what it says |
@@ -571,6 +606,10 @@ powershell -ExecutionPolicy Bypass -File build.ps1
 | `src/watch/Notices.cs` | The messages about pills and herbs, and the clock of the herb timer |
 | `src/watch/Boosts.cs` | Reads the list of boosts |
 | `src/watch/Report.cs`, `src/watch/ReportCard.cs` | When a status card is due, and what it says |
+| `src/watch/Rewards.cs`, `src/watch/RewardTrip.cs` | When rewards can be claimed, and the way to them in the game |
+| `src/watch/Totals.cs`, `src/watch/TotalsCard.cs` | The totals of each day, and their card |
+| `src/watch/ProfileReader.cs`, `src/watch/Study.cs` | Reads Qi and Physique from the stats, and when |
+| `src/watch/Pause.cs`, `src/Week.cs` | The pause and the boost signs, and the bars of the last seven days |
 | `test/toolbar/`, `test/snow/` | Pictures of the toolbar and of gains on snow, for the tests |
 | `test/water/` | Pictures of hard grounds, such as water and ice, for the tests |
 | `docs/emblem.py` | Draws those layers and `docs/art/emblem.png` (needs Python, Pillow and NumPy) |
@@ -584,12 +623,14 @@ powershell -ExecutionPolicy Bypass -File build.ps1
 Run these in the Command Prompt, from the folder of the project. The pipes do not work in Windows PowerShell 5.
 
 ```bat
-for %t in (Player Watch Macro Window Emblem) do powershell -NoProfile -ExecutionPolicy Bypass -File build.ps1 -Main %tTest -Out test/%tTest.exe -Add test/%tTest.cs
+for %t in (Player Watch Macro Window Emblem Reward Totals) do powershell -NoProfile -ExecutionPolicy Bypass -File build.ps1 -Main %tTest -Out test/%tTest.exe -Add test/%tTest.cs
 test\PlayerTest.exe
 test\WatchTest.exe
 test\MacroTest.exe
 test\WindowTest.exe
 test\EmblemTest.exe
+test\RewardTest.exe
+test\TotalsTest.exe
 ```
 
 `WatchTest.exe` alone checks only the rules. In Git Bash, `bash test/watch.sh` builds it and runs all its parts at once, with pretend games. The pictures of the menus of the game are private and not part of this repository, so the parts about boosts, pills, the garden and the status card fail without them.
