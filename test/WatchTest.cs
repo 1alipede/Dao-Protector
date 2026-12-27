@@ -1020,6 +1020,35 @@ class WatchTest
         }
     }
 
+    /// <summary>When to look at the stats for the totals.</summary>
+    static void Studies()
+    {
+        DateTime d = new DateTime(2026, 1, 1, 10, 0, 0); double? a, b; Study s = new Study(); Is(s.Due(d, true), false, "off at first"); s.Set(true); Is(s.Due(d, true), true, "soon after the start"); Is(s.Due(d, false), false, "not while someone types"); s.Played(d); Is(s.Due(d.AddSeconds(9), true), false, "not right after playing"); Is(s.Due(d.AddSeconds(10), true), true, "but then");
+        s.Later(d); Is(s.Due(d.AddSeconds(59), true), false, "the user came back"); Is(s.Due(d.AddSeconds(61), true), true, "again after a minute"); s.Later(d); s.Later(d); Is(s.Due(d.AddMinutes(29), true), false, "the third time it rests"); Is(s.Due(d.AddMinutes(31), true), true, "for half an hour");
+        s.Done(d, 5, null); Is(s.Due(d.AddMinutes(179), true), false, "every three hours"); Is(s.Due(d.AddMinutes(181), true), true, "then again"); d = d.Date.AddHours(23); s.Done(d, 5, 7); Is(s.Due(d.AddMinutes(54), true), false, "not yet"); Is(s.Due(d.AddMinutes(56), true), true, "shortly before midnight"); s.Done(d.AddMinutes(56), 6, 8); Is(s.Due(d.AddMinutes(58), true), false, "once"); Is(s.Carry(d.AddMinutes(59), out a, out b), false, "still the same day");
+        Is(s.Carry(d.AddMinutes(61), out a, out b) && a == 6 && b == 8, true, "the new day begins with these numbers"); Is(s.Carry(d.AddMinutes(61), out a, out b), false, "once"); Is(s.Due(d.AddMinutes(61), true), false, "without another look"); s.Done(d, 6, 8); Is(s.Carry(d.AddMinutes(61), out a, out b), false, "too long ago"); Is(s.Due(d.AddMinutes(61), true), true, "so it looks");
+        s = new Study(); s.Set(true); s.Done(d, null, null); Is(s.Due(d.AddMinutes(9), true), false, "it cannot be read"); Is(s.Due(d.AddMinutes(11), true), true, "again soon"); s.Done(d, null, null); s.Done(d, null, null); Is(s.Due(d.AddMinutes(50), true), false, "but not for ever");
+    }
+    /// <summary>The watch claims the rewards and sends the card about the day before.</summary>
+    static void Prizes()
+    {
+        string folder = Path.Combine(Path.GetTempPath(), "dao-prizes-" + Process.GetCurrentProcess().Id); Directory.CreateDirectory(folder); List<string> posts = new List<string>(); int visits = 0, trips = 0; bool busy = true, brewing = false, during = false; Watcher w = null;
+        Totals old = new Totals(Path.Combine(folder, "totals.txt")); DateTime was = DateTime.Now.Date.AddDays(-1).AddHours(10); for (int n = 0; n <= 100; n++) old.Look(was.AddSeconds(n), "Qi"); old.Save();
+        Claimer claim = (h, look, reader, wanted) => { visits++; during = w.Visiting; return busy ? null : new RewardVisit { Opened = true, Daily = true, Day = 3, Playtime = true, Took = { "5 min", "3 hours" }, Played = TimeSpan.FromHours(4), Resets = null }; };
+        try
+        {
+            using (Process game = Play(60, 0, "bar idle")) using (w = new Watcher(Game, (to, body, shot) => { lock (posts) posts.Add(body); return null; }, (h, ok) => true, (h, p, ok) => true, (h, look, reader, wanted) => { trips++; return null; }, null, null, claim) { Link = "", Seconds = 60, Brewing = () => brewing })
+            {
+                w.Keep(folder); Is(w.Days.Length == 7 && w.Days[5].QiSeconds == 100, true, "yesterday is known"); w.On = true; Until(6, () => Now(w).Kind == "Qi"); Thread.Sleep(1500); Is(visits + trips, 0, "all off at first"); brewing = true; w.Claim(true); Is(w.ClaimWords, "WAITING", "it says that it waits"); Thread.Sleep(2500); Is(visits, 0, "not in a brew"); brewing = false;
+                Is(Until(14, () => visits > 0), true, "the visit begins (this waits until nobody uses the mouse for two seconds)"); Is(during, true, "a visit"); Is(w.Days[6].Rewards, 0, "the user came back"); busy = false; w.Claim(false); w.Claim(true); Is(Until(14, () => w.ClaimWords == "ALL CLAIMED"), true, "claimed: " + w.ClaimWords); int then = visits; Thread.Sleep(2500);
+                Is(visits, then, "not looked at again"); Is(w.Days[6].Rewards, 3, "counted"); Is(posts.Count, 0, "no message without a link"); w.Daily(true); w.Cards = "x"; Is(Until(8, () => posts.Count > 0), true, "the card about yesterday"); Is(posts[0].Contains("Your Day: " + was.ToString("MMMM d", System.Globalization.CultureInfo.InvariantCulture)), true, "that day: " + posts[0]); Is(Until(14, () => trips > 0), true, "it looks at the stats"); Thread.Sleep(2500); Is(posts.Count, 1, "one card");
+                Is(w.Days[6].QiSeconds > 5, true, "today counts too: " + w.Days[6].QiSeconds); w.On = false; if (!game.HasExited) game.Kill(); game.WaitForExit();
+            }
+            using (Watcher next = new Watcher(Game, (to, body, shot) => null)) { next.Keep(folder); next.Claim(true); Is(next.ClaimWords, "ALL CLAIMED", "still known after a new start"); Is(next.Days[6].Rewards, 3, "the totals too"); Is(new Totals(Path.Combine(folder, "totals.txt")).Finished(DateTime.Now), null, "yesterday was sent"); }
+        }
+        finally { foreach (string f in Directory.GetFiles(folder)) File.Delete(f); Directory.Delete(folder); }
+    }
+
     /// <summary>The watch itself takes the pills, in a pretend window that shows Qi gains.</summary>
     static void Feeds()
     {
@@ -1085,7 +1114,7 @@ class WatchTest
         else if (a[0] == "opens") Opens();
         else if (a[0] == "lost") Lost();
         else if (a[0] == "links") Links();
-        else if (a[0] == "water") Water(a[0], 9); else if (a[0] == "snow") Water(a[0], 17); else if (a[0] == "feeds") Feeds(); else if (a[0] == "gardens") Gardens(); else if (a[0] == "pauses") Pauses(); else if (a[0] == "rests") Rests(); else if (a[0].StartsWith("scale")) Scales(int.Parse(a[0].Substring(5))); else if (a[0].StartsWith("pouch")) Pouches(a[0].Substring(5)); else if (a[0].StartsWith("trips")) Trips(a[0] == "trips" ? 0 : int.Parse(a[0].Substring(5)) / 100.0); else if (a[0] == "cards") Cards(); else if (a[0] == "plans") Plans();
+        else if (a[0] == "water") Water(a[0], 9); else if (a[0] == "snow") Water(a[0], 17); else if (a[0] == "feeds") Feeds(); else if (a[0] == "gardens") Gardens(); else if (a[0] == "pauses") Pauses(); else if (a[0] == "rests") Rests(); else if (a[0] == "studies") Studies(); else if (a[0] == "prizes") Prizes(); else if (a[0].StartsWith("scale")) Scales(int.Parse(a[0].Substring(5))); else if (a[0].StartsWith("pouch")) Pouches(a[0].Substring(5)); else if (a[0].StartsWith("trips")) Trips(a[0] == "trips" ? 0 : int.Parse(a[0].Substring(5)) / 100.0); else if (a[0] == "cards") Cards(); else if (a[0] == "plans") Plans();
         else if (a[0] == "brews") Brews();
         else if (a[0] == "refused")
         {

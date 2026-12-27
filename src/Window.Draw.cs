@@ -69,7 +69,7 @@ public partial class App
             int dot = two.Handle == IntPtr.Zero ? 0 : two.GetPositionFromCharIndex(1).X - two.GetPositionFromCharIndex(0).X;
             if (dot > 0) link.Width -= link.Width % dot;
         }
-        claim.Bounds = Area(22, 534, 396, 34); herbs.Bounds = Area(22, 576, 396, 34); stats.Bounds = Area(22, 618, 396, 34);
+        claim.Bounds = Area(22, 534, 396, 34); herbs.Bounds = Area(22, 576, 396, 34); stats.Bounds = Area(22, 618, 396, 34); week.Bounds = Area(22, 532, 396, 92); daily.Bounds = Area(22, 632, 396, 34);
         picker.Bounds = Area(22, 540, 396, 36); rounds.Bounds = Area(22, 608, 190, 36); speed.Bounds = Area(228, 608, 190, 36);
         Named(true); Letters(title, 13.5f * k);
         shelf.Bounds = Area(22, 532, 396, 104); rename.Bounds = Area(22, 643, 96, 26); remove.Bounds = Area(322, 643, 96, 26);

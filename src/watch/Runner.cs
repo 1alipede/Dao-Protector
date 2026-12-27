@@ -159,6 +159,16 @@ namespace Cultivation
         public readonly Pause Pause = new Pause();
         /// <summary>The boosts for the window. They outlive a session too.</summary>
         public Signs Signs = new Signs();
+        /// <summary>The free rewards of the game, and who claims them. `Told`: something of it changed, so it has to be kept.</summary>
+        public Rewards Gifts = new Rewards();
+        public Claimer Claims;
+        public Action Told = () => { };
+        /// <summary>The totals of each day, when to look at the stats for them, and if each finished day gets a card.</summary>
+        public Totals Sums = new Totals(null);
+        public Study Study = new Study();
+        public volatile bool Daily;
+        /// <summary>The card about a day is on its way. The next try.</summary>
+        volatile bool daily; DateTime dailyNext;
         /// <summary>Why the newest status card did not arrive, or null.</summary>
         volatile string uncarded;
         int stops, restarts;
@@ -217,7 +227,7 @@ namespace Cultivation
                 Watch watch = new Watch(DateTime.Now, TimeSpan.FromSeconds(seconds));
                 LossCheck loss = new LossCheck();
                 Steady steady = new Steady();
-                int alerts = 0; bool rested = false;
+                int alerts = 0; bool rested = false; DateTime lately = DateTime.MinValue;
                 using (GameWindow game = new GameWindow(process))
                     do
                     {
@@ -254,7 +264,7 @@ namespace Cultivation
                         catch (Exception e) { view = View.NoGain; game.Dispose(); trouble = "Could not look at the game: " + e.Message; }
                         // A look can take a while. Nothing is sent or clicked after Stop.
                         if (Stopped) break;
-                        if (seen != null) { steady.Add(seen); resume.Gained(); if (stopped && pressed) restarts++; stopped = pressed = ours = false; }
+                        if (seen != null) { steady.Add(seen); resume.Gained(); lately = DateTime.Now; if (stopped && pressed) { restarts++; Sums.Restarted(DateTime.Now); } stopped = pressed = ours = false; }
                         string lastGain = steady.Gain;
                         bool hidden = view == View.Minimized || view == View.Closed;
                         // Asked again, because alchemy can start during the look.
@@ -264,7 +274,7 @@ namespace Cultivation
                         Alert alert = Alert.None;
                         if (!held) alert = watch.Look(DateTime.Now, view, loss.Sure);
                         else if (paused || !loss.Maybe) { if (watch.Alerted) Forget(); watch.Hold(DateTime.Now); }
-                        if (alert != Alert.None && alert != Alert.Back) { alerts++; if (!stopped) { stopped = true; stops++; } }
+                        if (alert != Alert.None && alert != Alert.Back) { alerts++; if (!stopped) { stopped = true; stops++; Sums.Stopped(DateTime.Now); } }
                         if (alert != Alert.None)
                         {
                             DateTime at = watch.LastGain; bool gone = lost || loss.Sure;
@@ -284,6 +294,10 @@ namespace Cultivation
                             LastGain = watch.Since, Alerted = watch.Alerted && !held, Alerts = alerts, Seen = seen != null, NextClick = Afk.Next, ClickFails = Afk.Fails, Held = held, Paused = paused };
                         tell(state);
                         DateTime? next; if (Goal != "" && Garden.Ring(DateTime.Now, out next)) Tell(who => Notice.Ripe(next, who), null, 20);
+                        // A gain shows only every few seconds.
+                        Sums.Look(DateTime.Now, DateTime.Now - lately < TimeSpan.FromSeconds(8) ? steady.Kind : null);
+                        double? qi, physique; if (Study.Carry(DateTime.Now, out qi, out physique)) Sums.Profile(DateTime.Now, qi, physique);
+                        Yesterday();
                         // A pill runs out whether one trains or not, so only a gain just now counts as training.
                         string trains = view == View.Gain && !alchemy && !paused ? steady.Kind : null; bool free = !paused && !alchemy && view != View.Closed && !lost && !loss.Sure;
                         if (Pills.Due(DateTime.Now, trains, Mouse.Quiet()))
@@ -293,6 +307,16 @@ namespace Cultivation
                             {
                                 tell(state.With(Plans(trains)));
                                 Feed(h, () => { View none; return game.Take(out none); }, reader, trains);
+                                if (!watch.Alerted) watch.Hold(DateTime.Now);
+                            }
+                        }
+                        else if (free && Gifts.Due(DateTime.Now, Mouse.Quiet()))
+                        {
+                            IntPtr h = GameWindow.Find(process);
+                            if (h != IntPtr.Zero && !Brewing() && !Alchemy())
+                            {
+                                tell(state.With("Claiming your rewards."));
+                                Gift(h, () => { View none; return game.Take(out none); }, reader);
                                 if (!watch.Alerted) watch.Hold(DateTime.Now);
                             }
                         }
@@ -317,10 +341,20 @@ namespace Cultivation
                                 if (!watch.Alerted) watch.Hold(DateTime.Now);
                             }
                         }
+                        else if (free && trains != null && Study.Due(DateTime.Now, Mouse.Quiet()))
+                        {
+                            IntPtr h = GameWindow.Find(process);
+                            if (h != IntPtr.Zero && !Brewing() && !Alchemy())
+                            {
+                                tell(state.With("Looking at your stats for the totals."));
+                                Trip t = Tour(h, () => { View none; return game.Take(out none); }, reader); if (t == null) Study.Later(DateTime.Now); else if (t.Stats != null) t.Stats.Dispose();
+                                if (!watch.Alerted) watch.Hold(DateTime.Now);
+                            }
+                        }
                     } while (Next());
             }
             catch (Exception e) { tell(new State { Text = "Stopped: " + e.Message, View = View.Closed }); }
-            finally { if (last != null) last.Dispose(); }
+            finally { if (last != null) last.Dispose(); Sums.Save(); }
         }
 
         /// <summary>What the window says during a visit.</summary>
@@ -334,7 +368,7 @@ namespace Cultivation
             finally { visit.End(DateTime.Now); visit.On(DateTime.Now, Mouse.InFront); }
             ours = true;
             if (v == null) { Pills.Later(DateTime.Now, kind); return; }
-            Pills.Done(DateTime.Now, kind, v); Afk.Used(DateTime.Now); if (v.All != null) Signs.Read(DateTime.Now, v.All); if (v.Now != null) Signs.Took(DateTime.Now, kind, v.Now);
+            Pills.Done(DateTime.Now, kind, v); Afk.Used(DateTime.Now); if (v.All != null) Signs.Read(DateTime.Now, v.All); if (v.Now != null) Signs.Took(DateTime.Now, kind, v.Now); Sums.Took(DateTime.Now, v.Took);
             bool told = Pills.Known(kind, v);
             if (Notice.Pills(kind, v, told, "") != null) Tell(who => Notice.Pills(kind, v, told, who), null, 20);
         }
@@ -364,16 +398,46 @@ namespace Cultivation
             });
         }
 
-        /// <summary>One trip through the menus of the game, and then the card with what it brought.</summary>
-        void Card(IntPtr h, Func<Bitmap> look, Reader reader, Report r)
+        /// <summary>One visit to the rewards of the game.</summary>
+        void Gift(IntPtr h, Func<Bitmap> look, Reader reader)
         {
-            Trip t; Shot shot = null;
+            RewardVisit v;
+            visit.Begin(h, Mouse.InFront());
+            try { v = Claims(h, look, reader, () => !Stopped && !Paused && !Brewing() && !Alchemy() && Gifts.On); }
+            finally { visit.End(DateTime.Now); visit.On(DateTime.Now, Mouse.InFront); }
+            ours = true;
+            if (v == null) { Gifts.Later(DateTime.Now); return; }
+            Afk.Used(DateTime.Now); string body = Gifts.Done(DateTime.Now, v); Sums.Claimed(DateTime.Now, v.Took.Count + (v.Day != 0 ? 1 : 0)); Told();
+            if (body != null) Tell(who => body, null, 20);
+        }
+
+        /// <summary>The card about the day before, soon after midnight, or later when the app was closed then.</summary>
+        void Yesterday()
+        {
+            if (!Daily || Goal == "" || daily || DateTime.Now < dailyNext && dailyNext - DateTime.Now < TimeSpan.FromHours(1)) return;
+            dailyNext = DateTime.Now.AddMinutes(1); Day d = Sums.Finished(DateTime.Now); if (d == null) return;
+            daily = true; string body = TotalsCard.Body(d, DateTime.Now), to = Goal;
+            ThreadPool.QueueUserWorkItem(_ => { try { if (post(to, body, null) == null) Sums.Sent(d); } finally { daily = false; } });
+        }
+
+        /// <summary>One trip through the menus of the game, to the boosts and the stats. Null when the user came back. The caller disposes the picture.</summary>
+        Trip Tour(IntPtr h, Func<Bitmap> look, Reader reader)
+        {
+            Trip t;
             visit.Begin(h, Mouse.InFront());
             try { t = trip(h, look, reader, () => !Stopped && !Paused && !Brewing() && !Alchemy()); }
             finally { visit.End(DateTime.Now); visit.On(DateTime.Now, Mouse.InFront); }
-            ours = true;
+            ours = true; if (t == null) return null;
+            Afk.Used(DateTime.Now); if (t.Whole && t.Boosts != null) Signs.Read(DateTime.Now, t.Boosts);
+            double? qi = null, physique = null; if (t.Stats != null) ProfileReader.Read(reader, t.Stats, out qi, out physique);
+            Sums.Profile(DateTime.Now, qi, physique); Study.Done(DateTime.Now, qi, physique); return t;
+        }
+        /// <summary>That trip, and then the card with what it brought.</summary>
+        void Card(IntPtr h, Func<Bitmap> look, Reader reader, Report r)
+        {
+            Shot shot = null; Trip t = Tour(h, look, reader);
             if (t == null) { Clock.Later(DateTime.Now); return; }
-            Clock.Done(DateTime.Now); Afk.Used(DateTime.Now); r.Boosts = t.Boosts; if (t.Whole && t.Boosts != null) Signs.Read(DateTime.Now, t.Boosts); r.Garden = Garden.About(DateTime.Now);
+            Clock.Done(DateTime.Now); r.Boosts = t.Boosts; r.Garden = Garden.About(DateTime.Now);
             if (t.Stats != null) using (t.Stats) shot = Picture(t.Stats, null);
             string body = ReportCard.Body(r, DateTime.Now);
             Tell(who => body, shot, 4);
@@ -387,7 +451,7 @@ namespace Cultivation
             brewed = brews;
             IntPtr h = GameWindow.Find(process);
             if (h == IntPtr.Zero) return;
-            if (Mouse.Playing(h)) { Clock.Played(DateTime.Now); Pills.Played(DateTime.Now); Garden.Played(DateTime.Now); }
+            if (Mouse.Playing(h)) { Clock.Played(DateTime.Now); Pills.Played(DateTime.Now); Garden.Played(DateTime.Now); Gifts.Played(DateTime.Now); Study.Played(DateTime.Now); }
             if (!Afk.On) return;
             // The click opens a minimized game and minimizes it again before it returns, so no look ever sees it open.
             // Who plays may have stopped the training to do something else, so that counts at every look.
@@ -419,7 +483,7 @@ namespace Cultivation
                 try { done = press(h, at, () => !Stopped && !Paused && !Brewing() && !Alchemy()); }
                 finally { visit.End(DateTime.Now); visit.On(DateTime.Now, Mouse.InFront); }
                 resume.Tried(DateTime.Now);
-                if (done) { Afk.Used(DateTime.Now); if (!stopped && !ours) stops++; if (!ours) stopped = pressed = true; }
+                if (done) { Afk.Used(DateTime.Now); if (!stopped && !ours) { stops++; Sums.Stopped(DateTime.Now); } if (!ours) stopped = pressed = true; }
             }
             return resume.Over ? "Pressing " + kind + " did not help." : resume.Tries > 0 ? "Pressed " + kind + " in the toolbar."
                 : square.Is == Training.Unknown && DateTime.Now - last >= TimeSpan.FromSeconds(10) ? "I cannot see " + kind + " in the toolbar." : null;

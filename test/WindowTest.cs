@@ -12,6 +12,7 @@ using System.Threading;
 using System.Web.Script.Serialization;
 using System.Windows.Forms;
 using Cultivation;
+using Day = Cultivation.Day;
 using View = Cultivation.View;
 
 // As the real program, whose version stands in Main.cs.
@@ -96,6 +97,7 @@ class Gaze : IWatcher
     public DateTime? PausedUntil { get { return on && Break > Clock() ? Break : null; } }
     public bool?[] Lit = new bool?[4]; public bool?[] Boosts { get { return Lit; } }
     public TimeSpan? Left; public TimeSpan? Pill { get { return Left; } }
+    public Day[] Week = new Day[0]; public Day[] Days { get { return Week; } } public string Dailies = "", Kept_ = ""; public int Brews; public void Daily(bool on) { Dailies = on.ToString(); } public void Brewed(int brews) { Brews += brews; } public void Keep(string folder) { Kept_ = folder; }
     public string Reports = ""; public DateTime? Card;
     public void Report(bool on, int minutes) { Reports = on + " " + minutes; }
     public DateTime? NextReport { get { return on ? Card : null; } }
@@ -303,7 +305,7 @@ static class WindowTest
             // Only the pictures.
             if (args.Length > 0 && args[0] == "dots") { WholeDots(); Console.WriteLine(good + " good, " + bad + " bad"); return bad; }
             if (args.Length > 0 && args[0] == "pictures") { foreach (int size in args.Length > 1 ? args.Skip(1).Select(int.Parse) : new[] { 100, 150, 200 }) Pictures(size); Console.WriteLine(good + " good, " + bad + " bad"); return bad + errors; }
-            SettingsSurvive(); Buttons(); Modes(); Badges(); Cultivate(); KeepAwake(); AutoPills(); PillChoices(); Unfolding(); InfoSigns(); SignsStay(); StatusCard(); HerbTimer(); PauseButton(); BoostLamps(); ClaimSwitch(); Together(); Left(); Alerts(); LinkRow(); Story(); Allowed(); HotKeys(); Rebind(); Macros(); Recorder(); Rounds(); OneAtATime(); LongWait(); StopKeys(); MacroKeys(); MacroSettings(); Settings0(); Performance(); About(); Middles(); SmallShape(); SmallWords(); SmallKeys(); SmallPlace(); SmallFade(); Transitions(); Shelf(); CheckView(); Notes(); Counts(); Hidden.Ghost = true; Minimized(); Parts(); StoryCost(); Cost(); MacroCost(); SmallCost(); PerformanceCost(); Hidden.Ghost = false; Closing(); Covered(); OnlyOne(); Sizes(); Controls();
+            SettingsSurvive(); Buttons(); Modes(); Badges(); Cultivate(); KeepAwake(); AutoPills(); PillChoices(); Unfolding(); InfoSigns(); SignsStay(); StatusCard(); HerbTimer(); PauseButton(); BoostLamps(); ClaimSwitch(); TotalsPage(); Together(); Left(); Alerts(); LinkRow(); Story(); Allowed(); HotKeys(); Rebind(); Macros(); Recorder(); Rounds(); OneAtATime(); LongWait(); StopKeys(); MacroKeys(); MacroSettings(); Settings0(); Performance(); About(); Middles(); SmallShape(); SmallWords(); SmallKeys(); SmallPlace(); SmallFade(); Transitions(); Shelf(); CheckView(); Notes(); Counts(); Hidden.Ghost = true; Minimized(); Parts(); StoryCost(); Cost(); MacroCost(); SmallCost(); PerformanceCost(); Hidden.Ghost = false; Closing(); Covered(); OnlyOne(); Sizes(); Controls();
             Links(); Cards(); Sending(); Internet(); WholeDots(); PillsInWindow();
             foreach (int size in new[] { 100, 150, 200 }) Pictures(size);
         }
@@ -585,7 +587,7 @@ static class WindowTest
             foreach (int mode in new[] { App.Refine, App.Cultivate, App.Mimic }) foreach (int page in mode == App.Refine ? new[] { App.Play, App.Pills, App.Logbook, App.Discord } : mode == App.Mimic ? new[] { App.Replay, App.Shelf } : new[] { App.Watching, App.Feeding, App.Messages, App.Discord })
             {
                 a.modes[mode].PerformClick(); a.tabs[page].PerformClick(); Same(a.mode + " " + a.page, mode + " " + page, "a tab opens its page"); Control[] all = a.Controls.Cast<Control>().Where(c => c.Visible).ToArray();
-                Same(string.Join(" ", a.tabs.Where(c => c.Visible).OrderBy(c => c.Left).Select(c => c.Text)), mode == App.Refine ? "Play Pills Log Discord" : mode == App.Mimic ? "Play Macros" : "Watch Pills Auto Discord", "the pages of this mode");
+                Same(string.Join(" ", a.tabs.Where(c => c.Visible).OrderBy(c => c.Left).Select(c => c.Text)), mode == App.Refine ? "Play Pills Log Discord" : mode == App.Mimic ? "Play Macros" : "Watch Pills Auto Totals Discord", "the pages of this mode");
                 foreach (Control c in all)
                 {
                     Is(!string.IsNullOrEmpty(c.AccessibleName), "has a name: " + c.GetType().Name + " " + c.Text);
@@ -1505,6 +1507,21 @@ static class WindowTest
         }
         foreach (float k in new[] { 1, 1.25f, 1.5f, 2 }) using (Hidden a = OpenWatch(k)) { a.Watch(true); a.G.Left = new TimeSpan(3, 59, 0); a.Tick(); Is(a.lamps.Gap >= 5 * k, "room between the signs at " + k + ": " + a.lamps.Gap / k); a.Close(); }
     }
+    static Day[] Days7()
+    {
+        Random r = new Random(4); double[] body = { 0, 3.2, 8.5, 11.2, 0, 6.4, 5.2 }, qi = { 2.1, 1, 0, .5, 0, 4, 1.05 };
+        return Enumerable.Range(0, 7).Select(n => new Day { Date = Hidden.Day.Date.AddDays(n - 6), PhysiqueSeconds = body[n] * 3600, QiSeconds = qi[n] * 3600, Pills = n, Stops = 6 - n, PhysiqueGained = body[n] > 0 ? 1.3e27 * n : (double?)null, QiGained = 4e26 }).ToArray();
+    }
+    static void TotalsPage()
+    {
+        using (Hidden a = OpenWatch())
+        {
+            Is(a.G.Kept_ == Path.GetDirectoryName(file), "the totals lie beside the settings"); a.Turn(App.Sums); Is(a.week.Visible && a.daily.Visible, "its page"); Is(a.week.Shown == null, "nothing known yet"); a.G.Week = Days7(); a.Tick(); Same(a.week.Shown.Date, Hidden.Day.Date, "today at first");
+            Same(string.Join(" | ", WeekView.Facts(a.week.Shown)), "6 h 15 | +7.8Oc | 6 | 0", "the numbers of today"); a.week.Point0(a.week.Middle(0)); Same(string.Join(" | ", WeekView.Facts(a.week.Shown)), "2 h 06 | +400Sp | 0 | 6", "the day below the mouse"); a.week.Point0(new Point(3, 3)); Same(a.week.Shown.Date, Hidden.Day.Date, "today again");
+            Same(string.Join(" | ", WeekView.Facts(new Day { Date = Hidden.Day.Date })), "– | – | 0 | 0", "an empty day"); a.daily.Checked = true; Same(a.G.Dailies, "True", "the card"); Is(new Settings(file).Daily, "is kept"); Same(a.daily.Words, "NO LINK", "it needs a link"); a.link.Text = Link1; a.Tick(); Same(a.daily.Words, "", "there is one"); a.Turn(App.Watching); Is(!a.week.Visible, "only there"); a.Close();
+        }
+        using (Hidden a = Open()) { Give(a, P(910)); Give(a, P(910), P(500)); Same(a.G.Brews, 2, "the brews are counted"); a.Close(); }
+    }
     static void ClaimSwitch()
     {
         using (Hidden a = OpenWatch())
@@ -2010,6 +2027,7 @@ static class WindowTest
             PictureOf(size, "new-watch", a => { a.link.Text = Link1; train(a); });
             PictureOf(size, "new-paused", a => { a.link.Text = Link1; train(a); a.pause.PerformClick(); a.After(28); });
             PictureOf(size, "new-auto", a => { a.link.Text = Link1; a.claim.Checked = a.herbs.Checked = a.stats.Checked = true; a.G.ClaimWords_ = "NEXT IN 2:15"; a.G.HerbWords_ = "READY IN 7:11"; train(a); a.Turn(App.Messages); a.Tick(); });
+            PictureOf(size, "new-totals", a => { a.link.Text = Link1; a.G.Week = Days7(); a.daily.Checked = true; train(a); a.Turn(App.Sums); a.Tick(); });
             PictureOf(size, "new-settings", a => { a.Go(App.Cultivate); a.Gear(true); a.Tick(); });
         }
     }

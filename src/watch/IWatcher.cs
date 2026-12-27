@@ -44,6 +44,14 @@ namespace Cultivation
         void Claim(bool on);
         /// <summary>A few capital letters for that switch, such as "NEXT IN 2:15" or "ALL CLAIMED", or "" for nothing.</summary>
         string ClaimWords { get; }
+        /// <summary>The last seven days, oldest first. The last one is today.</summary>
+        Day[] Days { get; }
+        /// <summary>One card about each finished day, to the link for cards. For the gains it looks at the stats now and then.</summary>
+        void Daily(bool on);
+        /// <summary>So many brews were finished. For the totals.</summary>
+        void Brewed(int brews);
+        /// <summary>Where it keeps the totals and what is claimed, or null to keep nothing. Once, before the first session.</summary>
+        void Keep(string folder);
         /// <summary>The webhook link for the status cards, or "" for none. The alerts can be off while this is on.</summary>
         string Cards { get; set; }
         /// <summary>The next status card, or null when that is off or nothing is watched.</summary>

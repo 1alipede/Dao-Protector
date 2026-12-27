@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Drawing;
+using System.IO;
 
 namespace Cultivation
 {
@@ -15,7 +16,7 @@ namespace Cultivation
         /// <summary>One for all sessions, because a click can still go on for a moment after Stop.</summary>
         readonly Visit visit = new Visit();
         readonly Func<IntPtr, Func<Bitmap>, Reader, Func<bool>, Trip> trip;
-        readonly Taker take; readonly Gardener garden;
+        readonly Taker take; readonly Gardener garden; readonly Claimer claimer;
         volatile State now;
         volatile Func<bool> alchemy, brewing;
         string link = "", ping = "";
@@ -23,9 +24,9 @@ namespace Cultivation
         int minutes = AntiAfk.Usual;
 
         /// <summary>`process`: the game. Only the tests give the others. `post`: link, message and picture, and gives what went wrong or null.
-        /// `click`: the window of the game, and if the click is still wanted, and gives if it clicked. `press`: the same for one place in the game. `trip`: reads the boosts and the profile. `take`: takes pills. `garden`: reads the garden.</summary>
-        public Watcher(string process, Func<string, string, Shot, string> post = null, Func<IntPtr, Func<bool>, bool> click = null, Func<IntPtr, PointF, Func<bool>, bool> press = null, Func<IntPtr, Func<Bitmap>, Reader, Func<bool>, Trip> trip = null, Taker take = null, Gardener garden = null)
-        { this.garden = garden ?? Trip.Garden; this.take = take ?? Trip.Pills; this.trip = trip ?? Trip.Take; this.process = process; this.post = post ?? Sender.Post; this.click = click ?? Mouse.Click; this.press = press ?? Mouse.Press; Seconds = 60; }
+        /// `click`: the window of the game, and if the click is still wanted, and gives if it clicked. `press`: the same for one place in the game. `trip`: reads the boosts and the profile. `take`: takes pills. `garden`: reads the garden. `claimer`: claims the rewards.</summary>
+        public Watcher(string process, Func<string, string, Shot, string> post = null, Func<IntPtr, Func<bool>, bool> click = null, Func<IntPtr, PointF, Func<bool>, bool> press = null, Func<IntPtr, Func<Bitmap>, Reader, Func<bool>, Trip> trip = null, Taker take = null, Gardener garden = null, Claimer claimer = null)
+        { this.claimer = claimer ?? Trip.Rewards; this.garden = garden ?? Trip.Garden; this.take = take ?? Trip.Pills; this.trip = trip ?? Trip.Take; this.process = process; this.post = post ?? Sender.Post; this.click = click ?? Mouse.Click; this.press = press ?? Mouse.Press; Seconds = 60; }
 
         public bool On
         {
@@ -38,7 +39,7 @@ namespace Cultivation
                     now = null;
                     if (!value) { runner.Stop(); runner = null; return; }
                     Runner mine = null;
-                    mine = new Runner(process, Seconds, s => { lock (gate) if (runner == mine) now = s; }, post, click, press, visit, trip) { Alchemy = () => Ask(alchemy), Brewing = () => Ask(brewing), Pills = pills, Take = take, Garden = herbs, Look = garden, Signs = signs }; mine.Pause.Minutes = pause;
+                    mine = new Runner(process, Seconds, s => { lock (gate) if (runner == mine) now = s; }, post, click, press, visit, trip) { Alchemy = () => Ask(alchemy), Brewing = () => Ask(brewing), Pills = pills, Take = take, Garden = herbs, Look = garden, Signs = signs, Gifts = gifts, Claims = claimer, Told = Kept, Sums = totals, Study = study, Daily = daily }; mine.Pause.Minutes = pause;
                     mine.Reach(link, ping);
                     mine.Afk.Set(DateTime.Now, awake, minutes); mine.Clock.Set(DateTime.Now, reports, every); mine.Goal = cards;
                     runner = mine;
@@ -81,8 +82,20 @@ namespace Cultivation
         string Kind { get { State s = now; return s == null ? null : s.Kind; } }
         public bool?[] Boosts { get { return signs.On(DateTime.Now, Kind); } }
         public TimeSpan? Pill { get { return signs.Pill(DateTime.Now, Kind); } }
-        public void Claim(bool on) { }
-        public string ClaimWords { get { return ""; } }
+        /// <summary>One for all sessions: what is claimed stays claimed.</summary>
+        readonly Rewards gifts = new Rewards();
+        public void Claim(bool on) { gifts.Set(on); }
+        public string ClaimWords { get { return gifts.Words(DateTime.Now); } }
+        Totals totals = new Totals(null); readonly Study study = new Study(); bool daily; string memory;
+        public Day[] Days { get { return totals.Last(DateTime.Now, 7); } }
+        public void Daily(bool on) { lock (gate) { daily = on; study.Set(on); if (runner != null) runner.Daily = on; } }
+        public void Brewed(int brews) { totals.Brewed(DateTime.Now, brews); }
+        public void Keep(string folder)
+        {
+            if (folder == null) return; totals = new Totals(Path.Combine(folder, "totals.txt")); memory = Path.Combine(folder, "rewards.txt");
+            try { if (File.Exists(memory)) gifts.Memory = File.ReadAllText(memory).Trim(); } catch (Exception) { /* Then it looks once more. */ }
+        }
+        void Kept() { if (memory != null) try { File.WriteAllText(memory, gifts.Memory); } catch (Exception) { /* Then it looks once more after the next start. */ } }
         string cards = "";
         public string Cards { get { lock (gate) return cards; } set { lock (gate) { cards = value ?? ""; if (runner != null) runner.Goal = cards; } } }
         public DateTime? NextReport { get { lock (gate) return runner == null || cards == "" ? null : runner.Clock.Next; } }
@@ -97,6 +110,6 @@ namespace Cultivation
             return post(to, Webhook.Body("🔔 The Test Works", "Alerts from Dao Protector will come to this channel.", 0x4FD8FF, who), Shot.Now(process)) ?? "";
         }
 
-        public void Dispose() { lock (gate) { On = false; gone = true; } }
+        public void Dispose() { lock (gate) { On = false; gone = true; } totals.Save(); }
     }
 }
