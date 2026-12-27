@@ -95,6 +95,8 @@ abstract class Look
     public Spot[] Facts = { Spot.Below(22, 424, 0), Spot.Below(220, 424, .5f), Spot.Below(418, 424, 1) };
     /// <summary>The names of the pages: their middle, and the room between them, or 0 when they reach from edge to edge.</summary>
     public float Tabs = 493, TabGap = 0, TabSize = 13.7f;
+    /// <summary>How large the log is written. Its longest line has to fit.</summary>
+    public float LogSize = 11.4f;
     /// <summary>Where the pages begin. They are 396 wide and 150 high, from x 22.</summary>
     public float Page = 512;
     public RectangleF Start = new RectangleF(22, 668, 190, 46), Second = new RectangleF(228, 668, 190, 46);

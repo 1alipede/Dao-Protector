@@ -674,7 +674,7 @@ class LogView : Control
     {
         if (e.Rows != null) return e.Rows;
         List<string> all = new List<string>(); string row = "";
-        using (Font f = Ink.Font(11.4f * Unit))
+        using (Font f = Ink.Font(Ink.Look.LogSize * Unit))
             foreach (string word in e.Text.Replace('\r', ' ').Replace('\n', ' ').Split(' '))
             {
                 string more = row == "" ? word : row + " " + word;
@@ -715,18 +715,22 @@ class LogView : Control
         while (first > 0 && rows < Page) rows += Rows(g, Lines[--first]).Length;
         // The newest one ends at the bottom. Only the oldest page begins at the top.
         float y = rows <= Page || limit > 0 && Back == limit ? 0 : (Page - rows) * high;
-        using (Font f = Ink.Font(11.4f * k), bold = Ink.Font(11.4f * k)) using (SolidBrush dim = new SolidBrush(Ink.Dim), text = new SolidBrush(Ink.Text))
+        using (Font f = Ink.Font(Ink.Look.LogSize * k), bold = Ink.Font(Ink.Look.LogSize * k)) using (SolidBrush dim = new SolidBrush(Ink.Dim), text = new SolidBrush(Ink.Text))
+        {
+            // Some letters make the time wider.
+            float at = Math.Max(51 * k, Ink.Wide(g, "00:00:00", f, 0) + 5 * k);
             for (int n = first; n <= last; n++)
             {
                 Entry a = Lines[n];
                 g.DrawString(a.At.ToString("HH:mm:ss"), f, dim, 0, y, StringFormat.GenericTypographic);
-                using (SolidBrush b = new SolidBrush(Of(a.Kind))) g.DrawString(a.Word, bold, b, 51 * k, y, StringFormat.GenericTypographic);
+                using (SolidBrush b = new SolidBrush(Of(a.Kind))) g.DrawString(a.Word, bold, b, at, y, StringFormat.GenericTypographic);
                 foreach (string row in Rows(g, a)) { g.DrawString(row, f, text, 97 * k, y, StringFormat.GenericTypographic); y += high; }
             }
+        }
         if (limit == 0) return;
         // Where this is in the whole log.
-        float bar = Math.Max(12 * k, Height * (float)(Lines.Count - limit) / Lines.Count), at = (Height - bar) * (limit - Back) / limit;
-        using (SolidBrush b = new SolidBrush(Focused ? Ink.Jade : Ink.Mix(Ink.Line, Ink.Dim, .3))) g.FillRectangle(b, Width - 3 * k, at, 3 * k, bar);
+        float bar = Math.Max(12 * k, Height * (float)(Lines.Count - limit) / Lines.Count), down = (Height - bar) * (limit - Back) / limit;
+        using (SolidBrush b = new SolidBrush(Focused ? Ink.Jade : Ink.Mix(Ink.Line, Ink.Dim, .3))) g.FillRectangle(b, Width - 3 * k, down, 3 * k, bar);
     }
 }
 
