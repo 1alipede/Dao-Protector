@@ -53,6 +53,21 @@ namespace Cultivation
             return new Running { Times = m.Success && double.TryParse(m.Groups[1].Value, System.Globalization.NumberStyles.AllowDecimalPoint, System.Globalization.CultureInfo.InvariantCulture, out times) && times > 0 ? times : 1, Left = b.Left ?? TimeSpan.Zero, Paused = b.Paused };
         }
 
+        /// <summary>Where the words of the line "Click a pill to pause or resume it" stand in a game of 1920 x 1040.</summary>
+        static readonly Dictionary<string, int> Low = new Dictionary<string, int> { { "Click", 886 }, { "pill", 921 }, { "to", 939 }, { "pause", 963 }, { "or", 988 }, { "resume", 1017 }, { "it", 1044 } };
+        /// <summary>The place of the title "Active Effects" when something covers it, such as the performance bar of Roblox: told by the line below the rows. Null when that is not there.</summary>
+        internal static Rectangle? Hidden(List<Word> words)
+        {
+            foreach (Word first in words.Where(w => w.Text == "Click" || w.Text == "pill"))
+            {
+                double y = first.At.Y + first.At.Height / 2.0; var line = words.Where(w => Low.ContainsKey(w.Text) && Math.Abs(w.At.Y + w.At.Height / 2.0 - y) < first.At.Height).Select(w => new { X = w.At.X + w.At.Width / 2.0, At = Low[w.Text] }).OrderBy(w => w.X).ToList(); if (line.Count < 4) continue;
+                var a = line[0]; var b = line[line.Count - 1]; if (b.At - a.At < 90) continue; double one = (b.X - a.X) / (b.At - a.At); if (one < .4 || one > 4 || line.Count(w => Math.Abs(a.X + (w.At - a.At) * one - w.X) < 5 * one) < 4) continue;
+                // The letters grow and shrink a little less than the rest of the list.
+                double middle = a.X + (961 - a.At) * one, high = 467 * one, wide = 123 * one, tall = 17 * one; return new Rectangle((int)(middle - wide / 2), (int)(y - high - tall / 2), (int)wide, (int)tall);
+            }
+            return null;
+        }
+
         static Bitmap Larger(Bitmap from, Rectangle part, double scale)
         {
             Bitmap b = new Bitmap((int)(part.Width * scale), (int)(part.Height * scale), PixelFormat.Format32bppRgb);
@@ -67,20 +82,26 @@ namespace Cultivation
         /// <summary>Where the rows are, or nothing. The panel always looks the same, so the place and the size of its title tell everything. `ring`: how wide the ring around an icon is.</summary>
         static Rectangle Panel(Reader reader, Bitmap game, out double ring)
         {
-            ring = 1; Rectangle all = new Rectangle(0, 0, game.Width, game.Height);
+            ring = 1; Rectangle all = new Rectangle(0, 0, game.Width, game.Height); Rectangle? hidden = null;
             // The panel stands in the middle, and a part of the picture is read much quicker.
             foreach (Rectangle part in new[] { new Rectangle(game.Width / 4, 0, game.Width / 2, game.Height * 6 / 10), all })
             {
                 if (part.Width < 40 || part.Height < 40) break;
-                List<Word> words; using (Bitmap b = game.Clone(part, PixelFormat.Format32bppRgb)) words = reader.Words(b);
+                List<Word> words; using (Bitmap b = game.Clone(part, PixelFormat.Format32bppRgb)) words = reader.Words(b); if (part == all) hidden = Hidden(words);
                 foreach (Word two in words.Where(w => Like(w.Text, "Effects")))
                 {
                     Word one = words.FirstOrDefault(w => Like(w.Text, "Active") && Math.Abs(w.At.Bottom - two.At.Bottom) < two.At.Height && w.At.X < two.At.X && two.At.X - w.At.Right < two.At.Height); if (one == null) continue;
-                    ring = (two.At.Right - one.At.X) / 2.4; double x = part.X + (two.At.Right + one.At.X) / 2.0, y = part.Y + two.At.Y + two.At.Height / 2.0;
-                    return Rectangle.Intersect(Rectangle.FromLTRB((int)(x - 4.5 * ring), (int)(y + .85 * ring), (int)(x + 4.5 * ring), (int)(y + 8.95 * ring)), all);
+                    return Below(Rectangle.FromLTRB(part.X + one.At.X, part.Y + two.At.Y, part.X + two.At.Right, part.Y + two.At.Bottom), all, out ring);
                 }
             }
+            if (hidden != null) return Below(hidden.Value, all, out ring);
             return Rectangle.Empty;
+        }
+
+        static Rectangle Below(Rectangle title, Rectangle all, out double ring)
+        {
+            ring = title.Width / 2.4; double x = title.X + title.Width / 2.0, y = title.Y + title.Height / 2.0;
+            return Rectangle.Intersect(Rectangle.FromLTRB((int)(x - 4.5 * ring), (int)(y + .85 * ring), (int)(x + 4.5 * ring), (int)(y + 8.95 * ring)), all);
         }
 
         /// <summary>A part of a picture as numbers.</summary>

@@ -156,6 +156,9 @@ namespace Cultivation
         public Taker Take;
         public Herbs Garden = new Herbs();
         public Gardener Look;
+        /// <summary>Closes what a visit has left open in the game.</summary>
+        public Func<IntPtr, Func<Bitmap>, Reader, Func<bool>, bool> Clear = (h, look, reader, wanted) => true;
+        readonly Leftover left = new Leftover();
         public readonly Pause Pause = new Pause();
         /// <summary>The boosts for the window. They outlive a session too.</summary>
         public Signs Signs = new Signs();
@@ -264,7 +267,7 @@ namespace Cultivation
                         catch (Exception e) { view = View.NoGain; game.Dispose(); trouble = "Could not look at the game: " + e.Message; }
                         // A look can take a while. Nothing is sent or clicked after Stop.
                         if (Stopped) break;
-                        if (seen != null) { steady.Add(seen); resume.Gained(); lately = DateTime.Now; if (stopped && pressed) { restarts++; Sums.Restarted(DateTime.Now); } stopped = pressed = ours = false; }
+                        if (seen != null) { steady.Add(seen); resume.Gained(); lately = DateTime.Now; left.Gained(); if (stopped && pressed) { restarts++; Sums.Restarted(DateTime.Now); } stopped = pressed = ours = false; }
                         string lastGain = steady.Gain;
                         bool hidden = view == View.Minimized || view == View.Closed;
                         // Asked again, because alchemy can start during the look.
@@ -300,7 +303,19 @@ namespace Cultivation
                         Yesterday();
                         // A pill runs out whether one trains or not, so only a gain just now counts as training.
                         string trains = view == View.Gain && !alchemy && !paused ? steady.Kind : null; bool free = !paused && !alchemy && view != View.Closed && !lost && !loss.Sure;
-                        if (Pills.Due(DateTime.Now, trains, Mouse.Quiet()))
+                        if (free && left.Due(DateTime.Now, Mouse.Quiet()))
+                        {
+                            IntPtr h = GameWindow.Find(process);
+                            if (h != IntPtr.Zero && !Brewing() && !Alchemy())
+                            {
+                                tell(state.With("Closing what is still open in the game.")); bool done;
+                                visit.Begin(h, Mouse.InFront());
+                                try { done = Clear(h, () => { View none; return game.Take(out none); }, reader, () => !Stopped && !Paused && !Brewing() && !Alchemy()); }
+                                finally { visit.End(DateTime.Now); visit.On(DateTime.Now, Mouse.InFront); }
+                                left.Tried(DateTime.Now, done); if (done && !watch.Alerted) watch.Hold(DateTime.Now);
+                            }
+                        }
+                        else if (Pills.Due(DateTime.Now, trains, Mouse.Quiet()))
                         {
                             IntPtr h = GameWindow.Find(process);
                             if (h != IntPtr.Zero && !Brewing() && !Alchemy())
@@ -366,7 +381,7 @@ namespace Cultivation
             visit.Begin(h, Mouse.InFront());
             try { v = Take(h, look, reader, () => !Stopped && !Paused && !Brewing() && !Alchemy() && Pills.On, kind, Pills.Plan(kind, DateTime.Now)); }
             finally { visit.End(DateTime.Now); visit.On(DateTime.Now, Mouse.InFront); }
-            ours = true;
+            ours = true; left.Visited(DateTime.Now);
             if (v == null) { Pills.Later(DateTime.Now, kind); return; }
             Pills.Done(DateTime.Now, kind, v); Afk.Used(DateTime.Now); if (v.All != null) Signs.Read(DateTime.Now, v.All); if (v.Now != null) Signs.Took(DateTime.Now, kind, v.Now); Sums.Took(DateTime.Now, v.Took);
             bool told = Pills.Known(kind, v);
@@ -380,7 +395,7 @@ namespace Cultivation
             visit.Begin(h, Mouse.InFront());
             try { v = Look(h, look, reader, () => !Stopped && !Paused && !Brewing() && !Alchemy() && Garden.On); }
             finally { visit.End(DateTime.Now); visit.On(DateTime.Now, Mouse.InFront); }
-            ours = true;
+            ours = true; left.Visited(DateTime.Now);
             if (v == null) { Garden.Later(DateTime.Now); return; }
             Afk.Used(DateTime.Now); string body = Garden.Done(DateTime.Now, v.Page); if (body != null) Tell(who => body, null, 4);
         }
@@ -405,7 +420,7 @@ namespace Cultivation
             visit.Begin(h, Mouse.InFront());
             try { v = Claims(h, look, reader, () => !Stopped && !Paused && !Brewing() && !Alchemy() && Gifts.On); }
             finally { visit.End(DateTime.Now); visit.On(DateTime.Now, Mouse.InFront); }
-            ours = true;
+            ours = true; left.Visited(DateTime.Now);
             if (v == null) { Gifts.Later(DateTime.Now); return; }
             Afk.Used(DateTime.Now); string body = Gifts.Done(DateTime.Now, v); Sums.Claimed(DateTime.Now, v.Took.Count + (v.Day != 0 ? 1 : 0)); Told();
             if (body != null) Tell(who => body, null, 20);
@@ -427,7 +442,7 @@ namespace Cultivation
             visit.Begin(h, Mouse.InFront());
             try { t = trip(h, look, reader, () => !Stopped && !Paused && !Brewing() && !Alchemy()); }
             finally { visit.End(DateTime.Now); visit.On(DateTime.Now, Mouse.InFront); }
-            ours = true; if (t == null) return null;
+            ours = true; left.Visited(DateTime.Now); if (t == null) return null;
             Afk.Used(DateTime.Now); if (t.Whole && t.Boosts != null) Signs.Read(DateTime.Now, t.Boosts);
             double? qi = null, physique = null; if (t.Stats != null) ProfileReader.Read(reader, t.Stats, out qi, out physique);
             Sums.Profile(DateTime.Now, qi, physique); Study.Done(DateTime.Now, qi, physique); return t;
@@ -451,7 +466,7 @@ namespace Cultivation
             brewed = brews;
             IntPtr h = GameWindow.Find(process);
             if (h == IntPtr.Zero) return;
-            if (Mouse.Playing(h)) { Clock.Played(DateTime.Now); Pills.Played(DateTime.Now); Garden.Played(DateTime.Now); Gifts.Played(DateTime.Now); Study.Played(DateTime.Now); }
+            if (Mouse.Playing(h)) { left.Played(DateTime.Now); Clock.Played(DateTime.Now); Pills.Played(DateTime.Now); Garden.Played(DateTime.Now); Gifts.Played(DateTime.Now); Study.Played(DateTime.Now); }
             if (!Afk.On) return;
             // The click opens a minimized game and minimizes it again before it returns, so no look ever sees it open.
             // Who plays may have stopped the training to do something else, so that counts at every look.

@@ -34,6 +34,20 @@ namespace Cultivation
         }
     }
 
+    /// <summary>A visit can end in the middle, when the user comes back or when something cannot be read. Then a window of the game may still be open and hide the gains. So when no gain comes after a visit, this tells when to look for that.</summary>
+    public class Leftover
+    {
+        static readonly TimeSpan Gap = TimeSpan.FromSeconds(12), Away = TimeSpan.FromSeconds(15); const int Most = 3;
+        bool on; int tries; DateTime from, next, played;
+        public void Visited(DateTime now) { on = true; tries = 0; from = now; next = DateTime.MinValue; }
+        public void Gained() { on = false; }
+        /// <summary>Who plays may have opened something.</summary>
+        public void Played(DateTime now) { played = now; }
+        public bool Due(DateTime now, bool quiet) { return on && quiet && tries < Most && now >= next && now - from >= Gap && (now - played).Duration() >= Away; }
+        /// <summary>`done`: nothing is open any more.</summary>
+        public void Tried(DateTime now, bool done) { tries++; next = now.AddMinutes(1); if (done) on = false; }
+    }
+
     /// <summary>The boosts for the page Watch: what the last list "Active Effects" said, and what has run out since then.</summary>
     public class Signs
     {

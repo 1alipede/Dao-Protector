@@ -658,14 +658,17 @@ class WatchTest
     /// <summary>A pretend game out of real pictures of the menus. It fails when the trip presses anywhere but on the right button.</summary>
     class Menus
     {
-        public string At = "play"; public int Page, Presses, Looks, Stop = 999, Deaf; public bool Journey = true, NoMore, Stuck, Hits; public List<string> Way = new List<string>();
+        public string At = "play"; public int Page, Presses, Looks, Stop = 999, Deaf; public bool Journey = true, NoMore, Stuck, Hits, Sent, Bar, Blank; public List<string> Way = new List<string>();
         readonly double size; readonly Dictionary<string, Bitmap> all = new Dictionary<string, Bitmap>();
         public Menus(double size) { this.size = size; }
         public Bitmap Look()
         {
-            Looks++; string name = At == "list" ? "list " + (Page + 1) : Hits && At == "character" ? "tilted" : At; Bitmap b;
+            Looks++; string name = At == "list" ? Sent ? "covered list" : "list " + (Page + 1) : Hits && At == "character" ? "tilted" : At; Bitmap b;
             if (!all.TryGetValue(name, out b)) using (Bitmap f = new Bitmap("test/menu/" + name + ".jpg")) all[name] = b = new Bitmap(f, (int)(f.Width * size), (int)(f.Height * size));
             b = new Bitmap(b); if (NoMore && At == "play") using (Graphics g = Graphics.FromImage(b)) g.FillRectangle(Brushes.Navy, 0, b.Height * .85f, b.Width * .3f, b.Height);
+            // Neither the title nor the line above the button can be read.
+            if (Bar && At == "list") using (Graphics g = Graphics.FromImage(b)) g.FillRectangle(Brushes.DimGray, 0, b.Height * .24f, b.Width, b.Height * .04f);
+            if (Blank && At == "list") using (Graphics g = Graphics.FromImage(b)) { g.FillRectangle(Brushes.Beige, b.Width * .4f, b.Height * .24f, b.Width * .2f, b.Height * .05f); g.FillRectangle(Brushes.Beige, b.Width * .4f, b.Height * .69f, b.Width * .2f, b.Height * .03f); }
             return b;
         }
         static bool Near(PointF p, double x, double y, double wide, double high) { return Math.Abs(p.X * 1920 - x) <= wide && Math.Abs(p.Y * 1040 - y) <= high; }
@@ -676,12 +679,13 @@ class WatchTest
         {
             if (++Presses > Stop) return false; if (At == "profile" && Near(p, 1193, 230, 12, 12) && Swings(p)) return true;
             if (Deaf > 0) { Deaf--; return true; } if (Stuck && At == "character" && Near(p, 802, 660, 70, 60)) return true;
-            string to = At == "character" && Near(p, 960, 553, 20, 20) ? "play" : At == "play" && Near(p, 438, 988, 22, 22) ? "list" : (At == "play" || At == "profile") && Near(p, 230, 57, 14, 14) ? Journey ? "journey" : "character" : At == "list" && Near(p, 960, 777, 60, 16) ? "play"
-                : At == "journey" && Near(p, 764, 865, 40, 14) ? "character" : At == "character" && Near(p, 802, 660, 70, 60) ? "profile" : At == "profile" && Near(p, 1193, 230, 12, 12) ? "play" : null;
+            string to = At == "character" && Near(p, 960, 553, 20, 20) ? "play" : At == "play" && Near(p, 438, 988, 22, 22) ? "list" : (At == "play" || At == "profile") && Near(p, 230, 57, 14, 14) ? Journey ? "journey" : "character" : At == "list" && (Sent ? Near(p, 960, 880, 110, 28) : Near(p, 960, 777, 60, 16)) ? "play"
+                : At == "journey" && Near(p, 960, 553, 20, 20) ? "play" : At == "journey" && Near(p, 764, 865, 40, 14) ? "character" : At == "character" && Near(p, 802, 660, 70, 60) ? "profile" : At == "profile" && Near(p, 1193, 230, 12, 12) ? "play" : null;
             Is(to != null, true, "a press only on the right button: " + At + " " + p.X * 1920 + "," + p.Y * 1040); if (to != null) { At = to; Way.Add(to); } return true;
         }
         public bool Turn(PointF p, int n) { if (n == 0) { Over = p; return Presses < Stop; } Is(At == "list" && Near(p, 960, 530, 200, 180), true, "the wheel turns over the list"); Page = Math.Max(0, Math.Min(2, Page - n)); return Presses < Stop; }
         public Trip Go(out bool done, Reader r) { Trip t = new Trip(new Hands { Look = Look, Press = Press, Turn = Turn, Rest = ms => Presses < Stop }, r); done = t.Go(); return t; }
+        public bool Tidy(Reader r) { return new Trip(new Hands { Look = Look, Press = Press, Turn = Turn, Rest = ms => Presses <= Stop && Stop > 0 }, r).Clear(); }
     }
     /// <summary>A pretend game with pills, out of real pictures of the menus. What the pill page says comes from here, so that every pouch can be tried. It fails when anything but the right button is pressed, above all Use, Take in the pouch and Buy.</summary>
     class Pouch
@@ -721,9 +725,9 @@ class WatchTest
         bool Swings(PointF p) { if (Math.Abs(p.X - Over.X) < .001 && Math.Abs(p.Y - Over.Y) < .001) return false; Over = p; Lost++; return true; }
         bool Press(PointF p)
         {
-            if (++Presses > Stop) return false; string to = null; if ((Near(p, 1487, 338, 12, 12) || At == "pouch" && Near(p, 1229, 191, 22, 22) || At == "bag" && Near(p, 1425, 328, 12, 12)) && Swings(p)) return true;
+            if (++Presses > Stop) return false; string to = null; if ((Near(p, 1487, 338, 12, 12) || At == "pouch" && Near(p, 1229, 191, 22, 22) || At.StartsWith("bag") && Near(p, 1425, 328, 12, 12)) && Swings(p)) return true;
             if (Near(p, 230, 57, 14, 14) && At == "play") to = "journey"; else if (At == "journey" && Near(p, 764, 865, 40, 14)) to = "character"; else if (At == "character" && Near(p, 961, 400, 50, 40)) { if (Stuck) return true; to = "bag misc"; } else if (At == "character" && Near(p, 960, 553, 20, 20)) to = "play";
-            else if (At == "bag misc" && Near(p, 985, 347, 10, 10)) to = "bag alchemy"; else if (At == "bag alchemy" && Near(p, 940, 345, 45, 12)) to = "bag"; else if (At == "bag" && Near(p, 1241, 742, 80, 20)) to = Cauldron ? "cauldron" : "pouch"; else if (At == "cauldron" && Near(p, 1713, 992, 45, 18)) { if (NoBook) return true; to = "book"; } else if (At == "cauldron" && Near(p, 177, 992, 100, 18)) to = "play"; else if (At == "bag" && Near(p, 1425, 328, 12, 12)) to = "play";
+            else if (At == "bag misc" && Near(p, 985, 347, 10, 10)) to = "bag alchemy"; else if (At == "bag alchemy" && Near(p, 940, 345, 45, 12)) to = "bag"; else if (At == "bag" && Near(p, 1241, 742, 80, 20)) to = Cauldron ? "cauldron" : "pouch"; else if (At == "cauldron" && Near(p, 1713, 992, 45, 18)) { if (NoBook) return true; to = "book"; } else if (At == "cauldron" && Near(p, 177, 992, 100, 18)) to = "play"; else if (At.StartsWith("bag") && Near(p, 1425, 328, 12, 12)) to = "play";
             else if (At == "pouch" && Near(p, 803, 875, 130, 22)) to = "book"; else if (At == "pouch" && Near(p, 1229, 191, 22, 22)) to = "play"; else if (At == "book" && Near(p, 571, 308, 40, 12)) to = "pills"; else if (At == "book" && Near(p, 772, 308, 40, 12)) to = "garden"; else if ((At == "book" || At == "pills" || At == "garden") && Near(p, 1487, 338, 12, 12)) to = "play";
             else if (At == "play" && Near(p, 438, 988, 22, 22)) to = List; else if (Lists.Contains(At) && Near(p, 960, 640, 150, 18)) { if (Qi.Paused) { to = "ask"; Asked++; } else { Qi.Paused = true; to = List; } }
             else if (At == "three" && down && Thin && p.Y < .7) { Is(Near(p, 960, 417, 150, 18), true, "the line of the weak pill"); if (Physique.Paused) { to = "ask body"; Asked++; } else { Physique.Paused = true; to = List; } }
@@ -732,6 +736,7 @@ class WatchTest
             else if (At == "three" && down && Near(p, 960, 567, 150, 18)) { if (Fortune.Paused) { to = "ask fortune"; Asked++; } else { Fortune.Paused = true; to = List; } }
             else if (At == "ask fortune" && Near(p, 1055, 618, 45, 14)) { Fortune.Paused = false; to = List; } else if (At == "three" && Near(p, 960, 777, 60, 16)) to = "play";
             else if (Lists.Contains(At) && Near(p, 960, 573, 150, 18)) { Is(Both, false, "a pill for both is not pressed"); if (Physique.Paused) { to = "ask body"; Asked++; } else { Physique.Paused = true; to = List; } }
+            else if (At.StartsWith("ask") && Near(p, 867, 618, 45, 14)) to = List;
             else if (At == "ask" && Near(p, 1055, 618, 45, 14)) { Qi.Paused = false; to = List; } else if (At == "ask body" && Near(p, 1055, 618, 45, 14)) { Physique.Paused = false; to = List; } else if (Lists.Contains(At) && Near(p, 960, 777, 60, 16)) to = "play";
             else if (At == "pills" && scroll < 20 && Near(p, 669, 461, 60, 14)) { only = "Qi"; return true; } else if (At == "pills" && scroll < 20 && Near(p, 820, 461, 60, 14)) { only = "Physique"; return true; }
             else if (At == "pills" && Near(p, 660, 660, 200, 260))
@@ -747,6 +752,7 @@ class WatchTest
         }
         bool Turn(PointF p, int n) { if (n == 0) { Over = p; return Presses < Stop; } if (At == "garden") Is(Near(p, 660, 700, 200, 170), true, "the wheel turns over the garden"); else if (At == "pills") { Is(Near(p, 660, 700, 200, 170), true, "the wheel turns over the pills"); scroll = Math.Max(0, Math.Min(Math.Max(0, Shown().Count * 64 - 300), scroll - 50 * n)); } else { Is((Lists.Contains(At) || At == "three") && Near(p, 960, 530, 200, 180), true, "the wheel turns over a list"); if (At == "three") down = n < 0; } return Presses < Stop; }
         public GardenVisit Weed(Reader r, GardenPage page) { return new Trip(new Hands { Look = Look, Press = Press, Turn = Turn, Rest = ms => Presses < Stop }, r).Herbs(b => At == "garden" ? page : null); }
+        public bool Tidy(Reader r) { return new Trip(new Hands { Look = Look, Press = Press, Turn = Turn, Rest = ms => Presses < Stop }, r).Clear(); }
         public PillVisit Go(string kind, Reader r) { return new Trip(new Hands { Look = Look, Press = Press, Turn = Turn, Rest = ms => Presses < Stop }, r).Visit(kind, Plan, Read); }
         public static Running Runs(double times, double minutes, bool paused = false) { return new Running { Times = times, Left = TimeSpan.FromMinutes(minutes), Paused = paused }; }
     }
@@ -1024,6 +1030,22 @@ class WatchTest
         }
     }
 
+    /// <summary>When something that a visit has left open in the game is closed.</summary>
+    static void Sweeps()
+    {
+        DateTime d = new DateTime(2026, 1, 1, 8, 0, 0); Leftover o = new Leftover(); Is(o.Due(d, true), false, "no visit, nothing to close"); o.Visited(d); Is(o.Due(d.AddSeconds(11), true), false, "a gain may still come"); Is(o.Due(d.AddSeconds(13), true), true, "no gain since the visit"); Is(o.Due(d.AddSeconds(13), false), false, "not while someone types");
+        o.Played(d.AddSeconds(13)); Is(o.Due(d.AddSeconds(27), true), false, "who plays may have opened it"); Is(o.Due(d.AddSeconds(29), true), true, "later"); o.Tried(d.AddSeconds(29), false); Is(o.Due(d.AddSeconds(80), true), false, "again after a minute"); Is(o.Due(d.AddSeconds(90), true), true, "then"); o.Tried(d.AddSeconds(90), true); Is(o.Due(d.AddHours(1), true), false, "nothing is open: done");
+        o.Visited(d); o.Gained(); Is(o.Due(d.AddMinutes(1), true), false, "a gain is seen, so nothing covers it"); o.Visited(d); for (int n = 0; n < 3; n++) o.Tried(d, false); Is(o.Due(d.AddHours(1), true), false, "not for ever"); o.Visited(d.AddHours(1)); Is(o.Due(d.AddHours(1.1), true), true, "after the next visit again");
+
+        // In the watch: a visit ends in the middle and the gains are gone.
+        int sweeps = 0, visits = 0, alerts = 0; Watcher w = null; Stopwatch time = Stopwatch.StartNew(); Taker take = (h, look, reader, wanted, k, plan) => { visits++; Thread.Sleep(Math.Max(0, 16000 - (int)time.ElapsedMilliseconds)); return null; };
+        using (Process game = Play(14, 60, "bar active")) using (w = new Watcher(Game, (to, body, shot) => { alerts++; return null; }, (h, ok) => true, (h, p, ok) => true, null, take, null, null, (h, look, reader, wanted) => { sweeps++; return true; }) { Link = "x", Seconds = 40 })
+        {
+            w.On = true; w.Pills(true); bool quiet = Until(13, () => visits > 0); if (!quiet) { Console.WriteLine("somebody used the mouse, so the rest is skipped"); End(game); return; }
+            Is(sweeps, 0, "not while gains come"); Is(Until(40, () => sweeps > 0), true, "then it looks for what is open (this waits for a quiet moment)"); Is(alerts, 0, "before any alert"); int then = sweeps; Thread.Sleep(3000); Is(sweeps, then, "once"); w.On = false; End(game);
+        }
+    }
+
     /// <summary>When to look at the stats for the totals.</summary>
     static void Studies()
     {
@@ -1069,6 +1091,32 @@ class WatchTest
             }
             End(game); w.On = false;
         }
+    }
+
+    /// <summary>The list "Active Effects" when something covers its title, and what is closed when a visit has ended in the middle.</summary>
+    static void Covered(string part)
+    {
+        Reader r = new Reader(); bool done; Menus g; Trip only;
+        // The performance bar of Roblox (Shift+F5) lies over the title of the list. The list was opened then and never closed.
+        if (part.StartsWith("covered"))
+        {
+            double large = int.Parse(part.Substring(7)) / 100.0;             g = new Menus(large) { Bar = true }; only = g.Go(out done, r); string which = " below the performance bar at " + large; Is(string.Join(" ", g.Way), "list play journey character profile play", "the way" + which); Is(only.Whole, true, "read to its end" + which);
+            Trip free = new Menus(large).Go(out done, r); Func<Trip, string> names = x => x.Boosts == null ? "none" : string.Join(", ", x.Boosts.Select(b => b.Name + (b.Paused ? " paused" : "") + (b.Left == null ? "" : " " + (int)b.Left.Value.TotalHours))); Is(names(only), names(free), "the same boosts as without it" + which); foreach (Trip x in new[] { only, free }) if (x.Stats != null) x.Stats.Dispose();
+        }
+        if (part == "sent")
+        {
+            // The picture that a user sent. It is too pale to read all of it, but the list is closed again.
+            foreach (double large in new[] { 1, 1.5 }) { g = new Menus(large) { Sent = true }; only = g.Go(out done, r); Is(string.Join(" ", g.Way), "list play journey character profile play", "the way in the picture of a user at " + large); }
+            g = new Menus(1) { Blank = true }; only = g.Go(out done, r); Is(only.Boosts, null, "a list that cannot be read"); Is(string.Join(" ", g.Way), "list play journey character profile play", "but it is closed again");
+        }
+        if (part == "tidy")
+        {
+            // What a visit has left open is closed.
+            foreach (string at in new[] { "list", "journey", "character", "profile", "play" }) { g = new Menus(1) { At = at }; Is(g.Tidy(r), true, "nothing is open any more after " + at); Is(g.At, "play", "closed: " + at); Is(g.Presses <= 3, true, "without other presses: " + at + " " + g.Presses); }
+            g = new Menus(1) { At = "list", Bar = true }; Is(g.Tidy(r) && g.At == "play", true, "also below the performance bar"); g = new Menus(1) { At = "list", Sent = true }; Is(g.Tidy(r) && g.At == "play", true, "also in the picture of a user"); g = new Menus(1) { At = "list", Stop = 0 }; Is(g.Tidy(r), false, "not when the user comes back"); Is(g.At, "list", "then it stays");
+        }
+        if (part == "tidypouch")
+            foreach (string at in new[] { "bag", "bag misc", "pouch", "book", "pills", "garden", "runs", "ask", "ask body", "cauldron" }) { Pouch o = new Pouch(1) { At = at }; Is(o.Tidy(r), true, "nothing is open any more after " + at); Is(o.At, "play", "closed: " + at + ", " + string.Join(" ", o.Way)); Is(o.Asked, 0, "no pill was touched: " + at); }
     }
 
     /// <summary>`size`: how large the game is, or 0 for everything else about the trip.</summary>
@@ -1118,7 +1166,7 @@ class WatchTest
         else if (a[0] == "opens") Opens();
         else if (a[0] == "lost") Lost();
         else if (a[0] == "links") Links();
-        else if (a[0] == "water") Water(a[0], 9); else if (a[0] == "snow") Water(a[0], 17); else if (a[0] == "feeds") Feeds(); else if (a[0] == "gardens") Gardens(); else if (a[0] == "pauses") Pauses(); else if (a[0] == "rests") Rests(); else if (a[0] == "studies") Studies(); else if (a[0] == "prizes") Prizes(); else if (a[0].StartsWith("scale")) Scales(int.Parse(a[0].Substring(5))); else if (a[0].StartsWith("pouch")) Pouches(a[0].Substring(5)); else if (a[0].StartsWith("trips")) Trips(a[0] == "trips" ? 0 : int.Parse(a[0].Substring(5)) / 100.0); else if (a[0] == "cards") Cards(); else if (a[0] == "plans") Plans();
+        else if (a[0] == "water") Water(a[0], 9); else if (a[0] == "snow") Water(a[0], 17); else if (a[0] == "feeds") Feeds(); else if (a[0] == "gardens") Gardens(); else if (a[0] == "pauses") Pauses(); else if (a[0] == "rests") Rests(); else if (a[0] == "studies") Studies(); else if (a[0] == "sweeps") Sweeps(); else if (a[0].StartsWith("covered") || a[0] == "sent" || a[0].StartsWith("tidy")) Covered(a[0]); else if (a[0] == "prizes") Prizes(); else if (a[0].StartsWith("scale")) Scales(int.Parse(a[0].Substring(5))); else if (a[0].StartsWith("pouch")) Pouches(a[0].Substring(5)); else if (a[0].StartsWith("trips")) Trips(a[0] == "trips" ? 0 : int.Parse(a[0].Substring(5)) / 100.0); else if (a[0] == "cards") Cards(); else if (a[0] == "plans") Plans();
         else if (a[0] == "brews") Brews();
         else if (a[0] == "refused")
         {

@@ -68,9 +68,10 @@ namespace Cultivation
             if (other != null && Switch(Refined(Other(kind)), false)) { other.Paused = true; v.Rested = other; }
             if (w.Fortune) { bool luck = v.Now.Times <= 0 || v.Now.Paused; if (Switch("Fortune Pill", luck) && turned) v.Fortune = luck; }
             // "Cancel" stands to the left of the middle.
-            Shut(s => { PointF? ask = Ask(s); Point? title = s.Title; double one = s.One; return ask == null || title == null ? (PointF?)null : s.At(title.Value.X - 95 * one, ask.Value.Y * s.Game.Height + 119 * one); });
+            Shut(Cancel);
             Shut(Close);
         }
+        static PointF? Cancel(Sight s) { PointF? ask = Ask(s); Point? title = s.Title; double one = s.One; return ask == null || title == null ? (PointF?)null : s.At(title.Value.X - 95 * one, ask.Value.Y * s.Game.Height + 119 * one); }
         static string Refined(string kind) { return kind == "Qi" ? "Refined Qi Pill" : "Refined Body Pill"; }
 
         /// <summary>Two words that stand side by side, or null.</summary>
@@ -269,18 +270,21 @@ namespace Cultivation
         }
 
         /// <summary>Closes what is still open on this way.</summary>
-        void Leave()
+        void Leave() { Shut(Exit); }
+        /// <summary>The button that closes the alchemy menu, the pouch, the inventory, the brewing screen or the menu, or null.</summary>
+        static PointF? Exit(Sight s)
         {
-            Shut(s =>
-            {
-                Fit f = Book.On(s); if (f != null) return f.At(s, 1487, 338); double one;
-                // The X of the pouch stands to the right of its title, the one of the inventory on the tassel. How far, that is told by two things that are read: each window grows and shrinks in its own way.
-                PointF? at = Recipes(s) == null ? null : Pair(s, "Medicine", "Pouch"); one = at == null ? 0 : (Recipes(s).Value.Y - at.Value.Y) * s.Game.Height / 691; if (at != null) return new PointF(at.Value.X + (float)(488 * one / s.Game.Width), at.Value.Y + (float)(8 * one / s.Game.Height));
-                at = Alchemy(s); one = at == null ? 0 : (at.Value.X - .5) * s.Game.Width / 283; if (at != null) return new PointF(at.Value.X + (float)(184 * one / s.Game.Width), at.Value.Y - (float)(414 * one / s.Game.Height));
-                at = Cauldron(s, "Leave"); if (at != null) return at;
-                // The menu itself, when nothing in it opened.
-                return Middle(s);
-            });
+            Fit f = Book.On(s); if (f != null) return f.At(s, 1487, 338); double one;
+            // The X of the pouch stands to the right of its title, the one of the inventory on the tassel. How far, that is told by two things that are read: each window grows and shrinks in its own way.
+            PointF? at = Recipes(s) == null ? null : Pair(s, "Medicine", "Pouch"); one = at == null ? 0 : (Recipes(s).Value.Y - at.Value.Y) * s.Game.Height / 691; if (at != null) return new PointF(at.Value.X + (float)(488 * one / s.Game.Width), at.Value.Y + (float)(8 * one / s.Game.Height));
+            at = Alchemy(s); one = at == null ? 0 : (at.Value.X - .5) * s.Game.Width / 283; if (at != null) return new PointF(at.Value.X + (float)(184 * one / s.Game.Width), at.Value.Y - (float)(414 * one / s.Game.Height));
+            at = Cauldron(s, "Leave"); if (at != null) return at;
+            // The menu itself, when nothing in it opened.
+            at = Middle(s); if (at != null) return at;
+            // The inventory on another page than Alchemy. Its title tells how large it is, and a name of a page below it that this is no hexagon of the menu.
+            Word title = s.Words.FirstOrDefault(w => w.Text == "Inventory" && Math.Abs(w.At.X + w.At.Width / 2.0 - s.Game.Width / 2.0) < .02 * s.Game.Width); if (title == null) return null;
+            double center = s.Game.Height * 531 / 1040.0; one = (center - title.At.Y - title.At.Height / 2.0) / 260; if (one < .3 || one > 4) return null;
+            return s.Words.Any(w => new[] { "Pills", "Essence", "Misc", "Rarity" }.Contains(w.Text) && Math.Abs(w.At.Y + w.At.Height / 2.0 - center + 186 * one) < 20 * one) ? s.At(s.Game.Width / 2.0 + 465 * one, center - 198 * one) : (PointF?)null;
         }
 
         static string Other(string kind) { return kind == "Qi" ? "Physique" : "Qi"; }

@@ -94,13 +94,13 @@ namespace Cultivation
             public double One { get { Rectangle? r = Head; return r == null ? 1 : r.Value.Width / 121.0; } }
             Rectangle? Head
             {
-                get { Word a = Words.FirstOrDefault(w => w.Text == "Active"), b = Words.FirstOrDefault(w => w.Text == "Effects"); return a == null || b == null || Math.Abs(a.At.Y - b.At.Y) > a.At.Height || b.At.X < a.At.Right ? (Rectangle?)null : Rectangle.FromLTRB(a.At.X, a.At.Y, b.At.Right, a.At.Bottom); }
+                get { Word a = Words.FirstOrDefault(w => w.Text == "Active"), b = Words.FirstOrDefault(w => w.Text == "Effects"); return a == null || b == null || Math.Abs(a.At.Y - b.At.Y) > a.At.Height || b.At.X < a.At.Right ? Cultivation.Boosts.Hidden(Words) : Rectangle.FromLTRB(a.At.X, a.At.Y, b.At.Right, a.At.Bottom); }
             }
         }
         /// <summary>The brown button "Close" below the title of the list, or null.</summary>
         static PointF? Close(Sight s)
         {
-            Point? title = s.Title; if (title == null) return null;
+            Point? title = s.Title; if (title == null) return Button(s);
             double one = s.One; int half = (int)(52 * one), x = title.Value.X, first = -1; if (x < half || x + half >= s.Game.Width) return null;
             for (int y = title.Value.Y + (int)(208 * one); y < s.Game.Height; y++)
             {
@@ -108,6 +108,17 @@ namespace Cultivation
                 for (int k = -half; k <= half; k += 2) { Color c = s.Game.GetPixel(x + k, y); all++; if (c.R > 80 && c.R > c.G * 1.2 && c.G > c.B * 1.2) brown++; }
                 if (brown * 10 >= all * 6) { if (first < 0) first = y; }
                 else if (first >= 0) { if (y - first > 31 * one && y - first < 83 * one) return s.At(x, (first + y) / 2.0); first = -1; }
+            }
+            return Button(s);
+        }
+        /// <summary>That button without the title: the word "Close" in the middle of the game, on brown. Null when it is not there. The one in the menu is black.</summary>
+        static PointF? Button(Sight s)
+        {
+            foreach (Word w in s.Words.Where(w => w.Text == "Close" && Math.Abs(w.At.X + w.At.Width / 2.0 - s.Game.Width / 2.0) < .02 * s.Game.Width && w.At.Y > .5 * s.Game.Height))
+            {
+                double x = w.At.X + w.At.Width / 2.0, y = w.At.Y + w.At.Height / 2.0; int brown = 0;
+                foreach (double k in new[] { -1.6, -1.3, -1, 1, 1.3, 1.6 }) { Color c = s.Game.GetPixel((int)(x + k * w.At.Width), Math.Min(s.Game.Height - 1, (int)y)); if (c.R > 80 && c.R > c.G * 1.2 && c.G > c.B * 1.2) brown++; }
+                if (brown > 4) return s.At(x, y);
             }
             return null;
         }
@@ -161,8 +172,8 @@ namespace Cultivation
             whole = false;
             PointF? more = null; bool open = false;
             for (int n = 0; n < 3 && !open && more == null; n++) { if (n > 0) Rest(400); using (Sight s = See()) { open = Close(s) != null; if (!open) more = More(s.Game); } }
-            if (!open) { if (more == null) return null; Press(more.Value); if (!Wait(s => Close(s) != null)) return null; }
-            PointF middle; if (!Center(out middle)) return null;
+            if (!open) { if (more == null) return null; Press(more.Value); if (!Wait(s => Close(s) != null)) { Clear(); return null; } }
+            PointF middle; if (!Center(out middle)) { Shut(Close); return null; }
             // The list stays where it was left, so first to its top.
             if (!hands.Turn(middle, 20)) throw new Back();
             List<Boost[]> pages = new List<Boost[]>(); string before = null; int same = 0, step = 1, bad = 0; bool left = false;
@@ -251,6 +262,33 @@ namespace Cultivation
                 if (!hands.Turn(at.Value, 0)) throw new Back(); Rest(450);
                 Press(at.Value); Wait(s => { PointF? now = where(s); return now == null || Math.Abs(now.Value.X - at.Value.X) + Math.Abs(now.Value.Y - at.Value.Y) > .03; });
             }
+        }
+
+        /// <summary>One look in the real game for windows that a visit has left open, and closes them. True when nothing is open any more.</summary>
+        public static bool Clear(IntPtr game, Func<Bitmap> look, Reader reader, Func<bool> wanted)
+        {
+            bool done = false; Mouse.Stay(game, wanted, Again(look), hands => done = new Trip(hands, reader).Clear()); return done;
+        }
+        public bool Clear()
+        {
+            try
+            {
+                for (int n = 0, gone = 0; n < 8;)
+                {
+                    PointF? at; using (Sight s = See()) { Magnify(s); at = Out(s); }
+                    if (at == null) { if (++gone > 1) return true; Rest(300); continue; }
+                    gone = 0; n++; if (!hands.Turn(at.Value, 0)) throw new Back(); Rest(450); Press(at.Value); Rest(500);
+                }
+                return false;
+            }
+            catch (Back) { return false; }
+        }
+        /// <summary>The button that closes what is in front, or null when nothing that it knows is open. Never one that does more than that.</summary>
+        static PointF? Out(Sight s)
+        {
+            Fit f; return Cancel(s) ?? Close(s) ?? ((f = Scroll.On(s)) != null ? f.At(s, 1276, 235) : (f = Page.On(s)) != null ? f.At(s, 1193, 230) : (f = Journey.On(s)) != null ? f.At(s, 960, 553) : Exit(s)
+                // On its other pages the menu has no such button at that place, so first to the page Character.
+                ?? ((f = Menu.On(s)) != null ? f.At(s, 764, 865) : (PointF?)null));
         }
 
         /// <summary>The round button "+9 MORE" at the end of the small icons at the bottom left. The game shows it when there are more than five. Its letters are often misread, so it is known by its shape: a pale disc.</summary>
