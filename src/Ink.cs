@@ -201,7 +201,7 @@ class GlowButton : Button
             using (Font f = Ink.Font(16.5f * k)) using (Font s = Ink.Font(11.5f * k))
             {
                 string say = Text, hot = Key; if (say.StartsWith("Resume ")) { hot = say.Substring(7); say = "Resume"; }
-                float wide = Ink.Wide(g, say, f, 0), more = hot == "" ? 0 : Ink.Wide(g, hot, s, 0), gap = 7 * k; bool beside = wide + gap + more < Width - 44 * k;
+                float wide = Ink.Wide(g, say, f, 0), more = hot == "" ? 0 : Ink.Wide(g, hot, s, 0), gap = 7 * k; bool beside = wide + gap + more < Width - Ink.Look.Edge * 2 * k;
                 // A long key stands below the word.
                 float x = (Width - wide - (more > 0 && beside ? gap + more : 0)) / 2, y = Height / 2f - (more > 0 && !beside ? 7 * k : 0);
                 Ink.Spaced(g, say, f, word, x, Ink.Middle(f, y), 0, 0);

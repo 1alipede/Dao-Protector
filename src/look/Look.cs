@@ -156,6 +156,8 @@ abstract class Look
     public float Corner = 3;
     public virtual GraphicsPath Box(RectangleF r, float k) { return Corner <= 0 ? Plain(r) : Ink.Box(r, Math.Min(Corner * k, Math.Min(r.Width, r.Height) / 2)); }
     protected static GraphicsPath Plain(RectangleF r) { GraphicsPath p = new GraphicsPath(); p.AddRectangle(r); return p; }
+    /// <summary>How much of a large button stays free at each side of its words.</summary>
+    public float Edge = 9;
     /// <summary>The shape of a large button. `right`: it is the second one.</summary>
     public virtual GraphicsPath Button(RectangleF r, float k, bool right) { return Box(r, k); }
     /// <summary>A mark that is on or off, or in between while it changes. `on`: 0 to 1. `seen`: how strong all of it is.</summary>
