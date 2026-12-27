@@ -38,7 +38,7 @@ namespace Cultivation
                     now = null;
                     if (!value) { runner.Stop(); runner = null; return; }
                     Runner mine = null;
-                    mine = new Runner(process, Seconds, s => { lock (gate) if (runner == mine) now = s; }, post, click, press, visit, trip) { Alchemy = () => Ask(alchemy), Brewing = () => Ask(brewing), Pills = pills, Take = take, Garden = herbs, Look = garden };
+                    mine = new Runner(process, Seconds, s => { lock (gate) if (runner == mine) now = s; }, post, click, press, visit, trip) { Alchemy = () => Ask(alchemy), Brewing = () => Ask(brewing), Pills = pills, Take = take, Garden = herbs, Look = garden, Signs = signs }; mine.Pause.Minutes = pause;
                     mine.Reach(link, ping);
                     mine.Afk.Set(DateTime.Now, awake, minutes); mine.Clock.Set(DateTime.Now, reports, every); mine.Goal = cards;
                     runner = mine;
@@ -72,6 +72,17 @@ namespace Cultivation
         readonly Herbs herbs = new Herbs();
         public void Herbs(bool on) { herbs.Set(on); }
         public string HerbWords { get { return herbs.Words(DateTime.Now); } }
+        int pause = Cultivation.Pause.Usual;
+        public int PauseFor { get { lock (gate) return pause; } set { lock (gate) { pause = value; if (runner != null) runner.Pause.Minutes = value; } } }
+        public bool Paused { get { return PausedUntil != null; } set { lock (gate) if (runner != null) { if (value) runner.Pause.Start(DateTime.Now); else runner.Pause.End(); } } }
+        public DateTime? PausedUntil { get { lock (gate) return runner == null ? null : runner.Pause.Until(DateTime.Now); } }
+        /// <summary>One for all sessions, because the boosts go on.</summary>
+        readonly Signs signs = new Signs();
+        string Kind { get { State s = now; return s == null ? null : s.Kind; } }
+        public bool?[] Boosts { get { return signs.On(DateTime.Now, Kind); } }
+        public TimeSpan? Pill { get { return signs.Pill(DateTime.Now, Kind); } }
+        public void Claim(bool on) { }
+        public string ClaimWords { get { return ""; } }
         string cards = "";
         public string Cards { get { lock (gate) return cards; } set { lock (gate) { cards = value ?? ""; if (runner != null) runner.Goal = cards; } } }
         public DateTime? NextReport { get { lock (gate) return runner == null || cards == "" ? null : runner.Clock.Next; } }

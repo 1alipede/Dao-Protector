@@ -30,6 +30,20 @@ namespace Cultivation
         void Herbs(bool on);
         /// <summary>A few capital letters for that switch, such as "READY IN 7:11" or "HARVEST NOW", or "" for nothing.</summary>
         string HerbWords { get; }
+        /// <summary>Pauses the watch now, or goes on. While it is paused nothing is pressed and no alert goes out. Walking in the game pauses it too.</summary>
+        bool Paused { get; set; }
+        /// <summary>How many minutes a pause lasts. Counts from the next one on, or from the next step.</summary>
+        int PauseFor { get; set; }
+        /// <summary>The end of the pause, or null while there is none.</summary>
+        DateTime? PausedUntil { get; }
+        /// <summary>Server 2x, Blessing, Mandate and Territory for what is trained, as the last look at the boost list said. Null: not known.</summary>
+        bool?[] Boosts { get; }
+        /// <summary>How long the pill of what is trained still works, or null.</summary>
+        TimeSpan? Pill { get; }
+        /// <summary>Claims the free Daily and Playtime Rewards of the game. Works at once, also while the watch runs.</summary>
+        void Claim(bool on);
+        /// <summary>A few capital letters for that switch, such as "NEXT IN 2:15" or "ALL CLAIMED", or "" for nothing.</summary>
+        string ClaimWords { get; }
         /// <summary>The webhook link for the status cards, or "" for none. The alerts can be off while this is on.</summary>
         string Cards { get; set; }
         /// <summary>The next status card, or null when that is off or nothing is watched.</summary>

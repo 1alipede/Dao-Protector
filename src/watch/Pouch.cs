@@ -31,11 +31,11 @@ namespace Cultivation
                 if (w.Boosts)
                 {
                     Boost[] all = List(); if (all == null || !whole) { v.Unread = true; return v; }
-                    Running own = Cultivation.Boosts.Pill(all, mine); listed = true; mineNow = own; v.Missing = Cultivation.Boosts.Missing(all, kind, w);
+                    v.All = all; Running own = Cultivation.Boosts.Pill(all, mine); listed = true; mineNow = own; v.Missing = Cultivation.Boosts.Missing(all, kind, w);
                     if (v.Missing.Count > 0 && own != null && !own.Paused)
                     {
                         // Before a pill is paused for it: one more look, because a line may have been overlooked.
-                        all = List(); if (all == null || !whole) { v.Missing.Clear(); v.Unread = true; return v; }
+                        all = List(); if (all == null || !whole) { v.Missing.Clear(); v.Unread = true; return v; } v.All = all;
                         List<string> still = Cultivation.Boosts.Missing(all, kind, w); v.Missing.RemoveAll(m => !still.Contains(m)); own = Cultivation.Boosts.Pill(all, mine); listed = true; mineNow = own;
                     }
                     v.Look = Cultivation.Boosts.Until(all, kind, w); v.Other = Cultivation.Boosts.Pill(all, others); Running luck = Cultivation.Boosts.Pill(all, "Fortune Pill");
@@ -46,7 +46,7 @@ namespace Cultivation
                 if (!Swallow(kind, plan, read, v))
                 {
                     // Only the list "Active Effects" tells which pill that is.
-                    Leave(); Boost[] all = List(); if (all == null || !whole) { v.Unread = true; return v; }
+                    Leave(); Boost[] all = List(); if (all == null || !whole) { v.Unread = true; return v; } v.All = all;
                     listed = true; mineNow = Cultivation.Boosts.Pill(all, mine); if (!Open(read)) { Leave(); return v; } Swallow(kind, plan, read, v);
                 }
                 Leave();

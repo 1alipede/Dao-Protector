@@ -55,6 +55,10 @@ public class Settings
     public bool Pills;
     /// <summary>The watch tells in Discord when the herbs of the garden are ready.</summary>
     public bool Herbs;
+    /// <summary>The watch claims the Daily and Playtime Rewards.</summary>
+    public bool Rewards;
+    /// <summary>Minutes of a pause.</summary>
+    public int Break = Cultivation.Pause.Usual;
     /// <summary>Seconds without a gain before the alert, and minutes between two clicks against the idle kick.</summary>
     public int Seconds = 60, Minutes = AntiAfk.Usual;
     public const int LeastSeconds = 15, MostSeconds = 300;
@@ -79,7 +83,7 @@ public class Settings
     /// <summary>The hotkeys: Start / Stop and Check View of alchemy, then Record and Play of the macros.</summary>
     public readonly Keys[] Hot = { Keys.F6, Keys.F7, Keys.F8, Keys.F9 };
     static readonly string[] Lines = { "start key ", "check key ", "record key ", "play key " }, ModeLines = { "mode cultivation", "mode alchemy", "mode macro" };
-    const string MacroLine = "macro name ", RoundsLine = "macro rounds ", SpeedLine = "macro speed ", LinkLine = "discord link ", PingLine = "discord id ", SecondsLine = "alert after ", MinutesLine = "click every ", StatsLine = "status card ", OftenLine = StatsLine + "every ", PillsLine = "auto pills ", HerbsLine = "herb timer ";
+    const string MacroLine = "macro name ", RoundsLine = "macro rounds ", SpeedLine = "macro speed ", LinkLine = "discord link ", PingLine = "discord id ", SecondsLine = "alert after ", MinutesLine = "click every ", StatsLine = "status card ", OftenLine = StatsLine + "every ", PillsLine = "auto pills ", HerbsLine = "herb timer ", RewardsLine = "claim rewards ", BreakLine = "pause for ";
     readonly string file;
     public Settings(string file)
     {
@@ -90,7 +94,7 @@ public class Settings
             Mode = Math.Max(0, Array.FindIndex(ModeLines, l.Contains)); Afk = l.Contains("afk on"); Alerts = !l.Contains("alerts off"); Cards = !l.Contains("cards off"); Log = !l.Contains("log off");
             Seconds = Number(l, SecondsLine, LeastSeconds, MostSeconds, Seconds); Minutes = Number(l, MinutesLine, AntiAfk.Least, AntiAfk.Most, Minutes);
             for (int n = 0; n < 4; n++) { Wishes[n] = l.Contains(WishLines[n] + "on"); Needs[n] = !l.Contains(NeedLines[n] + "off"); }
-            Pills = l.Contains(PillsLine + "on"); Herbs = l.Contains(HerbsLine + "on"); Stats = l.Contains(StatsLine + "on"); Often = Number(l, OftenLine, Cultivation.Report.Least, Cultivation.Report.Most, Often) / OftenStep * OftenStep;
+            Pills = l.Contains(PillsLine + "on"); Herbs = l.Contains(HerbsLine + "on"); Rewards = l.Contains(RewardsLine + "on"); Break = Number(l, BreakLine, Cultivation.Pause.Least, Cultivation.Pause.Most, Break); Stats = l.Contains(StatsLine + "on"); Often = Number(l, OftenLine, Cultivation.Report.Least, Cultivation.Report.Most, Often) / OftenStep * OftenStep;
             Rounds = Number(l, RoundsLine, 0, MostRounds, Rounds); Speed = Number(l, SpeedLine, LeastSpeed, MostSpeed, Speed); Macro = (l.FirstOrDefault(s => s.StartsWith(MacroLine)) ?? MacroLine).Substring(MacroLine.Length);
             string id = l.FirstOrDefault(s => s.StartsWith(PingLine)); if (id != null && IsId(id.Substring(PingLine.Length))) Ping = id.Substring(PingLine.Length);
             for (int n = 0; n < 4; n++)
@@ -118,7 +122,7 @@ public class Settings
     public void Save()
     {
         List<string> l = new List<string> {
-            ModeLines[Mode], SecondsLine + Seconds, Afk ? "afk on" : "afk off", MinutesLine + Minutes, PillsLine + (Pills ? "on" : "off"), HerbsLine + (Herbs ? "on" : "off"), Repeat ? "repeat on" : "repeat off", Lines[0] + Hot[0], Lines[1] + Hot[1], Lines[2] + Hot[2], Lines[3] + Hot[3], RoundsLine + Rounds, SpeedLine + Speed,
+            ModeLines[Mode], SecondsLine + Seconds, Afk ? "afk on" : "afk off", MinutesLine + Minutes, PillsLine + (Pills ? "on" : "off"), HerbsLine + (Herbs ? "on" : "off"), RewardsLine + (Rewards ? "on" : "off"), BreakLine + Break, Repeat ? "repeat on" : "repeat off", Lines[0] + Hot[0], Lines[1] + Hot[1], Lines[2] + Hot[2], Lines[3] + Hot[3], RoundsLine + Rounds, SpeedLine + Speed,
             OnTop ? "top on" : "top off", Alerts ? "alerts on" : "alerts off", Cards ? "cards on" : "cards off", StatsLine + (Stats ? "on" : "off"), OftenLine + Often, Log ? "log on" : "log off", Performance ? "performance on" : "performance off", Small ? "small on" : "small off" };
         for (int n = 0; n < 4; n++) l.Add(WishLines[n] + (Wishes[n] ? "on" : "off")); for (int n = 0; n < 4; n++) l.Add(NeedLines[n] + (Needs[n] ? "on" : "off"));
         if (Macro != "") l.Add(MacroLine + Macro);
@@ -205,7 +209,7 @@ public partial class App : Form, ILively
     internal int page { get { return open[mode]; } }
 
     internal readonly ModeTab[] modes = { new ModeTab(0) { Text = "Cultivation", Glow = Ink.Qi }, new ModeTab(1) { Text = "Alchemy" }, new ModeTab(2) { Text = "Macro", Glow = Ink.Violet } };
-    internal readonly TabButton[] tabs = { new TabButton { Text = "Play" }, new TabButton { Text = "Pills" }, new TabButton { Text = "Discord" }, new TabButton { Text = "Watch" }, new TabButton { Text = "Log" }, new TabButton { Text = "Play" }, new TabButton { Text = "Macros" }, new TabButton { Text = "Cards" }, new TabButton { Text = "Pills" } };
+    internal readonly TabButton[] tabs = { new TabButton { Text = "Play" }, new TabButton { Text = "Pills" }, new TabButton { Text = "Discord" }, new TabButton { Text = "Watch" }, new TabButton { Text = "Log" }, new TabButton { Text = "Play" }, new TabButton { Text = "Macros" }, new TabButton { Text = "Auto" }, new TabButton { Text = "Pills" } };
     internal readonly GlowButton start = new GlowButton { Text = "Start", AccessibleName = "Start", Strong = true }, check = new GlowButton { Text = "Check View", AccessibleName = "Check View", Glow = Ink.Gold },
         trial = new GlowButton { Text = "Send a Test" }, rec = new GlowButton { Text = "Record", AccessibleName = "Record", Glow = Ink.Violet };
     internal readonly Choice game = new Choice { Text = "Minigame Only", AccessibleName = "Minigame Only: you start each brew" }, repeat = new Choice { Text = "Repeat", AccessibleName = "Repeat: refines again until the herbs run out" };
@@ -223,6 +227,11 @@ public partial class App : Form, ILively
     internal readonly Slider often = new Slider(Cultivation.Report.Least, Cultivation.Report.Most, Settings.OftenStep, " min") { Glow = Ink.Qi, AccessibleName = "Status Card Every: minutes between two cards" };
     internal readonly Toggle stats = new Toggle { Text = "Status Card", AccessibleName = "Status Card to Discord, with your boosts, pills and stats" };
     internal readonly Toggle herbs = new Toggle { Text = "Herb Timer", AccessibleName = "Herb Timer: tells in Discord when the herbs are ready" };
+    internal readonly Toggle claim = new Toggle { Text = "Claim Rewards", AccessibleName = "Claim Rewards: takes the free Daily and Playtime Rewards" };
+    /// <summary>Beside Start while cultivation is shown, and how long a pause is.</summary>
+    internal readonly GlowButton pause = new GlowButton { Text = "Pause", AccessibleName = "Pause", Glow = Ink.Qi };
+    internal readonly Slider pauseFor = new Slider(Cultivation.Pause.Least, Cultivation.Pause.Most, 1, " min") { Glow = Ink.Qi, AccessibleName = "Pause For: minutes of a pause" };
+    internal readonly Lamps lamps = new Lamps();
     internal readonly Toggle feed = new Toggle { Text = "Auto Pills", AccessibleName = "Auto Pills: takes the pills of what you train" };
     /// <summary>How Auto Pills works, in the order of the settings, and the boosts that `Wait for Boosts` waits for. These are only there while it is on.</summary>
     internal readonly Option[] wishes = { new Option { Text = "Sleep Mode", AccessibleName = "Sleep Mode: takes no 10x pills" }, new Option { Text = "Lower Grades First", AccessibleName = "Lower Grades First: weaker pills for the time, one or two strong ones on top" }, new Option { Text = "Wait for Boosts", AccessibleName = "Wait for Boosts: pills run only while your boosts are on" }, new Option { Text = "Fortune Pill", AccessibleName = "Fortune Pill: runs while no Qi or Body Pill does" } };
@@ -374,9 +383,9 @@ public partial class App : Form, ILively
     public App(IPlayer player, IWatcher watcher, IMacro macro, string file = null, float scale = 0, Func<string, string, string, Answer> sender = null)
     {
         this.sender = sender ?? Webhook.Send; courier = new Courier(this.sender);
-        pages = new[] { new Control[] { game, repeat }, new Control[0], new Control[] { link, change, ping, alerts, cards }, new Control[] { seconds, afk }, new Control[] { story, copy },
-            new Control[] { picker, rounds, speed }, new Control[] { shelf, rename, remove }, new Control[] { stats, herbs }, new Control[] { feed }.Concat(wishes).Concat(needs).ToArray() };
-        rows = new Control[] { back, calm, minutes, often, chips[0], chips[1], record, chips[2], chips[3], web, maker };
+        pages = new[] { new Control[] { game, repeat }, new Control[0], new Control[] { link, change, ping, alerts, cards }, new Control[] { lamps, seconds, afk }, new Control[] { story, copy },
+            new Control[] { picker, rounds, speed }, new Control[] { shelf, rename, remove }, new Control[] { claim, herbs, stats }, new Control[] { feed }.Concat(wishes).Concat(needs).ToArray() };
+        rows = new Control[] { back, calm, minutes, often, pauseFor, chips[0], chips[1], record, chips[2], chips[3], web, maker };
         this.player = player; this.watcher = watcher; this.macro = macro;
         settings = new Settings(file ?? Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "settings.txt"));
         keys = settings.Hot; mode = settings.Mode;
@@ -384,7 +393,7 @@ public partial class App : Form, ILively
         Text = "Dao Protector"; AutoScaleMode = AutoScaleMode.None; FormBorderStyle = FormBorderStyle.None; StartPosition = FormStartPosition.CenterScreen;
         BackColor = Ink.Back; DoubleBuffered = true;
         using (Stream s = typeof(App).Assembly.GetManifestResourceStream("icon.ico")) if (s != null) Icon = new Icon(s);
-        Controls.AddRange(new Control[] { wheel, start, check, trial, rec, modes[0], modes[1], modes[2], tabs[3], tabs[8], tabs[0], tabs[1], tabs[4], tabs[7], tabs[2], tabs[5], tabs[6] });
+        Controls.AddRange(new Control[] { wheel, start, check, trial, rec, pause, modes[0], modes[1], modes[2], tabs[3], tabs[8], tabs[0], tabs[1], tabs[4], tabs[7], tabs[2], tabs[5], tabs[6] });
         title.Visible = false; shelf.Controls.Add(title);
         foreach (Control[] all in pages) Controls.AddRange(all);
         Controls.AddRange(rows); Controls.AddRange(new Control[] { gear, pin, shape, hide, close });
@@ -392,7 +401,7 @@ public partial class App : Form, ILively
         given = scale > 0; full = given ? scale : Dpi(Handle) / 96f; k = Suit();
         Lay();
         (settings.Repeat ? repeat : game).Checked = true; player.Repeat = settings.Repeat;
-        seconds.Number = settings.Seconds; minutes.Number = settings.Minutes; afk.Checked = settings.Afk; feed.Checked = settings.Pills; for (int n = 0; n < 4; n++) { wishes[n].Checked = settings.Wishes[n]; needs[n].Checked = settings.Needs[n]; } herbs.Checked = settings.Herbs; often.Number = settings.Often; stats.Checked = settings.Stats;
+        seconds.Number = settings.Seconds; minutes.Number = settings.Minutes; afk.Checked = settings.Afk; feed.Checked = settings.Pills; for (int n = 0; n < 4; n++) { wishes[n].Checked = settings.Wishes[n]; needs[n].Checked = settings.Needs[n]; } herbs.Checked = settings.Herbs; claim.Checked = settings.Rewards; pauseFor.Number = settings.Break; often.Number = settings.Often; stats.Checked = settings.Stats;
         link.Text = settings.Link; ping.Text = settings.Ping; alerts.Checked = settings.Alerts; cards.Checked = settings.Cards; record.Checked = settings.Log;
         calm.Checked = settings.Performance; Perform();
         rounds.Number = settings.Rounds == 0 ? Settings.MostRounds + 1 : settings.Rounds; speed.Number = settings.Speed;
@@ -401,7 +410,7 @@ public partial class App : Form, ILively
         // Both are asked from the thread of the watcher.
         watcher.Alchemy = () => player.On;
         watcher.Brewing = () => (player.On || player.LookOnly) && brew.Look(player.Now, Seconds()) || hold.Look(macro.Now, Seconds());
-        Reach(); Awake(); Prefer(); Feed(); Garden(); Regular(); Record();
+        Reach(); Awake(); Prefer(); Feed(); Garden(); Regular(); Record(); watcher.Claim(settings.Rewards); watcher.PauseFor = settings.Break;
         TopMost = pin.Lit = settings.OnTop; Cultivation.Mouse.Pinned = () => settings.OnTop; PinWords();
         tip.SetToolTip(hide, "Minimize"); tip.SetToolTip(close, "Close");
         tip.SetToolTip(gear, "Settings"); tip.SetToolTip(back, "Back to the app. Esc does the same.");
@@ -423,7 +432,10 @@ public partial class App : Form, ILively
         Explain(herbs, herbs.Text, "Looks at your garden in the game about once an hour and tells you in Discord when the herbs are ready to harvest.\nFor it Roblox comes to the front for some seconds. It waits while you play, brew or run a macro.");
         Explain(alerts, alerts.Text, "A message with a picture of the game when the gains stop."); Explain(cards, cards.Text, "One card for each run of alchemy, with its pills.");
         Explain(stats, stats.Text, "Every so many minutes a message with your boosts, the time left of your pills and a picture of your stats.\nFor it Roblox comes to the front for some seconds. The app opens the boost list and the stats, takes a picture and closes them again.\nIt waits while you play, while you are in a brew and while a macro records or plays.\nHow often it goes out is in the settings.");
-        Explain(often, "Status Card Every", "How often the Status Card goes to Discord. Its switch is on the Cards page of Cultivation.");
+        Explain(often, "Status Card Every", "How often the Status Card goes to Discord. Its switch is on the Auto page of Cultivation.");
+        Explain(claim, claim.Text, "Claims the free Daily and Playtime Rewards in the game, and tells you in Discord what you got.\nWhat is claimed is not looked at again until the game resets, once a day.\nFor it Roblox comes to the front for some seconds. It waits while you play, brew or run a macro.");
+        Explain(pauseFor, "Pause For", "How long a pause lasts. The button Pause is beside Start.\nIt also begins by itself when you walk in the game, and then it counts from your last step.\nMeanwhile no alert goes out and nothing is pressed. After it the app goes back to training.");
+        Explain(lamps, "Boosts and Pill", "The boosts for what you train, and how long your pill still works.\nFilled: it is on. Orange: it is missing. Gray: not known yet.\nIt comes from the last look at the boost list, which Wait for Boosts and the Status Card take.");
         Explain(ping, "ID to Ping", "The alerts ping this Discord user. Leave it empty for no ping."); Explain(record, "Log", "Keeps what alchemy does until the app closes."); Hint(copy, "Puts all lines on the clipboard.");
         Hint(rec, "Records your keys and your mouse, only while Roblox is in front.\nChat that you type in Roblox is recorded too.");
         Hint(picker, "The macro that Start plays. Click its name to see all of them."); Hint(shelf, "Click a macro to choose it.");
@@ -441,6 +453,9 @@ public partial class App : Form, ILively
         rounds.Chosen += () => Save(); speed.Chosen += () => Save();
         check.Click += (s, e) => Check();
         trial.Click += (s, e) => TryOut();
+        pause.Click += (s, e) => { watcher.Paused = !watcher.Paused; Tick(); };
+        pauseFor.Moved += () => { settings.Break = pauseFor.Number; watcher.PauseFor = pauseFor.Number; Tick(); }; pauseFor.Chosen += () => Save();
+        claim.CheckedChanged += (s, e) => { settings.Rewards = claim.Checked; watcher.Claim(claim.Checked); Save(); Tick(); };
         change.Click += (s, e) => { before = settings.Link; link.Visible = true; ActiveControl = link; link.SelectAll(); Tick(); };
         link.KeyDown += (s, e) => { if (e.KeyCode == Keys.Escape) { e.SuppressKeyPress = true; if (before != "") link.Text = before; Shut(); } };
         link.HandleCreated += (s, e) => Wish(link, "Paste the link here"); ping.HandleCreated += (s, e) => Wish(ping, "Optional: your Discord ID");
@@ -565,7 +580,7 @@ public partial class App : Form, ILively
     /// <summary>The same, but behind a small "i": on the switch itself, or beside the name of the function on the window.</summary>
     void Explain(Control c, string title, string text)
     {
-        Info i = new Info(c, title); Infos.Add(i); c.AccessibleDescription = text; if (c is Option || c is Choice || c is Toggle && !rows.Contains(c)) i.Join(c); else Controls.Add(i); about.SetToolTip(i, text);
+        Info i = new Info(c, title); Infos.Add(i); c.AccessibleDescription = text; if (c is Option || c is Choice || c is Lamps || c is Toggle && !rows.Contains(c)) i.Join(c); else Controls.Add(i); about.SetToolTip(i, text);
     }
     internal void Turn(int n) { if (Setup || page != n) Blend(() => Turn0(n)); else Turn0(n); }
     void Turn0(int n)
@@ -589,8 +604,8 @@ public partial class App : Form, ILively
         start.Visible = !Setup; for (int n = 0; n < tabs.Length; n++) tabs[n].Visible = full && PagesOf[mode].Contains(n);
         for (int i = 0; i < pages.Length; i++) foreach (Control c in pages[i]) c.Visible = full && i == page && (c == link ? field : c == change ? !field : c == cards ? mode == Refine : !needs.Contains(c) || settings.Wishes[2]);
         if (!unfolds) foreach (Option o in needs) o.Shown = 1;
-        // In alchemy the test belongs only to the page of Discord.
-        trial.Visible = full && (mode == Cultivate || page == Discord); check.Visible = full && mode == Refine && page != Discord; rec.Visible = !Setup && mode == Mimic;
+        // The test belongs only to the page of Discord. On the others Pause is there, or Check View.
+        trial.Visible = full && page == Discord; pause.Visible = full && mode == Cultivate && page != Discord; check.Visible = full && mode == Refine && page != Discord; rec.Visible = !Setup && mode == Mimic;
     }
     /// <summary>There is a good link, and nobody is about to change it.</summary>
     bool Linked { get { return settings.Link != "" && ActiveControl != link; } }
@@ -645,6 +660,7 @@ public partial class App : Form, ILively
         State s = state; double quiet = QuietFor; Third = ""; noteBad = false;
         if (!on) Say("IDLE", "", "Press Start when you begin to train.");
         else if (s == null) Say("LINKING", "FINDING THE GAME", "Looking for the game...");
+        else if (watcher.PausedUntil != null) Say("PAUSED", Clock(watcher.PausedUntil.Value - Today()) + " LEFT", (s.Paused && s.Text.StartsWith("You are walking") ? "You are walking. " : "") + "No alert goes out and nothing is pressed.");
         else if (s.Alarm) { Say(s.View == View.Closed ? "NO GAME" : s.View == View.Minimized ? "NO VIEW" : "STOPPED", "FOR " + Long(quiet), s.Text); noteBad = true; }
         else if (s.Held) Say("PAUSED", "DURING ALCHEMY", s.Text);
         else
@@ -1145,11 +1161,15 @@ public partial class App : Form, ILively
         ShowMacro(tape, idle);
         if (check.Enabled == player.On) check.Enabled = !player.On;
         if (check.Strong != player.LookOnly) { check.Strong = player.LookOnly; check.Invalidate(); }
+        DateTime? until = watcher.PausedUntil; words = until == null ? "Pause" : "Resume " + Clock(until.Value - Today());
+        if (pause.Text != words) { pause.Text = words; pause.AccessibleName = until == null ? "Pause" : "Resume"; } if (pause.Strong != (until != null)) { pause.Soft(); pause.Strong = until != null; pause.Invalidate(); }
+        if (pause.Enabled != watcher.On) pause.Enabled = watcher.On;
+        if (mode == Cultivate) { TimeSpan? pill = watcher.On ? watcher.Pill : null; lamps.Set(watcher.On ? watcher.Boosts : new bool?[4], pill == null ? "" : (int)pill.Value.TotalHours + ":" + pill.Value.Minutes.ToString("00"), accent); }
         if (seconds.Enabled == watcher.On) seconds.Enabled = !watcher.On;
         foreach (TabButton b in tabs) b.Glow = accent;
         trial.Glow = change.Glow = pin.Glow = gear.Glow = back.Glow = shape.Glow = accent;
         if (copy.Enabled != story.Lines.Count > 0) copy.Enabled = story.Lines.Count > 0;
-        alerts.Glow = cards.Glow = stats.Glow = herbs.Glow = feed.Glow = afk.Glow = seconds.Glow = accent;
+        alerts.Glow = cards.Glow = stats.Glow = herbs.Glow = claim.Glow = pause.Glow = feed.Glow = afk.Glow = seconds.Glow = accent;
         foreach (Option o in wishes.Concat(needs)) { o.Glow = accent; o.Quiet = !feed.Checked; }
         bool bad; string discord = DiscordNote(out bad);
         for (int n = 0; n < tabs.Length; n++) tabs[n].Set(page == n, n == Pills ? Made.Length : n == Shelf ? saved.Length : 0, n == Discord && bad);
@@ -1214,6 +1234,7 @@ public partial class App : Form, ILively
         afk.Words = next == null || !afk.Checked ? "" : state != null && state.ClickFails ? "CANNOT CLICK" : left.Ticks > 0 ? "NEXT " + Clock(left) : "WAITING " + Clock(left + AntiAfk.Patience);
         feed.Words = feed.Checked && watcher.On ? watcher.PillWords ?? "" : "";
         herbs.Words = !herbs.Checked ? "" : settings.Link == "" ? "NO LINK" : watcher.On ? watcher.HerbWords ?? "" : "";
+        claim.Words = claim.Checked && watcher.On ? watcher.ClaimWords ?? "" : "";
         next = watcher.NextReport; left = next == null ? TimeSpan.Zero : next.Value - Today();
         stats.Words = !stats.Checked ? "" : settings.Link == "" ? "NO LINK" : next == null ? "" : left.Ticks > 0 ? "NEXT " + Clock(left) : "WAITING";
     }

@@ -273,6 +273,44 @@ class Option : CheckBox
     }
 }
 
+/// <summary>One line of small signs: the four boosts, and how long the pill still works. It is always 24 high, times the scale.</summary>
+class Lamps : Control
+{
+    internal static readonly string[] Names = { "Server 2x", "Blessing", "Mandate", "Territory" };
+    readonly Melt melt; bool?[] on = new bool?[4]; string pill = ""; Color glow = Ink.Qi;
+    public Lamps()
+    {
+        melt = new Melt(this, (s, e) => OnPaint(e)); TabStop = false; AccessibleRole = AccessibleRole.StaticText;
+        SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer, true); SetStyle(ControlStyles.Selectable, false);
+        Set(new bool?[4], "", Ink.Qi);
+    }
+    /// <summary>`on`: null for not known. `pill`: such as "3:12", or "" for none.</summary>
+    public void Set(bool?[] on, string pill, Color glow)
+    {
+        string name = string.Join(", ", Names.Select((n, i) => n + (on[i] == null ? " not known" : on[i].Value ? " on" : " missing"))) + ", " + (pill == "" ? "no pill" : "pill " + pill + " left"); if (name == AccessibleName && glow == this.glow) return;
+        // Only the time changed: then nothing has to melt.
+        if (!on.SequenceEqual(this.on) || (pill == "") != (this.pill == "")) melt.From();
+        this.on = (bool?[])on.Clone(); this.pill = pill; this.glow = glow; AccessibleName = name; Invalidate();
+    }
+    protected override void Dispose(bool all) { if (all) melt.Dispose(); base.Dispose(all); }
+    string[] Words { get { return Names.Concat(new[] { pill == "" ? "No Pill" : "Pill " + pill }).Select(s => s.ToUpperInvariant()).ToArray(); } }
+    const float Mark = 13;
+    /// <summary>What is left between two of them.</summary>
+    internal float Gap { get { float k = Height / 24f; using (Graphics g = CreateGraphics()) using (Font f = Ink.Font(11 * k, true)) return (Width - Info.Room(this) - 2 * k - Words.Sum(s => Mark * k + Ink.Wide(g, s, f, .2f * k))) / 4; } }
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        Graphics g = e.Graphics; GraphicsState was = g.Save(); Ink.Smooth(g); g.Clear(Ink.Back); float k = Height / 24f, x = 0, y = Height / 2f, gap = Gap, d = 3.6f * k; string[] words = Words;
+        using (Font f = Ink.Font(11 * k, true)) for (int n = 0; n < 5; n++)
+        {
+            bool lit = n < 4 ? on[n] == true : pill != "", miss = n < 4 && on[n] == false; Color c = lit ? n < 4 ? glow : Ink.Gold : miss ? Ink.Warn : Ink.Dim; float m = x + 5 * k;
+            PointF[] mark = { new PointF(m, y - d), new PointF(m + d, y), new PointF(m, y + d), new PointF(m - d, y) };
+            if (lit) { using (SolidBrush b = new SolidBrush(Ink.Fade(c, .22))) g.FillEllipse(b, m - 1.6f * d, y - 1.6f * d, 3.2f * d, 3.2f * d); using (SolidBrush b = new SolidBrush(c)) g.FillPolygon(b, mark); } else using (Pen p = new Pen(miss ? c : Ink.Fade(c, .7), 1.2f * k)) g.DrawPolygon(p, mark);
+            Ink.Spaced(g, words[n], f, lit ? Ink.Text : miss ? Ink.Mix(Ink.Dim, c, .75) : Ink.Dim, x + Mark * k, Ink.Middle(f, y), .2f * k, 0); x += Mark * k + Ink.Wide(g, words[n], f, .2f * k) + gap;
+        }
+        g.Restore(was); melt.Over(g);
+    }
+}
+
 /// <summary>Shows a hotkey. After a click, or Enter or Space, it waits for the new one. Always 36 high, times the scale.</summary>
 class KeyChip : GlowButton
 {

@@ -39,6 +39,8 @@ namespace Cultivation
         public Boost[] Boosts { get; private set; }
         /// <summary>The profile, or null. The caller disposes it.</summary>
         public Bitmap Stats { get; private set; }
+        /// <summary>The list was read down to its end.</summary>
+        public bool Whole { get { return whole; } }
 
         public Trip(Hands hands, Reader reader) { this.hands = hands; this.reader = reader; }
 

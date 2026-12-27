@@ -31,6 +31,8 @@ namespace Cultivation
         [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
         [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h, int what, out Box r, int size);
         [DllImport("user32.dll")] static extern int GetSystemMetrics(int what);
+        [DllImport("user32.dll")] static extern bool GetClipCursor(out Box r);
+        [DllImport("user32.dll")] static extern void keybd_event(byte key, byte scan, uint what, UIntPtr extra);
         [DllImport("user32.dll")] static extern void mouse_event(uint what, int x, int y, uint data, UIntPtr extra);
 
         [StructLayout(LayoutKind.Sequential)] struct Placement { public int Size, Flags, Show; public Point Min, Max; public Box Normal; }
@@ -68,6 +70,29 @@ namespace Cultivation
 
         /// <summary>Someone, or an auto clicker, uses the game right now.</summary>
         public static bool Playing(IntPtr h) { Point p; return CanSee(h) && GetForegroundWindow() == h && Still() < 3000 && GetCursorPos(out p) && Over(h, p); }
+
+        /// <summary>W, A, S or D is down in the game, without Ctrl, Alt or a Windows key.</summary>
+        public static bool Walks(IntPtr h)
+        {
+            if (h == IntPtr.Zero || GetForegroundWindow() != h) return false;
+            foreach (int key in new[] { 0x11, 0x12, 0x5B, 0x5C }) if (GetAsyncKeyState(key) < 0) return false;
+            foreach (int key in new[] { 0x57, 0x41, 0x53, 0x44 }) if (GetAsyncKeyState(key) < 0) return true;
+            return false;
+        }
+
+        /// <summary>Alt holds the mouse at one point of the game, also the Alt of Alt+Tab. Then no press reaches a button, so it is pressed once more.
+        /// `clip`: where the mouse may go now. False when it stays held.</summary>
+        internal static bool Loose(Func<Rectangle> clip, Action alt, Action<int> wait)
+        {
+            Func<bool> held = () => { Rectangle r = clip(); return r.Width < 3 && r.Height < 3; };
+            // The game takes the mouse a moment after it came to the front.
+            for (int n = 0; n < 4 && !held(); n++) wait(50);
+            if (!held()) return true;
+            alt(); for (int n = 0; n < 12 && held(); n++) wait(50);
+            return !held();
+        }
+        static Rectangle Clip() { Box r; return GetClipCursor(out r) ? Rectangle.FromLTRB(r.Left, r.Top, r.Right, r.Bottom) : new Rectangle(0, 0, 9999, 9999); }
+        static void Alt() { keybd_event(0xA4, 0x38, 0, UIntPtr.Zero); Thread.Sleep(70); keybd_event(0xA4, 0x38, 2, UIntPtr.Zero); }
 
         /// <summary>Nobody types, drags or moves the mouse at this moment.</summary>
         public static bool Quiet()
@@ -199,7 +224,7 @@ namespace Cultivation
                 if (exact) aside = Aside(h);
                 if (!Front(h) || !GetCursorPos(out old)) return false;
                 moved = true;
-                Thread.Sleep(80);
+                if (!Loose(Clip, Alt, Thread.Sleep) || !wanted()) return false;
                 done = work();
             }
             finally

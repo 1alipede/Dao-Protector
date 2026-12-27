@@ -986,6 +986,40 @@ class WatchTest
         g = new Pouch(1); w = g.Weed(r, null); Is(w != null && w.Page == null && g.At == "play", true, "it cannot be read: closed again"); for (int n = 2; n < 9; n += 3) { g = new Pouch(1); g.Stop = n; Is(g.Weed(r, page(1, 0, new[] { 5.0 })), null, "the user comes back at press " + n); Is(g.Presses <= n + 1, true, "nothing is pressed after that"); }
     }
 
+    /// <summary>The pause: by hand, and by walking.</summary>
+    static void Pauses()
+    {
+        DateTime d = new DateTime(2026, 1, 1, 8, 0, 0); Pause p = new Pause(); Is(p.On(d), false, "off at first"); Is(p.Minutes, 5, "five minutes at first"); p.Start(d); Is(p.On(d.AddSeconds(299)), true, "on"); Is(p.Until(d), d.AddMinutes(5), "until when"); Is(p.On(d.AddMinutes(5)), false, "over by itself"); Is(p.Until(d.AddMinutes(5)), null, "then there is no end");
+        p.Start(d); p.End(); Is(p.On(d), false, "ended by hand"); p.Minutes = 99; Is(p.Minutes, 15, "at most"); p.Minutes = 0; Is(p.Minutes, 1, "at least"); p.Minutes = 3;
+        p.Walk(d, true); Is(p.On(d), false, "one short key is no walk"); p.Walk(d.AddSeconds(.25), true); Is(p.On(d.AddSeconds(.25)), false, "still short"); p.Walk(d.AddSeconds(.5), true); Is(p.On(d.AddSeconds(.5)), true, "half a second is a walk"); Is(p.Walked, true, "and it knows why");
+        p.Walk(d.AddSeconds(60), true); p.Walk(d.AddSeconds(60.25), false); Is(p.Until(d.AddSeconds(61)), d.AddSeconds(180.5), "a short key does not make it longer"); p.Walk(d.AddSeconds(70), true); p.Walk(d.AddSeconds(70.5), true); p.Walk(d.AddSeconds(71), true); Is(p.Until(d.AddSeconds(71)), d.AddSeconds(251), "it counts from the last step");
+        p.End(); p.Walk(d.AddSeconds(71.5), true); Is(p.On(d.AddSeconds(71.5)), false, "ended by hand while walking: not at once again"); p.Walk(d.AddSeconds(72), true); Is(p.On(d.AddSeconds(72)), true, "but when it goes on");
+        p.End(); p.Walk(d.AddSeconds(80), false); p.Minutes = 15; p.Start(d.AddSeconds(80)); p.Minutes = 1; p.Walk(d.AddSeconds(90), true); p.Walk(d.AddSeconds(91), true); Is(p.Until(d.AddSeconds(91)), d.AddSeconds(980), "walking never makes a longer pause short"); p.End(); p.Start(d); Is(p.On(d.AddHours(-2)), false, "the clock was set back: not for hours"); Is(p.Walked, false, "started by hand");
+        // Two looks more than a second apart are not one long step.
+        p = new Pause(); p.Walk(d, true); p.Walk(d.AddSeconds(5), true); Is(p.On(d.AddSeconds(5)), false, "two short steps far apart");
+
+        // The signs on the page Watch.
+        Func<string, double?, Boost> b = (name, minutes) => new Boost { Name = name, About = "", Left = minutes == null ? (TimeSpan?)null : TimeSpan.FromMinutes(minutes.Value) }; Signs s = new Signs(); Func<DateTime, string, string> on = (at, kind) => string.Join(" ", s.On(at, kind).Select(x => x == null ? "?" : x.Value ? "on" : "off"));
+        Is(on(d, "Qi"), "? ? ? ?", "nothing is known at first"); Is(s.Pill(d, "Qi"), null, "nor a pill"); s.Read(d, new[] { b("Server 2x Qi", 10), b("Mandate of Heaven", 600), b("Sect Territory", null), new Boost { Name = "Refined Qi Pill", About = "10x Qi gain", Left = TimeSpan.FromHours(2) }, new Boost { Name = "Refined Body Pill", About = "9x Physique gain", Paused = true } });
+        Is(on(d, "Qi"), "on off on on", "what is on the list"); Is(on(d, "Physique"), "off off on on", "for the other training"); Is(on(d.AddMinutes(11), "Qi"), "off off on on", "one has run out since then"); Is(on(d, null), "? ? ? ?", "nobody knows what is trained"); Is(on(d.AddHours(4), "Qi"), "? ? ? ?", "too long ago");
+        Is(s.Pill(d.AddMinutes(30), "Qi"), TimeSpan.FromMinutes(90), "the pill"); Is(s.Pill(d, "Physique"), null, "a paused one does not run"); Is(s.Pill(d.AddHours(2), "Qi"), null, "it has run out"); s.Took(d, "Qi", Pouch.Runs(10, 232)); Is(s.Pill(d.AddMinutes(2), "Qi"), TimeSpan.FromMinutes(230), "a new pill"); s.Took(d, "Qi", Pouch.Runs(10, 232, true)); Is(s.Pill(d, "Qi"), null, "paused"); s.Took(d, "Qi", new Running()); Is(s.Pill(d, "Qi"), null, "none");
+
+        // The game holds the mouse at one point (Alt does that there), so no press would reach a button.
+        int taps = 0, waits = 0; Rectangle free = new Rectangle(0, 0, 1920, 1080), one = new Rectangle(300, 300, 1, 1); Rectangle now = free; Func<bool, bool> loose = helps => Mouse.Loose(() => now, () => { taps++; if (helps) now = free; }, ms => waits += ms);
+        Is(loose(true) && taps == 0, true, "a free mouse: no key"); now = one; Is(loose(true), true, "it lets go"); Is(taps, 1, "one press of Alt"); taps = 0; now = one; Is(loose(false), false, "it does not help"); Is(taps, 1, "and is not tried for ever"); Is(waits < 3000, true, "it does not take long");
+    }
+    /// <summary>The watch in a pretend game while it is paused.</summary>
+    static void Rests()
+    {
+        int alerts = 0, presses = 0; Watcher w = null;
+        using (Process game = Play(6, 60, "bar idle")) using (w = new Watcher(Game, (to, body, shot) => { alerts++; return null; }, (h, ok) => true, (h, p, ok) => { presses++; return true; }) { Link = "x", Seconds = 6 })
+        {
+            w.KeepAwake(true, 10); w.PauseFor = 1; w.On = true; Until(6, () => Now(w).Kind == "Qi"); Is(w.PausedUntil, null, "not paused"); w.Paused = true; Is(w.PausedUntil != null, true, "paused"); Until(4, () => Now(w).Paused); Is(Now(w).Text, "Paused.", "says so"); Is(Now(w).Alarm, false, "no alarm");
+            Thread.Sleep(14000); Is(alerts, 0, "no alert although the gains stopped"); Is(presses, 0, "and nothing is pressed"); w.Paused = false; Is(w.PausedUntil, null, "over"); Until(3, () => !Now(w).Paused); Is(Until(25, () => presses > 0), true, "then it goes back to training (this waits for a quiet moment)"); Is(alerts <= 1, true, "at most the usual alert");
+            w.Paused = true; w.On = false; w.On = true; Is(w.PausedUntil, null, "a new session is not paused"); w.On = false; if (!game.HasExited) game.Kill(); game.WaitForExit();
+        }
+    }
+
     /// <summary>The watch itself takes the pills, in a pretend window that shows Qi gains.</summary>
     static void Feeds()
     {
@@ -1051,7 +1085,7 @@ class WatchTest
         else if (a[0] == "opens") Opens();
         else if (a[0] == "lost") Lost();
         else if (a[0] == "links") Links();
-        else if (a[0] == "water") Water(a[0], 9); else if (a[0] == "snow") Water(a[0], 17); else if (a[0] == "feeds") Feeds(); else if (a[0] == "gardens") Gardens(); else if (a[0].StartsWith("scale")) Scales(int.Parse(a[0].Substring(5))); else if (a[0].StartsWith("pouch")) Pouches(a[0].Substring(5)); else if (a[0].StartsWith("trips")) Trips(a[0] == "trips" ? 0 : int.Parse(a[0].Substring(5)) / 100.0); else if (a[0] == "cards") Cards(); else if (a[0] == "plans") Plans();
+        else if (a[0] == "water") Water(a[0], 9); else if (a[0] == "snow") Water(a[0], 17); else if (a[0] == "feeds") Feeds(); else if (a[0] == "gardens") Gardens(); else if (a[0] == "pauses") Pauses(); else if (a[0] == "rests") Rests(); else if (a[0].StartsWith("scale")) Scales(int.Parse(a[0].Substring(5))); else if (a[0].StartsWith("pouch")) Pouches(a[0].Substring(5)); else if (a[0].StartsWith("trips")) Trips(a[0] == "trips" ? 0 : int.Parse(a[0].Substring(5)) / 100.0); else if (a[0] == "cards") Cards(); else if (a[0] == "plans") Plans();
         else if (a[0] == "brews") Brews();
         else if (a[0] == "refused")
         {

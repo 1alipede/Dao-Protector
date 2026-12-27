@@ -162,6 +162,8 @@ namespace Cultivation
         public List<string> Missing = new List<string>(); public bool Held, Back;
         /// <summary>The list of the boosts could not be read, so nothing was changed.</summary>
         public bool Unread;
+        /// <summary>The whole list of the boosts, when it was read in this visit, or null.</summary>
+        public Boost[] All;
         /// <summary>Only the boosts were looked at, and all is as it should be.</summary>
         public bool Glanced;
         /// <summary>When the boosts have to be looked at again.</summary>

@@ -120,11 +120,13 @@ namespace Cultivation
         /// <summary>The next click against the idle kick, or null when that is off.</summary>
         public DateTime? NextClick;
         public bool ClickFails;
-        /// <summary>Alchemy is on, so a missing gain does not count. False when something is wrong anyway: the game is hidden, closed or disconnected.</summary>
+        /// <summary>The user paused the watch, or plays.</summary>
+        public bool Paused;
+        /// <summary>Alchemy is on or it is paused, so a missing gain does not count. False when something is wrong anyway: the game is hidden, closed or disconnected.</summary>
         public bool Held;
         /// <summary>The game cannot be seen at all. The window shows that at once, although the alert waits.</summary>
         public bool Hidden { get { return View == View.Minimized || View == View.Closed; } }
-        public bool Alarm { get { return Alerted || Hidden; } }
+        public bool Alarm { get { return !Paused && (Alerted || Hidden); } }
         public State With(string text) { State s = (State)MemberwiseClone(); s.Text = text; return s; }
     }
 
@@ -154,6 +156,9 @@ namespace Cultivation
         public Taker Take;
         public Herbs Garden = new Herbs();
         public Gardener Look;
+        public readonly Pause Pause = new Pause();
+        /// <summary>The boosts for the window. They outlive a session too.</summary>
+        public Signs Signs = new Signs();
         /// <summary>Why the newest status card did not arrive, or null.</summary>
         volatile string uncarded;
         int stops, restarts;
@@ -180,7 +185,14 @@ namespace Cultivation
 
         public void Start() { new Thread(Run) { IsBackground = true, Name = "Watch" }.Start(); }
         public void Stop() { stop.Set(); }
+        /// <summary>A second between two looks. Meanwhile it looks for steps, because half a second of walking counts. False after Stop.</summary>
+        bool Next()
+        {
+            for (int n = 0; n < 4; n++) { if (stop.WaitOne(250)) return false; Pause.Walk(DateTime.Now, Mouse.Walks(GameWindow.Find(process)) && !Brewing()); }
+            return true;
+        }
         bool Stopped { get { return stop.WaitOne(0); } }
+        bool Paused { get { return Pause.On(DateTime.Now); } }
 
         /// <summary>Where the alerts go. An alert that did not arrive yet goes to a new link at once.</summary>
         public void Reach(string link, string ping)
@@ -205,7 +217,7 @@ namespace Cultivation
                 Watch watch = new Watch(DateTime.Now, TimeSpan.FromSeconds(seconds));
                 LossCheck loss = new LossCheck();
                 Steady steady = new Steady();
-                int alerts = 0;
+                int alerts = 0; bool rested = false;
                 using (GameWindow game = new GameWindow(process))
                     do
                     {
@@ -246,10 +258,12 @@ namespace Cultivation
                         string lastGain = steady.Gain;
                         bool hidden = view == View.Minimized || view == View.Closed;
                         // Asked again, because alchemy can start during the look.
-                        bool held = !hidden && !loss.Sure && (alchemy || Alchemy());
+                        bool paused = Pause.On(DateTime.Now), held = paused || !hidden && !loss.Sure && (alchemy || Alchemy());
+                        // What stopped meanwhile was no stop, and the way back to training begins anew.
+                        if (paused) ours = true; else if (rested) resume.Fresh(); rested = paused;
                         Alert alert = Alert.None;
                         if (!held) alert = watch.Look(DateTime.Now, view, loss.Sure);
-                        else if (!loss.Maybe) { if (watch.Alerted) Forget(); watch.Hold(DateTime.Now); }
+                        else if (paused || !loss.Maybe) { if (watch.Alerted) Forget(); watch.Hold(DateTime.Now); }
                         if (alert != Alert.None && alert != Alert.Back) { alerts++; if (!stopped) { stopped = true; stops++; } }
                         if (alert != Alert.None)
                         {
@@ -260,18 +274,18 @@ namespace Cultivation
                         if (looked && !held && !lost && !loss.Sure) back = Return(square, place, steady.Kind, watch.Since);
                         int quiet = (int)(DateTime.Now - watch.Since).TotalSeconds;
                         string alertText = held ? null : AboutAlert(watch.Alerted);
-                        string text = held ? "Paused while alchemy is on." : trouble != null ? trouble : view == View.Closed ? "Roblox is not open." : view == View.Minimized ? "Roblox is minimized. Open its window."
+                        string text = paused ? (Pause.Walked ? "You are walking, so it is paused." : "Paused.") : held ? "Paused while alchemy is on." : trouble != null ? trouble : view == View.Closed ? "Roblox is not open." : view == View.Minimized ? "Roblox is minimized. Open its window."
                             : seen != null || lastGain != null && DateTime.Now - watch.LastGain < TimeSpan.FromSeconds(5) ? (lastGain == null ? "Cultivating." : "Cultivating: " + lastGain)
                             : loss.Sure ? "Roblox lost its connection." : watch.Alerted ? "Not cultivating." : "No gain seen for " + quiet + " seconds.";
                         // There is room for two sentences.
                         if (back != null && (alertText == null || alertText == "Alert sent.")) text += " " + back;
                         if (back == null) back = uncarded;
                         State state = new State { Text = alertText == null ? text : text + " " + alertText, Good = !held && !hidden && !loss.Sure && quiet < 5 && alertText == null, View = view, Gain = lastGain, Kind = steady.Kind,
-                            LastGain = watch.Since, Alerted = watch.Alerted && !held, Alerts = alerts, Seen = seen != null, NextClick = Afk.Next, ClickFails = Afk.Fails, Held = held };
+                            LastGain = watch.Since, Alerted = watch.Alerted && !held, Alerts = alerts, Seen = seen != null, NextClick = Afk.Next, ClickFails = Afk.Fails, Held = held, Paused = paused };
                         tell(state);
                         DateTime? next; if (Goal != "" && Garden.Ring(DateTime.Now, out next)) Tell(who => Notice.Ripe(next, who), null, 20);
                         // A pill runs out whether one trains or not, so only a gain just now counts as training.
-                        string trains = view == View.Gain && !alchemy ? steady.Kind : null;
+                        string trains = view == View.Gain && !alchemy && !paused ? steady.Kind : null; bool free = !paused && !alchemy && view != View.Closed && !lost && !loss.Sure;
                         if (Pills.Due(DateTime.Now, trains, Mouse.Quiet()))
                         {
                             IntPtr h = GameWindow.Find(process);
@@ -282,7 +296,7 @@ namespace Cultivation
                                 if (!watch.Alerted) watch.Hold(DateTime.Now);
                             }
                         }
-                        else if (!alchemy && view != View.Closed && !lost && !loss.Sure && Goal != "" && Garden.Due(DateTime.Now, Mouse.Quiet()))
+                        else if (free && Goal != "" && Garden.Due(DateTime.Now, Mouse.Quiet()))
                         {
                             IntPtr h = GameWindow.Find(process);
                             if (h != IntPtr.Zero && !Brewing() && !Alchemy())
@@ -292,7 +306,7 @@ namespace Cultivation
                                 if (!watch.Alerted) watch.Hold(DateTime.Now);
                             }
                         }
-                        else if (!alchemy && view != View.Closed && !lost && !loss.Sure && Goal != "" && Clock.Due(DateTime.Now, Mouse.Quiet()))
+                        else if (free && Goal != "" && Clock.Due(DateTime.Now, Mouse.Quiet()))
                         {
                             IntPtr h = GameWindow.Find(process);
                             if (h != IntPtr.Zero && !Brewing() && !Alchemy())
@@ -303,7 +317,7 @@ namespace Cultivation
                                 if (!watch.Alerted) watch.Hold(DateTime.Now);
                             }
                         }
-                    } while (!stop.WaitOne(1000));
+                    } while (Next());
             }
             catch (Exception e) { tell(new State { Text = "Stopped: " + e.Message, View = View.Closed }); }
             finally { if (last != null) last.Dispose(); }
@@ -316,11 +330,11 @@ namespace Cultivation
         {
             PillVisit v;
             visit.Begin(h, Mouse.InFront());
-            try { v = Take(h, look, reader, () => !Stopped && !Brewing() && !Alchemy() && Pills.On, kind, Pills.Plan(kind, DateTime.Now)); }
+            try { v = Take(h, look, reader, () => !Stopped && !Paused && !Brewing() && !Alchemy() && Pills.On, kind, Pills.Plan(kind, DateTime.Now)); }
             finally { visit.End(DateTime.Now); visit.On(DateTime.Now, Mouse.InFront); }
             ours = true;
             if (v == null) { Pills.Later(DateTime.Now, kind); return; }
-            Pills.Done(DateTime.Now, kind, v); Afk.Used(DateTime.Now);
+            Pills.Done(DateTime.Now, kind, v); Afk.Used(DateTime.Now); if (v.All != null) Signs.Read(DateTime.Now, v.All); if (v.Now != null) Signs.Took(DateTime.Now, kind, v.Now);
             bool told = Pills.Known(kind, v);
             if (Notice.Pills(kind, v, told, "") != null) Tell(who => Notice.Pills(kind, v, told, who), null, 20);
         }
@@ -330,7 +344,7 @@ namespace Cultivation
         {
             GardenVisit v;
             visit.Begin(h, Mouse.InFront());
-            try { v = Look(h, look, reader, () => !Stopped && !Brewing() && !Alchemy() && Garden.On); }
+            try { v = Look(h, look, reader, () => !Stopped && !Paused && !Brewing() && !Alchemy() && Garden.On); }
             finally { visit.End(DateTime.Now); visit.On(DateTime.Now, Mouse.InFront); }
             ours = true;
             if (v == null) { Garden.Later(DateTime.Now); return; }
@@ -355,11 +369,11 @@ namespace Cultivation
         {
             Trip t; Shot shot = null;
             visit.Begin(h, Mouse.InFront());
-            try { t = trip(h, look, reader, () => !Stopped && !Brewing() && !Alchemy()); }
+            try { t = trip(h, look, reader, () => !Stopped && !Paused && !Brewing() && !Alchemy()); }
             finally { visit.End(DateTime.Now); visit.On(DateTime.Now, Mouse.InFront); }
             ours = true;
             if (t == null) { Clock.Later(DateTime.Now); return; }
-            Clock.Done(DateTime.Now); Afk.Used(DateTime.Now); r.Boosts = t.Boosts; r.Garden = Garden.About(DateTime.Now);
+            Clock.Done(DateTime.Now); Afk.Used(DateTime.Now); r.Boosts = t.Boosts; if (t.Whole && t.Boosts != null) Signs.Read(DateTime.Now, t.Boosts); r.Garden = Garden.About(DateTime.Now);
             if (t.Stats != null) using (t.Stats) shot = Picture(t.Stats, null);
             string body = ReportCard.Body(r, DateTime.Now);
             Tell(who => body, shot, 4);
@@ -402,7 +416,7 @@ namespace Cultivation
             {
                 bool done;
                 visit.Begin(h, Mouse.InFront());
-                try { done = press(h, at, () => !Stopped && !Brewing() && !Alchemy()); }
+                try { done = press(h, at, () => !Stopped && !Paused && !Brewing() && !Alchemy()); }
                 finally { visit.End(DateTime.Now); visit.On(DateTime.Now, Mouse.InFront); }
                 resume.Tried(DateTime.Now);
                 if (done) { Afk.Used(DateTime.Now); if (!stopped && !ours) stops++; if (!ours) stopped = pressed = true; }

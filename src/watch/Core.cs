@@ -131,6 +131,8 @@ namespace Cultivation
         public bool Over { get { return Tries >= Most; } }
         public void Gained() { Tries = 0; next = DateTime.MinValue; due = DateTime.MaxValue; }
         public void Played(DateTime now) { played = now; }
+        /// <summary>After a pause it begins anew.</summary>
+        public void Fresh() { Tries = 0; next = DateTime.MinValue; due = DateTime.MaxValue; }
         /// <summary>The gains need a moment to come. After three quick tries, one a minute.</summary>
         public void Tried(DateTime now) { Tries++; next = now.AddSeconds(Tries < 3 ? 10 : 60); due = DateTime.MaxValue; }
         /// <summary>`last`: the last gain. `quiet`: nobody uses the mouse or the keyboard. It waits for that, but not for ever.</summary>
