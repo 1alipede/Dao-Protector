@@ -8,7 +8,7 @@
 ![C#](https://img.shields.io/badge/C%23-.NET%20Framework%204-FFD262?style=flat-square&labelColor=090D0E)
 ![Dependencies](https://img.shields.io/badge/dependencies-none-EAF2EE?style=flat-square&labelColor=090D0E)
 
-[**Download 1.1.0**](https://github.com/1alipede/Dao-Protector/releases/latest) · [**Try 1.2.0 Beta**](https://github.com/1alipede/Dao-Protector/releases/tag/v1.2.0-beta) · [Quick Start](#quick-start) · [Cultivation](#cultivation) · [Alchemy](#alchemy) · [Macro](#macro) · [Working Together](#working-together) · [Discord](#discord) · [Frame Rate and Ping](#frame-rate-and-ping) · [Privacy](#privacy-and-safety) · [Build](#build-from-source)
+[**Download 1.1.0**](https://github.com/1alipede/Dao-Protector/releases/latest) · [**Try 1.2.1 Beta**](https://github.com/1alipede/Dao-Protector/releases/tag/v1.2.1-beta) · [Quick Start](#quick-start) · [Cultivation](#cultivation) · [Alchemy](#alchemy) · [Macro](#macro) · [Working Together](#working-together) · [Discord](#discord) · [Frame Rate and Ping](#frame-rate-and-ping) · [Privacy](#privacy-and-safety) · [Build](#build-from-source)
 
 <img src="docs/preview.gif" alt="The window while it watches the training and plays a brew" width="352">
 
@@ -22,7 +22,7 @@ A **Dao Protector** (护道者) is the one who stands guard while someone else c
 > Roblox or the game may not allow macros or automatic clicking. Check the rules first. You use this at your own risk.
 
 > [!IMPORTANT]
-> **1.2.0 is a beta, and this page describes it.** Alchemy still needs work: on the fast rings of high grades, a ring can come out Good instead of Perfect. Make a cheap pill first, and keep good herbs for later.
+> **1.2.1 is a beta, and this page describes it.** Alchemy still needs work: on the fast rings of high grades, a ring can come out Good instead of Perfect. Make a cheap pill first, and keep good herbs for later.
 >
 > Only the beta has Claim Rewards, Totals, Pause, Status Card, Auto Pills, Herb Timer, Back to Training and the small **i** signs. For the regular version, take [1.1.0](https://github.com/1alipede/Dao-Protector/releases/latest).
 
@@ -80,7 +80,7 @@ A **Dao Protector** (护道者) is the one who stands guard while someone else c
 > [!IMPORTANT]
 > Close Cultivation Watcher and Cauldron Keeper first. If one of them runs next to this app, you get double alerts and double key presses.
 
-1. Download [**1.1.0**](https://github.com/1alipede/Dao-Protector/releases/latest) or [**1.2.0 Beta**](https://github.com/1alipede/Dao-Protector/releases/tag/v1.2.0-beta) and put it in a folder of its own. There is nothing to install.
+1. Download [**1.1.0**](https://github.com/1alipede/Dao-Protector/releases/latest) or [**1.2.1 Beta**](https://github.com/1alipede/Dao-Protector/releases/tag/v1.2.1-beta) and put it in a folder of its own. There is nothing to install.
 2. For messages on your phone, [create a webhook](#create-a-webhook) in Discord and paste its link into **Webhook** on the **Discord** page. To be pinged, also enter [your Discord ID](#get-your-discord-id) into **ID to Ping**.
 3. **To watch your training:** start Roblox and begin to train. Choose **Cultivation** at the top of the app and press **Start**.
 4. **To brew:** go to the cauldron. Choose **Alchemy** at the top of the app, then **Minigame Only** or **Repeat**. Press **F6** or **Start**, then start the brew in the game. Press **F6** again to stop.
@@ -92,7 +92,7 @@ A **Dao Protector** (护道者) is the one who stands guard while someone else c
 The app is not signed, so Windows may show a warning when you open it for the first time.
 
 > [!WARNING]
-> **Some antivirus programs flag this app**, among them BitDefender. Microsoft Defender flags 1.1.0 (`Trojan:Win32/Wacatac.C!ml`), but found nothing in 1.2.0 Beta. So Windows may block or delete the download. This looks like a false alarm. [Why, and what you can do](#why-antivirus-programs-flag-it).
+> **Some antivirus programs flag this app**, among them BitDefender. Microsoft Defender flags 1.1.0 (`Trojan:Win32/Wacatac.C!ml`), but found nothing in 1.2.1 Beta. So Windows may block or delete the download. This looks like a false alarm. [Why, and what you can do](#why-antivirus-programs-flag-it).
 
 ## The Window
 
@@ -497,7 +497,7 @@ For the best result:
 
 ## Why Antivirus Programs Flag It
 
-On VirusTotal, 9 of 70 engines flag version **1.2.0 Beta**. The other 61 detected nothing, including Microsoft, Kaspersky, ESET, Malwarebytes, Avast and Sophos. Scanned on December 27, 2026.
+On VirusTotal, 10 of 67 engines flag version **1.2.1 Beta**. The other 57 detected nothing, including Microsoft, Kaspersky, ESET, Malwarebytes, Avast and Sophos. Scanned on December 27, 2026.
 
 | Engine | Label |
 |---|---|
@@ -506,19 +506,20 @@ On VirusTotal, 9 of 70 engines flag version **1.2.0 Beta**. The other 61 detecte
 | Arcabit | `IL:Trojan.MSILZilla.D43B76` |
 | CTX | `Exe.trojan.msilzilla` |
 | SecureAge | `Malicious` |
+| Bkav Pro | `W32.Malware.398D9F19` |
 
-Version 1.1.0 was flagged by 10 of 68 on December 25, 2026: the same ones, and Microsoft with `Trojan:Win32/Wacatac.C!ml`.
+Version 1.1.0 was flagged by 10 of 68 on December 25, 2026: the same ones without Bkav Pro, and Microsoft with `Trojan:Win32/Wacatac.C!ml`.
 
 **Why this looks like a false alarm**
 
-- Eight of the nine give almost the same label. Several of these programs use the engine of BitDefender, so this is mostly one opinion that is counted many times.
+- Eight of the ten give almost the same label. Several of these programs use the engine of BitDefender, so this is mostly one opinion that is counted many times.
 - The `ml` in the label of Microsoft for 1.1.0 stands for machine learning: a model rated the file as suspicious. It is not a match with a known virus.
 - `MSIL` is the kind of code that every C# program is made of. The label names a broad family, not something that this app does.
 - The app is new and not signed. It also takes pictures of a window, sends them to Discord, presses keys and clicks, and records them for a macro. Harmful programs do such things too. Here they are the features of the app, and they only do what this page describes.
 
 ### What VirusTotal Lists Under Behavior
 
-The [Behavior](https://www.virustotal.com/gui/file/b7615253b546724e71a2d7a70d616b513d26de6f229fdd202b9a74cc883aea75/behavior) page lists what a program is able to do, and describes it as if every program were harmful. On December 27, 2026, the entries for 1.1.2 Beta had the levels "info", "low" and "medium". Those for 1.2.0 Beta had only "info" then, because its sandboxes had just started, so more can follow. This is what the ones that sound bad mean here:
+The [Behavior](https://www.virustotal.com/gui/file/ae68d5e07d09f382ca24481c7e93c1d6beaa65bb101c80a76e2332cdf2d4d3ce/behavior) page lists what a program is able to do, and describes it as if every program were harmful. On December 27, 2026, the entries for 1.1.2 Beta had the levels "info", "low" and "medium". For 1.2.1 Beta more can follow, because its sandboxes had just started. This is what the ones that sound bad mean here:
 
 | VirusTotal says | What it is in this app |
 |---|---|
@@ -551,6 +552,7 @@ Only files with these SHA-256 values are the original:
 
 | Version | SHA-256 | Report |
 |---|---|---|
+| **1.2.1 Beta** | `ae68d5e07d09f382ca24481c7e93c1d6beaa65bb101c80a76e2332cdf2d4d3ce` | [VirusTotal](https://www.virustotal.com/gui/file/ae68d5e07d09f382ca24481c7e93c1d6beaa65bb101c80a76e2332cdf2d4d3ce) |
 | **1.2.0 Beta** | `b7615253b546724e71a2d7a70d616b513d26de6f229fdd202b9a74cc883aea75` | [VirusTotal](https://www.virustotal.com/gui/file/b7615253b546724e71a2d7a70d616b513d26de6f229fdd202b9a74cc883aea75) |
 | **1.1.2 Beta** | `bc4ca9a3722db92e471a8de4c995cf812bc284a011494bc0637d44da8244567b` | [VirusTotal](https://www.virustotal.com/gui/file/bc4ca9a3722db92e471a8de4c995cf812bc284a011494bc0637d44da8244567b) |
 | **1.1.1 Beta** | `e57dd638c38ce0818044044a69387b78104df1638875d4a769ce5fbe1bf0d366` | [VirusTotal](https://www.virustotal.com/gui/file/e57dd638c38ce0818044044a69387b78104df1638875d4a769ce5fbe1bf0d366) |
@@ -563,7 +565,7 @@ Only files with these SHA-256 values are the original:
 - Windows needs English to read the text of the game. If it is missing, add it under **Settings > Time & language > Language**.
 - The **UI Scale** of the game can be anything from **80% to 120%**, and **Dialogue Text Size** any value. Below 80% the letters get so small that the app can leave out boosts, and Auto Pills then rests when it cannot read the whole list. For alchemy, 100% is the safest.
 - For alchemy, keep the rings, the fire bar and the result free of other windows. That part sees only what is on the screen.
-- An open menu or a boss fight with bright effects can hide the gains and cause an alert.
+- An open menu or a boss fight with bright effects can hide the gains and cause an alert. What the app itself has opened, it closes again.
 - With the camera far away the letters are tiny, and the app misses many of the gains.
 - A gain, or the name or multiplier of a pill, can be wrong or missing, because it is read from a picture.
 - The pill counts start over with each run.
