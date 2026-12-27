@@ -152,8 +152,8 @@ class BladeLook : Look
     /// <summary>The settings: only the scabbard, nobody holds the sword.</summary>
     public override void Setup(Graphics g, Scene s)
     {
-        const float cy = 741, m = 190; Soft(g, s, new RectangleF(0, 640, 440, 98), Color.Black, (x, y) => { float a = Lengthwise(x, y, cy), t = Across(x, y, cy); return .6 * Fall((t - 8) / 8) * (1 - Fall((t - 34) / 9)) * (1 - Fall((a - m) / 8)); });
-        Art.Put(g, Case(s, "steel", cy, m, "scabbard-", -335, -22, 350, 178), casedAt.X, casedAt.Y, .62f);
+        const float cy = 776, m = 190; Soft(g, s, new RectangleF(0, 640, 440, 98), Color.Black, (x, y) => { float a = Lengthwise(x, y, cy), t = Across(x, y, cy); return .6 * Fall((t - 8) / 8) * (1 - Fall((t - 34) / 9)) * (1 - Fall((a - m) / 8)); });
+        Art.Put(g, Case(s, "steel", cy, m, "scabbard-", -335, -22, 350, 178), casedAt.X, casedAt.Y, .4f);
         GraphicsState was = g.Save(); Turned(g, cy); using (SolidBrush b = new SolidBrush(Hex(0x06080b))) using (Pen p = new Pen(Hex(0x67727b), 1)) { g.FillEllipse(b, m - 4, -18, 8, 36); g.DrawEllipse(p, m - 4, -18, 8, 36); } g.Restore(was);
     }
 

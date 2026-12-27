@@ -16,7 +16,7 @@ class IncenseLook : Look
     public IncenseLook() : base("Incense")
     {
         Small = "font-incense.ttf"; Large = "font-incense-large.ttf"; Size = 1.13f; LargeSize = 1.2f; Corner = 13; Knob = 38; TitleSize = 11.6f; TitleGap = 3;
-        Modes = new[] { new RectangleF(7, 46, 106, 40), new RectangleF(114, 46, 88, 40), new RectangleF(202, 46, 74, 40) }; ModeSize = 14.6f;
+        Modes = new[] { new RectangleF(22, 46, 104, 40), new RectangleF(128, 46, 84, 40), new RectangleF(214, 46, 78, 40) }; ModeSide = new float[3]; ModeSize = 14.6f;
         Stage = new RectangleF(284, 44, 156, 433); Words = new RectangleF(21, 118, 258, 116); WordSide = 0; WordSize = 56;
         Note = new RectangleF(22, 254, 254, 84); NoteSide = 0; NoteSize = 17; Tabs = 491; TabSize = 14;
         Facts = new[] { Spot.Below(22, 384, 0, 80), Spot.Below(105, 384, 0, 82), Spot.Below(196, 384, 0, 86) };

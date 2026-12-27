@@ -174,7 +174,8 @@ class GlowButton : Button
             Art.Put(g, Art.Of((sign ? Sign == Sign.Stop ? "stop" : Sign == Sign.Dot ? "record" : "start" : Stamp) + (Strong ? 1 : 0), side, side, c), 0, (Height - side) / 2 + low, left);
             if (sign) { if (Focused) using (Pen p = new Pen(Ink.Fade(Ink.Text, .7), 1.2f * k)) g.DrawRectangle(p, k, k, Width - 2 * k, Height - 2 * k); return; }
             string say = Text.StartsWith("Resume ") ? "Resume" : Text; float x = 75 * k; using (Font f = Ink.Font((say.Length < 8 ? 19 : 16.5f) * k)) Ink.Spaced(g, say, f, Ink.Fade(Ink.Text, left), x, Ink.Middle(f, Height * .4f + low), 0, 0);
-            using (Font f = Ink.Font(12 * k)) Ink.Spaced(g, Below, f, Ink.Fade(Ink.Dim, left), x, Ink.Middle(f, Height * .7f + low), 0, 0);
+            float fine = 12; for (; fine > 9; fine -= .5f) using (Font f = Ink.Font(fine * k)) if (Ink.Wide(g, Below, f, 0) <= Width - x - 2 * k) break;
+            using (Font f = Ink.Font(fine * k)) if (Ink.Wide(g, Below, f, 0) <= Width - x) Ink.Spaced(g, Below, f, Ink.Fade(Ink.Dim, left), x, Ink.Middle(f, Height * .7f + low), 0, 0); else Ink.Dots(g, Below, fine * k, false, Ink.Fade(Ink.Dim, left), new RectangleF(x, Height * .7f + low - 9 * k, Width - x, 18 * k));
             if (Focused && ShowFocusCues) Art.Put(g, Art.Of("under", (int)(80 * k), (int)(8 * k), Ink.Text), (int)x, (int)(Height * .83f));
             return;
         }
@@ -200,7 +201,7 @@ class GlowButton : Button
             using (Font f = Ink.Font(16.5f * k)) using (Font s = Ink.Font(11.5f * k))
             {
                 string say = Text, hot = Key; if (say.StartsWith("Resume ")) { hot = say.Substring(7); say = "Resume"; }
-                float wide = Ink.Wide(g, say, f, 0), more = hot == "" ? 0 : Ink.Wide(g, hot, s, 0), gap = 7 * k; bool beside = wide + gap + more < Width - 18 * k;
+                float wide = Ink.Wide(g, say, f, 0), more = hot == "" ? 0 : Ink.Wide(g, hot, s, 0), gap = 7 * k; bool beside = wide + gap + more < Width - 44 * k;
                 // A long key stands below the word.
                 float x = (Width - wide - (more > 0 && beside ? gap + more : 0)) / 2, y = Height / 2f - (more > 0 && !beside ? 7 * k : 0);
                 Ink.Spaced(g, say, f, word, x, Ink.Middle(f, y), 0, 0);

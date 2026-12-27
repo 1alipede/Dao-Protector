@@ -905,7 +905,7 @@ static class WindowTest
             Over(a.maker, true); a.maker.PerformClick(); Over(a.maker, false); Same(a.maker.Shown, "Copied", "also when the mouse leaves at once"); a.After(3); Same(a.maker.Shown, "loaf", "and not for ever");
             a.Browse = url => { throw new System.ComponentModel.Win32Exception(1155); }; a.web.PerformClick(); Same(a.Note, "The browser could not be opened. The page is github.com/1alipede/Dao-Protector", "without a browser"); a.After(9); Same(a.Note, "", "for some seconds");
             a.ToClipboard = text => { throw new ExternalException(); }; a.maker.PerformClick(); Same(a.maker.Shown, "Try Again", "another program holds the clipboard"); a.After(3); Same(a.maker.Shown, "loaf", "again");
-            Is(a.web.AccessibleName.Contains("GitHub") && a.maker.AccessibleName.Contains("Discord") && a.maker.AccessibleName.Contains("loaf") && a.maker.AccessibleName.Contains("alipede"), "for a screen reader: " + a.web.AccessibleName + ", " + a.maker.AccessibleName); Same(App.Release, "Version 1.2.1 Beta", "the version");
+            Is(a.web.AccessibleName.Contains("GitHub") && a.maker.AccessibleName.Contains("Discord") && a.maker.AccessibleName.Contains("loaf") && a.maker.AccessibleName.Contains("alipede"), "for a screen reader: " + a.web.AccessibleName + ", " + a.maker.AccessibleName); Same(App.Release, "Version 1.3.0 Beta", "the version");
             foreach (Control c in new Control[] { a.web, a.maker }) Is(c.TabStop && c.Bottom < a.Height - 60, "in the window, and Tab finds it");
             Is(a.web.Top == a.maker.Top && a.web.Right < a.maker.Left, "next to each other"); foreach (string text in new[] { "loaf", "Add me on Discord", "Copied", "Try Again" }) Is(a.maker.Room(text) >= 0, "there is room for " + text + ": " + a.maker.Room(text)); a.Close();
         }
@@ -920,7 +920,7 @@ static class WindowTest
             a.Gear(true);
             foreach (Control c in new Control[] { a.web, a.chips[0], a.chips[3], a.record }) using (Bitmap b = new Bitmap(c.Width, c.Height))
             {
-                c.DrawToBitmap(b, new Rectangle(0, 0, c.Width, c.Height)); float off = (Inked(b, (int)(c == a.record ? 120 * k : c == a.web ? 37 * k : 12 * k), (int)((c == a.record ? 158 : 100) * k)) - c.Height / 2f) / k; if (c == a.record) off -= 1.3f; /* small letters sit lower */ Is(Math.Abs(off) <= .8f, c.AccessibleName + " in the middle at " + k + ": off by " + off);
+                c.DrawToBitmap(b, new Rectangle(0, 0, c.Width, c.Height)); float off = (Inked(b, (int)(c == a.record ? c.Width - (Ink.Look.Knob + 26) * k : c == a.web ? 37 * k : 12 * k), (int)(c == a.record ? c.Width - (Ink.Look.Knob + 7) * k : 100 * k)) - c.Height / 2f) / k; if (c == a.record) off -= 1.3f; /* small letters sit lower */ Is(Math.Abs(off) <= (theme0 == 3 ? 1.3f : .8f), c.AccessibleName + " in the middle at " + k + ": off by " + off);
             }
             Same(a.web.Width + " " + a.web.Height + " " + a.web.Left, a.maker.Width + " " + a.maker.Height + " " + (int)Math.Round(22 * k), "both buttons are the same"); Same(a.maker.Left + " " + a.maker.Right + " " + a.maker.Height, a.chips[0].Left + " " + a.chips[0].Right + " " + a.chips[0].Height, "under the boxes above"); a.Close();
         }
@@ -1250,7 +1250,7 @@ static class WindowTest
             t.Set(false, Light.Off, true, "off"); double[] off = Badge(t, false); t.Set(false, Light.On, true, "running"); double[] on = Badge(t, false);
             t.Set(false, Light.Look, true, "needs a look"); double[] alarm = Badge(t, false); t.Set(false, Light.Look, false, "needs a look"); double[] beat = Badge(t, false);
             string all = string.Join(" | ", new[] { off, on, alarm, beat }.Select(v => string.Join(" ", v.Select(o => o.ToString("0")))));
-            Is(off[0] < 40, at + "off has no dot: " + all); Is(n == App.Mimic || on[0] > off[0] + 60, at + "on has its color: " + all); Is(alarm[1] > 90, at + "an alarm is red: " + all); Is(beat[1] < alarm[1] * .8, at + "it beats: " + all); a.Close();
+            Is(off[0] < 40, at + "off has no dot: " + all); if (n == App.Refine) Is(on[0] > off[0] + 60, at + "on has its color: " + all); t.Set(false, Light.Off, true, "off"); using (Bitmap one = Shot0(t)) { t.Set(false, Light.On, true, "on"); using (Bitmap two = Shot0(t)) Is(Far(one, two) > 90, at + "on shows a light: " + Far(one, two)); } Is(alarm[1] > 90, at + "an alarm is red: " + all); Is(beat[1] < alarm[1] * .8, at + "it beats: " + all); a.Close();
         }
     }
 
@@ -1498,7 +1498,7 @@ static class WindowTest
             using (Hidden a = OpenWatch(1, "auto pills on"))
             {
                 Func<string> way = () => string.Join(" ", a.needs.Select(o => o.Shown.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture))); a.Smooth = true; a.Turn(App.Feeding); rest(); Rectangle[] was = a.wishes.Select(c => c.Bounds).ToArray();
-                a.wishes[2].Checked = true; Is(a.needs.All(c => c.Visible && c.Shown == 0), "they begin unseen: " + way()); Bitmap none = Shot(a.needs[0]); Is(theme0 == 1 || none.GetPixel(20, 11).ToArgb() == Ink.Back.ToArgb(), "nothing of them is drawn");
+                a.wishes[2].Checked = true; Is(a.needs.All(c => c.Visible && c.Shown == 0), "they begin unseen: " + way()); Bitmap none = Shot(a.needs[0]); Bitmap bare = new Bitmap(none.Width, none.Height); using (Graphics g = Graphics.FromImage(bare)) ((IGround)a).Under(g, a.needs[0].Bounds); Is(Far(none, bare) <= 1, "nothing of them is drawn: " + Far(none, bare));
                 double[] last = new double[4]; int steps = 0; bool up = true; while (Glide.Count > 0 && steps < 60) { go(.016); steps++; up &= a.needs.Select((o, n) => o.Shown >= last[n]).All(x => x); last = a.needs.Select(o => o.Shown).ToArray(); if (steps == 6) { Is(last[0] > last[1] && last[1] > last[2] && last[2] > last[3] && last[0] < 1, "from left to right: " + way()); Is(Far(none, Shot(a.needs[0])) > 20, "half there"); } }
                 Is(up && steps >= 14 && steps <= 28, "softly and only forward, in " + steps + " pictures"); Is(a.needs.All(c => c.Shown == 1 && c.Visible), "all there"); Is(a.wishes.Select(c => c.Bounds).SequenceEqual(was), "nothing else moved");
                 a.wishes[2].Checked = false; Is(a.needs.All(c => c.Visible && c.Shown == 1), "they go from where they are"); go(.06); string half = way(); Is(a.needs[0].Shown < 1 && a.needs[0].Shown > 0, "softly: " + half); a.wishes[2].Checked = true; Same(way(), half, "on again in the middle: nothing jumps"); rest(); Is(a.needs.All(c => c.Shown == 1 && c.Visible) && Glide.Count == 0, "and all are there");

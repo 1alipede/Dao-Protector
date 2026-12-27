@@ -237,8 +237,9 @@ public partial class App
         Color c = noteBad ? Ink.Warn : Ink.Text;
         Look o = Ink.Look; if (o.NoteSide == .5f || Setup)
         {
-            using (Font f = Ink.Font(Note.Length < 46 ? Setup ? 15.5f : o.NoteSize : 13.8f)) using (SolidBrush b = new SolidBrush(c))
-            using (StringFormat mid = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center, Trimming = StringTrimming.EllipsisWord }) g.DrawString(Note, f, b, r, mid);
+            // In the middle. Each sentence of its own has its rows.
+            float high = Note.Length < 46 ? Setup ? 15.5f : o.NoteSize : 13.8f; List<string> rows; for (; ; high -= .4f) using (Font f = Ink.Font(high)) { rows = Note.Split('\n').SelectMany(s => Rows0(g, s, f, r.Width)).ToList(); if (rows.Count * high * 1.3f <= r.Height + 2 || high < 11) break; }
+            float top = r.Y + (r.Height - rows.Count * high * 1.3f) / 2; using (Font f = Ink.Font(high)) foreach (string s in rows) { Ink.Spaced(g, s, f, c, r.X + r.Width / 2, Ink.Middle(f, top + high * .65f), 0, .5f); top += high * 1.3f; }
             return;
         }
         // At one side. The first sentence is large when it is short, and the others are quieter.
