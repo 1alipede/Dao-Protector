@@ -1238,7 +1238,7 @@ static class WindowTest
     /// <summary>The dot at the name of a mode: how strong its color is, and how much more red than green and blue it has. Both 0 to 255.</summary>
     static double[] Badge(ModeTab t, bool sign)
     {
-        double color = 0, red = 0; using (Bitmap b = Shot0(t)) for (int y = 0; y < b.Height * .8; y++) for (int x = sign ? 0 : Ink.Look.ModeSide == 0 ? b.Width * 2 / 5 : b.Width / 2; x < b.Width; x++) { Color c = b.GetPixel(x, y); color = Math.Max(color, Math.Max(c.R, Math.Max(c.G, c.B)) - Math.Min(c.R, Math.Min(c.G, c.B))); red = Math.Max(red, c.R - Math.Max(c.G, c.B)); }
+        double color = 0, red = 0; using (Bitmap b = Shot0(t)) for (int y = 0; y < b.Height * .8; y++) for (int x = sign ? 0 : Ink.Look.ModeSide[Array.IndexOf(((App)t.Parent).modes, t)] != .5f ? b.Width * 2 / 5 : b.Width / 2; x < b.Width; x++) { Color c = b.GetPixel(x, y); color = Math.Max(color, Math.Max(c.R, Math.Max(c.G, c.B)) - Math.Min(c.R, Math.Min(c.G, c.B))); red = Math.Max(red, c.R - Math.Max(c.G, c.B)); }
         return new[] { color, red };
     }
     /// <summary>What goes on in a mode shows at its name: nothing, a dot in its color, or a red one that beats.</summary>

@@ -18,7 +18,7 @@ class TalismanLook : Look
     public TalismanLook() : base("Talisman")
     {
         Small = "font-talisman.ttf"; Large = "font-talisman-large.ttf"; Corner = 0; Knob = 41;
-        Title = ""; Modes = new[] { new RectangleF(168, 52, 126, 27), new RectangleF(168, 79, 126, 27), new RectangleF(168, 106, 126, 27) }; ModeHigh = 27; ModeSide = 0; ModeSize = 16;
+        Title = ""; Modes = new[] { new RectangleF(168, 52, 126, 27), new RectangleF(168, 79, 126, 27), new RectangleF(168, 106, 126, 27) }; ModeHigh = 27; ModeSide = new float[3]; ModeSize = 16;
         Stage = new RectangleF(0, 0, 166, 478); Words = new RectangleF(167, 144, 252, 104); WordSide = 0; WordSize = 54;
         Note = new RectangleF(168, 249, 250, 62); NoteSide = 0; NoteSize = 15.5f; Page = 512; Tabs = 491; TabSize = 14.2f; LogSize = 11.1f;
         Facts = new[] { Spot.Row(168, 418, 328), Spot.Row(168, 418, 362), Spot.Row(168, 418, 396) };

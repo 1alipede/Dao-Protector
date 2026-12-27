@@ -117,7 +117,7 @@ public partial class App
     /// <summary>What goes on, for the theme.</summary>
     Scene See()
     {
-        Scene s = scene; State w = state; bool still = Still; s.Mode = mode; s.K = k; s.Still = still; s.Setup = Setup; s.Mini = Mini; s.Cold = Ink.Cold; s.Turn = turn; s.Level = level;
+        Scene s = scene; State w = state; bool still = Still; s.Mode = mode; s.K = k; s.Still = still; s.Setup = Setup; s.Mini = Mini; s.Cold = Ink.Cold; s.Turn = turn; s.Level = level; s.Wait = (int)seconds.Number;
         s.Graded = mode == Refine && Graded; s.Grade = grade; s.Closing = now.Closing; s.Top = now.ZoneTop; s.Bottom = now.ZoneBottom; s.Ball = now.Ball; s.Inside = s.Zone && InJade;
         s.Swept = Swept; s.Round = doing.Round; s.Rounds = doing.Rounds; s.Ms = doing.Milliseconds; s.Macros = saved.Length; s.Chosen = Chosen == null ? -1 : Array.FindIndex(saved, m => m.Name == Chosen.Name);
         if (mode == Cultivate) { s.Act = !watcher.On ? Act.Off : w == null ? Act.Seek : watcher.PausedUntil != null ? Act.Pause : w.Alarm ? Act.Stop : w.Held ? Act.Pause : Act.Run; s.Flash = watcher.On ? Flash(gainAt, 1.1) : 0; }

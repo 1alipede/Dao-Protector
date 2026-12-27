@@ -20,6 +20,8 @@ class Scene
     public bool Cold;
     /// <summary>Cultivation: 1 right after a gain, 0 when the alert goes out. While it is paused by the user, how much of the pause is left.</summary>
     public double Level = 1;
+    /// <summary>Cultivation: the seconds from a gain to the alert, for which `Level` goes from 1 to 0.</summary>
+    public int Wait = 60;
     /// <summary>Seconds, for everything that moves by itself. It stands still in Performance Mode.</summary>
     public double Turn;
     /// <summary>1 right after a gain, a graded ring or a round, and 0 a second later.</summary>
