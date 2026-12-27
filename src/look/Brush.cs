@@ -108,7 +108,7 @@ class BrushLook : Look
     public override void Mark(Graphics g, float x, float y, float r, double on, Color c, Color off, double seen)
     {
         if (on < 1) using (Pen p = new Pen(Ink.Fade(off, seen * (1 - on)), r * .24f)) g.DrawEllipse(p, x - r * .86f, y - r * .86f, r * 1.72f, r * 1.72f);
-        if (on > 0) using (SolidBrush b = new SolidBrush(Ink.Fade(c, seen * on))) g.FillPolygon(b, Blot(x, y, r * (float)(.6 + .4 * on)));
+        if (on > 0) using (SolidBrush b = new SolidBrush(Ink.Fade(c, seen * on))) g.FillClosedCurve(b, Blot(x, y, r * (float)(.6 + .4 * on)), FillMode.Winding, .5f);
     }
     /// <summary>Nearly a circle.</summary>
     static PointF[] Blot(float x, float y, float r)

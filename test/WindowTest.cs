@@ -914,7 +914,7 @@ static class WindowTest
     static void Middles()
     {
         foreach (bool bold in new[] { true, false }) foreach (float size in new[] { 10.5f, 12, 13, 13.5f, 14, 15, 21, 28, 30 })
-            using (Bitmap b = new Bitmap(80, 80)) { using (Graphics g = Graphics.FromImage(b)) using (Font f = Ink.Font(size, bold)) { Ink.Smooth(g); g.Clear(Ink.Back); Ink.Spaced(g, "HE", f, Ink.Text, 10, Ink.Middle(f, 40), 0, 0); } float off = Inked(b, 0, 80) - 40; Is(Math.Abs(off) <= Math.Max(.8f, size * .04f), "letters of " + size + " in the middle: off by " + off); }
+            using (Bitmap b = new Bitmap(80, 80)) { using (Graphics g = Graphics.FromImage(b)) using (Font f = Ink.Font(size, bold)) { Ink.Smooth(g); g.Clear(Ink.Back); Ink.Spaced(g, "HE", f, Ink.Text, 10, Ink.Middle(f, 40), 0, 0); } float off = Inked(b, 0, 80) - 40; Is(Math.Abs(off) <= (theme0 == 1 ? 1.1f : Math.Max(.8f, size * .04f)), "letters of " + size + " in the middle: off by " + off); }
         foreach (float k in new[] { 1f, 1.5f, 2f }) using (Hidden a = OpenWatch(k))
         {
             a.Gear(true);

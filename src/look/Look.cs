@@ -82,8 +82,8 @@ abstract class Look
 
     /// <summary>The name of the app.</summary>
     public string Title = "DAO PROTECTOR"; public float TitleX = 22, TitleSize = 12, TitleGap = 3;
-    /// <summary>The names of the modes. `ModeSide`: 0 the name begins at the left edge of its place, .5 it is in the middle. `ModeRow`: a line of names, and not a list.</summary>
-    public RectangleF[] Modes = { new RectangleF(14, 46, 120, 40), new RectangleF(160, 46, 120, 40), new RectangleF(306, 46, 120, 40) }; public float ModeSide = .5f, ModeSize = 14.6f;
+    /// <summary>The names of the modes. `ModeSide`: 0 the name begins at the left edge of its place, .5 it is in the middle, 1 it ends at the right edge.</summary>
+    public RectangleF[] Modes = { new RectangleF(22, 46, 120, 40), new RectangleF(160, 46, 120, 40), new RectangleF(298, 46, 120, 40) }; public float[] ModeSide = { 0, .5f, 1 }; public float ModeSize = 14.6f;
     /// <summary>How high a mode is at 100 %, which gives its scale.</summary>
     public float ModeHigh = 40;
     /// <summary>What moves. It is drawn anew for each picture, so it is not larger than it has to be.</summary>
@@ -183,8 +183,8 @@ abstract class Look
     /// <summary>The name of a mode. `state`: 0 nothing runs there, 1 it runs, 2 it needs a look. `lamp`: the color of that.</summary>
     public virtual void Mode(Graphics g, int mode, string name, RectangleF r, float k, bool lit, bool over, int state, Color own, Color lamp)
     {
-        float wide, x; Color c = lit || over ? Ink.Text : Ink.Dim; using (Font f = Ink.Font(ModeSize * k)) { wide = Ink.Wide(g, name, f, 0); x = (r.Width - wide) * ModeSide; Ink.Spaced(g, name, f, c, x, Ink.Middle(f, 17 * k), 0, 0); }
-        if (lit) Under(g, x, wide, 29 * k, k, own, true); if (state > 0) Lamp(g, x + wide + 8 * k, 17.5f * k, k, lamp);
+        float wide, x; Color c = lit || over ? Ink.Text : Ink.Dim; using (Font f = Ink.Font(ModeSize * k)) { wide = Ink.Wide(g, name, f, 0); x = (r.Width - wide) * ModeSide[mode]; Ink.Spaced(g, name, f, c, x, Ink.Middle(f, 17 * k), 0, 0); }
+        if (lit) Under(g, x, wide, 29 * k, k, own, true); if (state > 0) Lamp(g, ModeSide[mode] == 1 ? x - 9 * k : x + wide + 9 * k, 17.5f * k, k, lamp);
     }
     protected static void Lamp(Graphics g, float x, float y, float k, Color c) { using (SolidBrush b = new SolidBrush(Ink.Fade(c, .25))) g.FillEllipse(b, x - 5 * k, y - 5 * k, 10 * k, 10 * k); using (SolidBrush b = new SolidBrush(c)) g.FillEllipse(b, x - 2.6f * k, y - 2.6f * k, 5.2f * k, 5.2f * k); }
     /// <summary>The ground of a field.</summary>

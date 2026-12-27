@@ -67,8 +67,10 @@ class MoonLook : Look
         p.AddArc(a.X - ra, a.Y - ra, 2 * ra, 2 * ra, (float)(way - one), (float)(2 * one)); p.AddArc(b.X - rb, b.Y - rb, 2 * rb, 2 * rb, (float)(way + 180 - two), (float)(2 * two)); p.CloseFigure(); return p;
     }
     /// <summary>Where the shadow stands. `full`: how much of the moon is left. A thin crescent stays.</summary>
-    static PointF Shadow(double full) { double far = 17 + 226 * Math.Pow(full, .8); return new PointF((float)(Core.X + far * .87), (float)(Core.Y - far * .49)); }
-    static bool Veil(Scene s) { return s.Mode == 0 && s.Act != Act.Off && s.Act != Act.Seek && s.Level < .985; }
+    static PointF Shadow(double full) { full = Math.Min(1, full / Whole); double far = 17 + 226 * Math.Pow(full, .8); return new PointF((float)(Core.X + far * .87), (float)(Core.Y - far * .49)); }
+    static bool Veil(Scene s) { return s.Mode == 0 && s.Act != Act.Off && s.Act != Act.Seek && s.Level < Whole; }
+    /// <summary>Right after a gain the moon stays whole for a moment.</summary>
+    const double Whole = .94;
 
     /// <summary>The clouds drift slowly, so few pictures are enough while nothing else moves. A gain shines a little quicker.</summary>
     public override int Pace(Scene s)
@@ -172,7 +174,7 @@ class MoonLook : Look
     {
         const float C = 24, R0 = 19; RectangleF ring = new RectangleF(C - R0, C - R0, 2 * R0, 2 * R0); string sky = Sky(s).Split(' ')[0]; int side = c.P(2 * R0); Graphics g = c.G;
         c.Put(Art.Made("small " + sky, side, side, to => { using (TextureBrush sun = new TextureBrush(Art.Sky(sky, side * 440 / 236, side * 400 / 236))) { sun.TranslateTransform(-side * 102f / 236, -side * 94f / 236); to.FillEllipse(sun, .5f, .5f, side - 1, side - 1); } }), c.P(C - R0), c.P(C - R0));
-        if (Veil(s)) using (GraphicsPath p = Shade(new PointF(C, C), R0, new PointF(C + (float)(3 + 36 * s.Level) * .87f, C - (float)(3 + 36 * s.Level) * .49f), R0 + .4f)) using (SolidBrush b = new SolidBrush(Color.FromArgb(235, 9, 8, 9))) g.FillPath(b, p);
+        if (Veil(s)) using (GraphicsPath p = Shade(new PointF(C, C), R0, new PointF(C + (float)(3 + 36 * s.Level / Whole) * .87f, C - (float)(3 + 36 * s.Level / Whole) * .49f), R0 + .4f)) using (SolidBrush b = new SolidBrush(Color.FromArgb(235, 9, 8, 9))) g.FillPath(b, p);
         if (s.Act == Act.Ring) { Dot(g, Ink.Back, C, C, 10.5f); if (s.Closing >= 0) using (Pen p = new Pen(Color.White, 1.6f)) { float r = (float)(10.5 + 8 * Math.Min(1, s.Closing)); g.DrawEllipse(p, C - r, C - r, 2 * r, 2 * r); } }
         if (s.Act == Act.Fire && s.Zone) { using (SolidBrush b = new SolidBrush(Color.FromArgb(150, 111, 159, 106))) using (GraphicsPath p = new GraphicsPath()) { p.AddEllipse(ring); g.SetClip(p); g.FillRectangle(b, 0, (float)(C + (s.Top - .5) * 32), 48, (float)((s.Bottom - s.Top) * 32)); g.ResetClip(); } if (s.Ball >= 0) Dot(g, s.Inside ? Color.FromArgb(255, 226, 160) : Ink.Bad, C, (float)(C + (s.Ball - .5) * 32), 3.6f); }
         Color rim = s.Act == Act.Stop ? Ink.Bad : s.Mode == 0 ? Ink.Cult : s.Mood; double whole = s.Act == Act.Stop ? .4 + .6 * s.Beat(5) : s.Graded || s.Act == Act.Pill || s.Act == Act.Done ? 1 : s.Act == Act.Fire ? .7 : 0;
