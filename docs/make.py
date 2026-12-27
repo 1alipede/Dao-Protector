@@ -229,6 +229,16 @@ def log():
     save(Image.open(SHOTS / "log-200.png").convert("RGB").crop((0, 984, 880, 1352)), "log.png", optimize=True)
 
 
+# ---- docs/pages.png: the pages Watch, Auto and Totals, out of the pictures of the whole window at 200 %
+
+def pages():
+    shots = [Image.open(SHOTS / f"watch-{n}-200.png").convert("RGB").crop((0, 984, 880, 1352)) for n in ("signs", "auto", "totals")]
+    out = Image.new("RGB", (880 * 3 + 48, 368), BACK)
+    for n, shot in enumerate(shots):
+        out.paste(shot, (n * 904, 0))
+    save(out.resize((out.width * 2 // 3, out.height * 2 // 3), Image.LANCZOS), "pages.png", optimize=True)
+
+
 # ---- docs/pillpage.png: the page of Auto Pills, out of the picture of the whole window at 200 %
 
 def pillpage():
@@ -422,6 +432,6 @@ def pills():
 
 
 if __name__ == "__main__":
-    every = {"banner": banner, "preview": preview, "log": log, "pillpage": pillpage, "macro": macro, "small": small, "alerts": alerts, "cards": cards, "pills": pills}
+    every = {"banner": banner, "preview": preview, "log": log, "pages": pages, "pillpage": pillpage, "macro": macro, "small": small, "alerts": alerts, "cards": cards, "pills": pills}
     for name in sys.argv[1:] or every:
         every[name]()

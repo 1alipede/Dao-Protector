@@ -8,7 +8,7 @@
 ![C#](https://img.shields.io/badge/C%23-.NET%20Framework%204-FFD262?style=flat-square&labelColor=090D0E)
 ![Dependencies](https://img.shields.io/badge/dependencies-none-EAF2EE?style=flat-square&labelColor=090D0E)
 
-[**Download 1.1.0**](https://github.com/1alipede/Dao-Protector/releases/latest) · [**Try 1.1.2 Beta**](https://github.com/1alipede/Dao-Protector/releases/tag/v1.1.2-beta) · [Quick Start](#quick-start) · [Cultivation](#cultivation) · [Alchemy](#alchemy) · [Macro](#macro) · [Working Together](#working-together) · [Discord](#discord) · [Frame Rate and Ping](#frame-rate-and-ping) · [Privacy](#privacy-and-safety) · [Build](#build-from-source)
+[**Download 1.1.0**](https://github.com/1alipede/Dao-Protector/releases/latest) · [**Try 1.2.0 Beta**](https://github.com/1alipede/Dao-Protector/releases/tag/v1.2.0-beta) · [Quick Start](#quick-start) · [Cultivation](#cultivation) · [Alchemy](#alchemy) · [Macro](#macro) · [Working Together](#working-together) · [Discord](#discord) · [Frame Rate and Ping](#frame-rate-and-ping) · [Privacy](#privacy-and-safety) · [Build](#build-from-source)
 
 <img src="docs/preview.gif" alt="The window while it watches the training and plays a brew" width="352">
 
@@ -22,7 +22,7 @@ A **Dao Protector** (护道者) is the one who stands guard while someone else c
 > Roblox or the game may not allow macros or automatic clicking. Check the rules first. You use this at your own risk.
 
 > [!IMPORTANT]
-> **1.1.2 is a beta, and this page describes it.** Alchemy still needs work: on the fast rings of high grades, a ring can come out Good instead of Perfect. Make a cheap pill first, and keep good herbs for later.
+> **1.2.0 is a beta, and this page describes it.** Alchemy still needs work: on the fast rings of high grades, a ring can come out Good instead of Perfect. Make a cheap pill first, and keep good herbs for later.
 >
 > Only the beta has Claim Rewards, Totals, Pause, Status Card, Auto Pills, Herb Timer, Back to Training and the small **i** signs. For the regular version, take [1.1.0](https://github.com/1alipede/Dao-Protector/releases/latest).
 
@@ -80,7 +80,7 @@ A **Dao Protector** (护道者) is the one who stands guard while someone else c
 > [!IMPORTANT]
 > Close Cultivation Watcher and Cauldron Keeper first. If one of them runs next to this app, you get double alerts and double key presses.
 
-1. Download [**1.1.0**](https://github.com/1alipede/Dao-Protector/releases/latest) or [**1.1.2 Beta**](https://github.com/1alipede/Dao-Protector/releases/tag/v1.1.2-beta) and put it in a folder of its own. There is nothing to install.
+1. Download [**1.1.0**](https://github.com/1alipede/Dao-Protector/releases/latest) or [**1.2.0 Beta**](https://github.com/1alipede/Dao-Protector/releases/tag/v1.2.0-beta) and put it in a folder of its own. There is nothing to install.
 2. For messages on your phone, [create a webhook](#create-a-webhook) in Discord and paste its link into **Webhook** on the **Discord** page. To be pinged, also enter [your Discord ID](#get-your-discord-id) into **ID to Ping**.
 3. **To watch your training:** start Roblox and begin to train. Choose **Cultivation** at the top of the app and press **Start**.
 4. **To brew:** go to the cauldron. Choose **Alchemy** at the top of the app, then **Minigame Only** or **Repeat**. Press **F6** or **Start**, then start the brew in the game. Press **F6** again to stop.
@@ -92,7 +92,7 @@ A **Dao Protector** (护道者) is the one who stands guard while someone else c
 The app is not signed, so Windows may show a warning when you open it for the first time.
 
 > [!WARNING]
-> **Some antivirus programs flag this app**, among them BitDefender. Microsoft Defender flags 1.1.0 (`Trojan:Win32/Wacatac.C!ml`), but found nothing in 1.1.2 Beta. So Windows may block or delete the download. This looks like a false alarm. [Why, and what you can do](#why-antivirus-programs-flag-it).
+> **Some antivirus programs flag this app**, among them BitDefender. Microsoft Defender flags 1.1.0 (`Trojan:Win32/Wacatac.C!ml`), but found nothing in 1.2.0 Beta. So Windows may block or delete the download. This looks like a false alarm. [Why, and what you can do](#why-antivirus-programs-flag-it).
 
 ## The Window
 
@@ -153,6 +153,10 @@ The golden shield holds a living eye, with a flame on top. The eye stands for cu
 The app looks at the game about once a second. When it sees no gain for the time you choose at **Alert After**, from 15 to 300 seconds, it sends an alert. The last 5 looks must also show no gain, so on a busy PC the alert can come a few seconds later. To change the time, press **Stop** first.
 
 Zoom in until you can easily read the gains yourself, and close the game's menus. The app reads the same picture that you see.
+
+<img src="docs/pages.png" alt="The pages Watch, Auto and Totals" width="100%">
+
+<sub>The pages Watch, Auto and Totals, with example numbers.</sub>
 
 ### Boost Signs
 
@@ -493,7 +497,7 @@ For the best result:
 
 ## Why Antivirus Programs Flag It
 
-On VirusTotal, 10 of 70 engines flag version **1.1.2 Beta**. The other 60 detected nothing, including Microsoft, Kaspersky, ESET, Malwarebytes, Avast and Sophos. Scanned on December 27, 2026.
+On VirusTotal, 9 of 70 engines flag version **1.2.0 Beta**. The other 61 detected nothing, including Microsoft, Kaspersky, ESET, Malwarebytes, Avast and Sophos. Scanned on December 27, 2026.
 
 | Engine | Label |
 |---|---|
@@ -502,24 +506,23 @@ On VirusTotal, 10 of 70 engines flag version **1.1.2 Beta**. The other 60 detect
 | Arcabit | `IL:Trojan.MSILZilla.D43B76` |
 | CTX | `Exe.trojan.msilzilla` |
 | SecureAge | `Malicious` |
-| Trapmine | `Suspicious.low.ml.score` |
 
-Version 1.1.0 was flagged by 10 of 68 on December 25, 2026: the same ones without Trapmine, and Microsoft with `Trojan:Win32/Wacatac.C!ml`.
+Version 1.1.0 was flagged by 10 of 68 on December 25, 2026: the same ones, and Microsoft with `Trojan:Win32/Wacatac.C!ml`.
 
 **Why this looks like a false alarm**
 
-- Eight of the ten give almost the same label. Several of these programs use the engine of BitDefender, so this is mostly one opinion that is counted many times.
-- The `ml` in the labels of Trapmine and Microsoft stands for machine learning: a model rated the file as suspicious. It is not a match with a known virus.
+- Eight of the nine give almost the same label. Several of these programs use the engine of BitDefender, so this is mostly one opinion that is counted many times.
+- The `ml` in the label of Microsoft for 1.1.0 stands for machine learning: a model rated the file as suspicious. It is not a match with a known virus.
 - `MSIL` is the kind of code that every C# program is made of. The label names a broad family, not something that this app does.
 - The app is new and not signed. It also takes pictures of a window, sends them to Discord, presses keys and clicks, and records them for a macro. Harmful programs do such things too. Here they are the features of the app, and they only do what this page describes.
 
 ### What VirusTotal Lists Under Behavior
 
-The [Behavior](https://www.virustotal.com/gui/file/bc4ca9a3722db92e471a8de4c995cf812bc284a011494bc0637d44da8244567b/behavior) page lists what a program is able to do, and describes it as if every program were harmful. On December 27, 2026, the entries had the levels "info", "low" and "medium". This is what the ones that sound bad mean here:
+The [Behavior](https://www.virustotal.com/gui/file/b7615253b546724e71a2d7a70d616b513d26de6f229fdd202b9a74cc883aea75/behavior) page lists what a program is able to do, and describes it as if every program were harmful. On December 27, 2026, the entries for 1.1.2 Beta had the levels "info", "low" and "medium". Those for 1.2.0 Beta had only "info" then, because its sandboxes had just started, so more can follow. This is what the ones that sound bad mean here:
 
 | VirusTotal says | What it is in this app |
 |---|---|
-| **Keylogging, Input Capture**, register raw input devices | The macro recorder and the hotkeys. Keys are recorded only after you press **Record** or its key, and only while Roblox is in front. A macro stays in the `macros` folder on your PC and is never sent. |
+| **Keylogging, Input Capture**, register raw input devices | The macro recorder and the hotkeys. Keys are recorded only after you press **Record** or its key, and only while Roblox is in front. A macro stays in the `macros` folder on your PC and is never sent. "Log keystrokes via polling" is how the app sees that you walk with **W**, **A**, **S** or **D**, or that you use the mouse and keyboard, so that it waits. |
 | **Send Data, HTTP Communication, C2 Communication** | The alerts, status cards and pill cards, sent to your own Discord webhook. Without a webhook link the app sends nothing. |
 | **Encrypt Data** (DPAPI), **Base64** | Your webhook link is stored encrypted in `settings.txt`. |
 | **Obfuscated Files** | The same Base64. The code is not hidden or packed. |
@@ -527,7 +530,7 @@ The [Behavior](https://www.virustotal.com/gui/file/bc4ca9a3722db92e471a8de4c995c
 | **System Owner/User Discovery, Account Discovery** | It reads your Windows name only to blank it out in its own log. |
 | **Create Process** | The **GitHub** button opens this page in your browser. |
 | **Clipboard Modification** | The buttons that copy the log and my Discord username. |
-| **Create, Read, Write, Move and Delete File** | Your settings and your saved macros. |
+| **Create, Read, Write, Move and Delete File** | Your settings, your saved macros, the totals of each day and what is claimed. |
 | **Hide graphical window** | Anti AFK opens a minimized Roblox and minimizes it again. |
 | **Analysis Tool Discovery** | A match with some text in the file. The app does not look for such tools. |
 | **Process Injection, Impair Defenses, WMI, Sandbox Evasion**, most of the "medium" entries | The entries mostly say that code runs from "dynamically allocated memory". Every .NET program does that: .NET turns the program into machine code in memory while it runs. The app has no code that writes into other programs, uses WMI, or changes Windows security or antivirus settings. |
@@ -548,6 +551,7 @@ Only files with these SHA-256 values are the original:
 
 | Version | SHA-256 | Report |
 |---|---|---|
+| **1.2.0 Beta** | `b7615253b546724e71a2d7a70d616b513d26de6f229fdd202b9a74cc883aea75` | [VirusTotal](https://www.virustotal.com/gui/file/b7615253b546724e71a2d7a70d616b513d26de6f229fdd202b9a74cc883aea75) |
 | **1.1.2 Beta** | `bc4ca9a3722db92e471a8de4c995cf812bc284a011494bc0637d44da8244567b` | [VirusTotal](https://www.virustotal.com/gui/file/bc4ca9a3722db92e471a8de4c995cf812bc284a011494bc0637d44da8244567b) |
 | **1.1.1 Beta** | `e57dd638c38ce0818044044a69387b78104df1638875d4a769ce5fbe1bf0d366` | [VirusTotal](https://www.virustotal.com/gui/file/e57dd638c38ce0818044044a69387b78104df1638875d4a769ce5fbe1bf0d366) |
 | **1.1.0** | `dd2c93967c7040ed2e19ceeb0a63cc6f921551be4a87b0805e94adcaeb1a9ffa` | [VirusTotal](https://www.virustotal.com/gui/file/dd2c93967c7040ed2e19ceeb0a63cc6f921551be4a87b0805e94adcaeb1a9ffa) |

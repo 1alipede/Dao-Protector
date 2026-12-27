@@ -2035,6 +2035,9 @@ static class WindowTest
     {
         Action<string, Action<Hidden>> of = (name, show) => PictureOf(size, "watch-" + name, a => { a.Go(App.Cultivate); show(a); });
         State qi = new State { Seen = true, View = View.Gain, Kind = "Qi", Gain = "+137.8Sx Qi", LastGain = Ago(0), Text = "Cultivating: +137.8Sx Qi" };
+        of("totals", a => { a.link.Text = Link1; a.G.Week = Days7(); a.daily.Checked = true; Train(a, qi); a.Turn(App.Sums); a.Tick(); });
+        of("auto", a => { a.link.Text = Link1; a.claim.Checked = a.herbs.Checked = a.stats.Checked = true; a.G.ClaimWords_ = "NEXT IN 2:15"; a.G.HerbWords_ = "READY IN 7:11"; a.G.Card = a.Today().AddMinutes(107); Train(a, qi); a.Turn(App.Messages); a.Tick(); });
+        of("signs", a => { a.link.Text = Link1; a.G.Lit = new bool?[] { true, false, true, true }; a.G.Left = new TimeSpan(3, 12, 0); Train(a, qi); });
         of("idle", a => { });
         of("idle-ready", a => { a.link.Text = Link1; a.Tick(); });
         of("linking", a => { a.link.Text = Link1; a.start.PerformClick(); for (int n = 0; n < 30; n++) a.After(.033); });
@@ -2229,7 +2232,7 @@ static class WindowTest
         const int From = PlayAt + OneRing + 14; int gains = 0;
         using (Hidden a = OpenWatch(size / 100f, "alert after 15")) using (Bitmap b = new Bitmap(a.Width, a.Height)) using (Bitmap first = new Bitmap(a.Width, a.Height))
         {
-            a.P.Keep = true; a.link.Text = Link1; a.start.PerformClick();
+            a.P.Keep = true; a.link.Text = Link1; a.G.Lit = new bool?[] { true, true, true, false }; a.G.Left = new TimeSpan(3, 12, 0); a.start.PerformClick();
             for (int n = 0; n < 83; n++) { a.Time += 1; Look(a, n % 13 == 5 ? Gain(a, "+137.8Sx Qi", false, 1) : Gain(a)); }
             int apart = 0;
             for (int n = 0; n <= Round + From + Round; n++)
