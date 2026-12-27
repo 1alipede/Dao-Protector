@@ -715,6 +715,8 @@ class LogView : Control
         while (first > 0 && rows < Page) rows += Rows(g, Lines[--first]).Length;
         // The newest one ends at the bottom. Only the oldest page begins at the top.
         float y = rows <= Page || limit > 0 && Back == limit ? 0 : (Page - rows) * high;
+        // Each font has its own room above the letters, and they stand in the middle of their row.
+        using (Font f = Ink.Font(11.4f * k)) y += Ink.Middle(f, high / 2);
         using (Font f = Ink.Font(11.4f * k), bold = Ink.Font(11.4f * k)) using (SolidBrush dim = new SolidBrush(Ink.Dim), text = new SolidBrush(Ink.Text))
             for (int n = first; n <= last; n++)
             {

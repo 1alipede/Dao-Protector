@@ -62,7 +62,7 @@ public partial class App
         back.Bounds = Area(22, 48, 76, 26);
         Control[] row = { calm, themes, minutes, often, pauseFor, chips[0], chips[1], record, chips[2], chips[3] }; for (int n = 0; n < row.Length; n++) row[n].Bounds = row[n] == themes ? Area(100, Rows[n] - 18, 318, 36) : Area(228, Rows[n] - 18, 190, 36); web.Bounds = Area(22, Rows[10] - 18, 190, 36); maker.Bounds = Area(228, Rows[10] - 18, 190, 36);
         Letters(link, 15 * k); Letters(ping, 15 * k);
-        link.Bounds = Area(138, 541 + D, 272, 20); ping.Bounds = Area(138, 583 + D, 272, 20); change.Bounds = Area(334, 538 + D, 78, 26);
+        int up = (int)Math.Round(Ink.Middle(link.Font, 0)); link.Bounds = Area(138, 541 + D, 272, 20); ping.Bounds = Area(138, 583 + D, 272, 20); link.Top = P(551 + D) + up; ping.Top = P(593 + D) + up; change.Bounds = Area(334, 538 + D, 78, 26);
         // Only as wide as its whole dots, so that none is cut in half at an edge.
         using (TextBox two = new TextBox { UseSystemPasswordChar = true, BorderStyle = BorderStyle.None, Font = link.Font, Width = link.Width, Text = "xx" })
         {
@@ -117,7 +117,7 @@ public partial class App
     /// <summary>What goes on, for the theme.</summary>
     Scene See()
     {
-        Scene s = scene; State w = state; bool still = Still; s.Mode = mode; s.K = k; s.Still = still; s.Setup = Setup; s.Mini = Mini; s.Cold = Ink.Cold; s.Turn = turn; s.Level = level;
+        Scene s = scene; State w = state; bool still = Still; s.Mode = mode; s.K = k; s.Still = still; s.Setup = Setup; s.Mini = Mini; s.Cold = Ink.Cold; s.Turn = turn; s.Level = level; s.Wait = (int)seconds.Number;
         s.Graded = mode == Refine && Graded; s.Grade = grade; s.Closing = now.Closing; s.Top = now.ZoneTop; s.Bottom = now.ZoneBottom; s.Ball = now.Ball; s.Inside = s.Zone && InJade;
         s.Swept = Swept; s.Round = doing.Round; s.Rounds = doing.Rounds; s.Ms = doing.Milliseconds; s.Macros = saved.Length; s.Chosen = Chosen == null ? -1 : Array.FindIndex(saved, m => m.Name == Chosen.Name);
         if (mode == Cultivate) { s.Act = !watcher.On ? Act.Off : w == null ? Act.Seek : watcher.PausedUntil != null ? Act.Pause : w.Alarm ? Act.Stop : w.Held ? Act.Pause : Act.Run; s.Flash = watcher.On ? Flash(gainAt, 1.1) : 0; }
