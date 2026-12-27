@@ -1169,7 +1169,7 @@ public partial class App : Form, ILively, IGround
             SendMessage(Handle, 0x80, (IntPtr)1, emblem.ToIcon(SystemInformation.IconSize.Width));
             SendMessage(Handle, 0x80, IntPtr.Zero, emblem.ToIcon(SystemInformation.SmallIconSize.Width));
         }
-        bool top = !hidden && (active || (Mini ? Seen(12, 44) : Seen(100, 340))), low = top || !hidden && !Mini && Seen(16, High - 16);
+        bool top = !hidden && (active || (Mini ? Seen(12, 44) : Seen(100, (int)Math.Max(340, Ink.Look.Stage.Bottom - 42)))), low = top || !hidden && !Mini && Seen(16, High - 16);
 
         bool on = mode == Refine ? player.On : mode == Mimic ? doing.Mode == MacroMode.Playing : watcher.On, tape = doing.Mode == MacroMode.Recording, idle = doing.Mode == MacroMode.Idle, strong = mode != Mimic || on || idle && saved.Length > 0; string words = on ? "Stop" : "Start";
         // What is trained colors the moon. With the sky the light changes everywhere, so all of it fades over.
