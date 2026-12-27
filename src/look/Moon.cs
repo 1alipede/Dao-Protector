@@ -98,7 +98,7 @@ class MoonLook : Look
         // The light answers to each gain, and beats while something is wrong.
         double glow = Math.Max(s.Flash * .8, alarm ? .25 + .55 * s.Beat(s.Mode == 0 ? 5 : 1.6) : 0); if (glow > 0) c.Put(Halo(s, s.Mode == 1 && s.Graded ? s.Mood : alarm ? Ink.Bad : Ink.Mix(s.Mode == 0 ? Ink.Cult : s.Mood, Color.White, .25)), c.P(83), c.P(75), glow);
         Graphics g = c.G; if (s.Act == Act.Seek) Seek(g, s, s.Mode == 0 ? Ink.Mix(Ink.Cult, Color.White, .4) : Color.White);
-        if (s.Act == Act.Ring) Land(g, s); else if (s.Act == Act.Fire) Fire(g, s);
+        if (s.Act == Act.Ring) Land(c, s); else if (s.Act == Act.Fire) Fire(g, s);
         if (s.Act == Act.Play || s.Act == Act.Tape)
         {
             float sweep = (float)(360 * (s.Act == Act.Tape ? s.Ms % 60000 / 60000.0 : s.Swept)); if (s.Act == Act.Tape && s.Ms >= 60000) using (Pen p = new Pen(Ink.Fade(Color.White, .3), 3)) g.DrawEllipse(p, Round(R));
@@ -136,11 +136,11 @@ class MoonLook : Look
     /// <summary>A light that goes around the moon while it looks for something to do.</summary>
     static void Seek(Graphics g, Scene s, Color c) { for (int n = 0; n < 7; n++) using (Pen p = new Pen(Ink.Fade(c, .05 + .1 * n), 2.6f)) g.DrawArc(p, Round(R + 1.5f), (float)(s.Turn * 60 + n * 11), 11.4f); }
     /// <summary>The dark circle in the middle is where the ring has to land.</summary>
-    static void Land(Graphics g, Scene s)
+    static void Land(Canvas c, Scene s)
     {
-        bool any = s.Closing >= 0; double near = any ? 1 - Math.Min(1, s.Closing) : 0; float r = (float)(66 + 49 * (1 - near));
-        using (SolidBrush b = new SolidBrush(Ink.Back)) g.FillEllipse(b, Round(67)); using (Pen p = new Pen(Ink.Fade(Color.FromArgb(255, 246, 222), .55 + .45 * near), 1.6f)) g.DrawEllipse(p, Round(66));
-        if (!any) return; using (Pen p = new Pen(Ink.Fade(Color.White, .25), 8)) g.DrawEllipse(p, Round(r)); using (Pen p = new Pen(Color.FromArgb(255, 250, 240), 3.6f)) g.DrawEllipse(p, Round(r));
+        c.Put(Art.Made("land", P(140, s), P(140, s), to => { to.ScaleTransform(s.K, s.K); to.TranslateTransform(-150, -142); using (SolidBrush b = new SolidBrush(Ink.Back)) to.FillEllipse(b, Round(67)); using (Pen p = new Pen(Color.FromArgb(225, 255, 246, 222), 1.6f)) to.DrawEllipse(p, Round(66)); }), c.P(150), c.P(142));
+        if (s.Closing < 0) return; float r = (float)(66 + 49 * Math.Min(1, s.Closing));
+        using (Pen p = new Pen(Ink.Fade(Color.White, .25), 7)) c.G.DrawEllipse(p, Round(r)); using (Pen p = new Pen(Color.FromArgb(255, 250, 240), 3.4f)) c.G.DrawEllipse(p, Round(r));
     }
     static float Level(double at) { return (float)(-100 + 200 * Math.Max(0, Math.Min(1, at))); }
     /// <summary>The bar of the game, laid over the moon: the same height means the same place.</summary>

@@ -165,8 +165,8 @@ public partial class App
     protected override void OnPaint(PaintEventArgs e)
     {
         Graphics g = e.Graphics; Rectangle clip = e.ClipRectangle; PointF clip0; using (Matrix m = g.Transform) clip0 = new PointF(m.OffsetX, m.OffsetY);
-        g.InterpolationMode = InterpolationMode.NearestNeighbor; g.CompositingMode = CompositingMode.SourceCopy;
-        g.DrawImage(Ground(), clip, clip, GraphicsUnit.Pixel);
+        // What moves brings its own ground.
+        if (Mini || Setup || !RingArea.Contains(clip)) { g.InterpolationMode = InterpolationMode.NearestNeighbor; g.CompositingMode = CompositingMode.SourceCopy; g.DrawImage(Ground(), clip, clip, GraphicsUnit.Pixel); }
         g.CompositingMode = CompositingMode.SourceOver;
         Ink.Smooth(g); g.ScaleTransform(k, k);
         if (Mini) { BarText(g); return; }

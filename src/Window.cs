@@ -1155,16 +1155,15 @@ public partial class App : Form, ILively, IGround
         bool stuck = face == Face.Stopped || face == Face.NoEnglish, alarm = watch && state != null && state.Alarm;
         bool runs = doing.Mode != MacroMode.Idle, live = mode == Refine ? on || look || t - gradeAt < 1.2 : mode == Mimic ? runs || t - roundAt < 1 : watch;
         Spin(past, live && !(mode == Refine && stuck));
-        Show(t, live, emblem.Tick(past, alarm ? (state.View == View.Minimized ? EyeMood.Blind : EyeMood.Alarm) : watch ? EyeMood.Watching : EyeMood.Asleep,
-            face == Face.Idle ? SignMood.Cold : stuck || face == Face.Waiting ? SignMood.Halted : face == Face.Ring ? SignMood.Gold : face == Face.Fire ? SignMood.Hot : SignMood.Warm, Still),
+        Show(t, live, emblem.Tick(past, Ink.Look.Name, alarm || stuck || Broken ? IconMood.Look : watch || on || look || runs ? IconMood.Runs : IconMood.Rest, Still),
             alarm ? Light.Look : watch ? Light.On : Light.Off, stuck ? Light.Look : on || look ? Light.On : Light.Off, Broken ? Light.Look : runs ? Light.On : Light.Off);
     }
 
     /// <summary>Brings the news to the window, the buttons and the taskbar. Only what changed is drawn, and nothing while nobody can see it.</summary>
-    void Show(double t, bool live, bool blink, Light eye, Light pot, Light hand)
+    void Show(double t, bool live, bool sign, Light eye, Light pot, Light hand)
     {
         bool hidden = WindowState == FormWindowState.Minimized, active = Active;
-        if (blink)
+        if (sign)
         {
             // On the taskbar too, also for a hidden window: 1 is the large icon, 0 the small one.
             SendMessage(Handle, 0x80, (IntPtr)1, emblem.ToIcon(SystemInformation.IconSize.Width));
@@ -1228,7 +1227,7 @@ public partial class App : Form, ILively, IGround
         if (top && !Setup && !Mini) New(2, mode + Big + "|" + Small + "|" + Third + BigColor.ToArgb(), WordArea);
 
         // As often as the theme needs it while something moves, and few looks while nobody sees it.
-        int next = moves ? pace : emblem.Busy ? 50 : 250;
+        int next = moves ? pace : 250;
         // Without animations one look a second is enough. Only a brew changes faster, and a new key waits until it is let go.
         if (Still && !(mode == Refine && live) && fresh < 0) next = 1000;
         if (clock.Interval != next) clock.Interval = next;

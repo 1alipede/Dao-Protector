@@ -8,7 +8,6 @@ $src = @(Get-ChildItem "$PSScriptRoot\src\*.cs","$PSScriptRoot\src\watch\*.cs","
 $kind = if ($Main -eq 'App') { 'winexe' } else { 'exe' }     # only the tests have a console
 if (-not $Out) { $Out = 'Dao Protector.exe' }
 $icon = "$PSScriptRoot\src\icon.ico"; $art = if (Test-Path $icon) { @("/win32icon:$icon", "/resource:$icon,icon.ico") } else { @() }
-$art += "/resource:$PSScriptRoot\src\emblem.png,emblem.png"
 $art += Get-ChildItem "$PSScriptRoot\src\theme\*.*" | ForEach-Object { "/resource:$($_.FullName),$($_.Name)" }
 & "$f\csc.exe" /nologo /optimize /platform:x64 "/target:$kind" "/out:$PSScriptRoot\$Out" "/main:$Main" $art $refs $src
 exit $LASTEXITCODE
