@@ -1097,7 +1097,7 @@ class WatchTest
     static void Covered(string part)
     {
         Reader r = new Reader(); bool done; Menus g; Trip only;
-        // The performance bar of Roblox (Shift+F5) lies over the title of the list. The list was opened then and never closed.
+        // The Performance Stats of Roblox (a bar at the top) lie over the title of the list. The list was opened then and never closed.
         if (part.StartsWith("covered"))
         {
             double large = int.Parse(part.Substring(7)) / 100.0;             g = new Menus(large) { Bar = true }; only = g.Go(out done, r); string which = " below the performance bar at " + large; Is(string.Join(" ", g.Way), "list play journey character profile play", "the way" + which); Is(only.Whole, true, "read to its end" + which);
