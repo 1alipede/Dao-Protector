@@ -1182,7 +1182,7 @@ public partial class App : Form, ILively, IGround
         foreach (GlowButton b in new[] { start, check, rec }) { string name = (b == rec && tape ? "Stop Recording" : b.Text) + (b.Key == "" ? "" : ", " + b.Key); if (b.AccessibleName != name) b.AccessibleName = name; }
         foreach (GlowButton b in new[] { start, rec }) Say1(b, Mini ? b.AccessibleName : b.AccessibleDescription);
         Say1(this, Mini ? Note : "");
-        start.Glow = on ? Ink.Bad : accent; start.Fill = on || mode != Cultivate && (mode == Mimic || face != Face.Idle) ? Ink.Deep(mode) : Color.FromArgb(107, 96, 88); rec.Fill = tape ? Ink.Deep(0) : Ink.Deep(2); pause.Fill = Ink.Deep(0); check.Fill = Ink.Deep(1);
+        start.Glow = on ? Ink.Bad : accent; start.Fill = on || mode != Cultivate && (mode == Mimic || face != Face.Idle) ? Ink.Deep(mode) : Ink.Look.Rest; rec.Fill = tape ? Ink.Deep(0) : Ink.Deep(2); pause.Fill = Ink.Deep(0); check.Fill = Ink.Deep(1);
         if (start.Strong != strong) { start.Soft(); start.Strong = strong; start.Invalidate(); }
         bool can = mode != Mimic || !tape; if (start.Enabled != can) start.Enabled = can;
         ShowMacro(tape, idle);
@@ -1222,13 +1222,13 @@ public partial class App : Form, ILively, IGround
             New(6, mode + " " + page + field + accent + discord + bad + Made.Length + (page == Replay ? rounds.Said + speed.Said + idle : page == Watching ? seconds.Said + on : ""), PageArea);
             if (page == Logbook && story.Old) story.Invalidate();
         }
-        // The clouds drift so slowly that few pictures are enough. The brush rests while nothing changes.
-        bool quick = Quick, moves = top && !Setup && !Still && (quick || !Ink.Drawn && (active || live));
-        if (Mini) moves = ShowBar(top, live, new[] { eye, pot, hand });
-        else if (top && !Setup && New(0, mode + Big + "|" + Small + "|" + Third + (Still ? Now0() : ""), RingArea) || moves) Invalidate(RingArea);
+        int pace = Still || Setup ? 0 : Ink.Look.Pace(See()); if (!Still && !Setup && pace == 0 && mode == Cultivate && Math.Abs(level - aim) > .004) pace = 33; bool moves = top && pace > 0;
+        if (Mini) { moves = ShowBar(top, pace > 0 && pace < 90, new[] { eye, pot, hand }); pace = 66; }
+        else if (top && !Setup && (New(0, mode + Big + "|" + Small + "|" + Third + (Still || pace == 0 ? Now0() : ""), RingArea) || moves)) { Invalidate(RingArea); }
+        if (top && !Setup && !Mini) New(2, mode + Big + "|" + Small + "|" + Third + BigColor.ToArgb(), WordArea);
 
-        // About 30 pictures a second while something happens, and few looks while nobody sees it.
-        int next = moves ? (Mini ? 66 : quick ? 30 : 90) : emblem.Busy ? 50 : 250;
+        // As often as the theme needs it while something moves, and few looks while nobody sees it.
+        int next = moves ? pace : emblem.Busy ? 50 : 250;
         // Without animations one look a second is enough. Only a brew changes faster, and a new key waits until it is let go.
         if (Still && !(mode == Refine && live) && fresh < 0) next = 1000;
         if (clock.Interval != next) clock.Interval = next;
@@ -1380,7 +1380,7 @@ public partial class App : Form, ILively, IGround
         {
             // Moved to a screen with another scale. Windows says where the window should be.
             int x = Marshal.ReadInt32(m.LParam), y = Marshal.ReadInt32(m.LParam, 4);
-            full = ((int)m.WParam & 0xFFFF) / 96f; given = false; k = Suit(); Art.Drop();
+            full = ((int)m.WParam & 0xFFFF) / 96f; given = false; k = Suit(); Ink.Drop();
             Location = new Point(x, y); Lay(); return;
         }
         base.WndProc(ref m);
@@ -1400,7 +1400,7 @@ public partial class App : Form, ILively, IGround
     {
         if (all) Leave0();
         base.Dispose(all);
-        if (all) { emblem.Free(); stroke.Dispose(); hair.Dispose(); second.Dispose(); Clean(); }
+        if (all) { emblem.Free(); canvas.Dispose(); small.Dispose(); face0.Dispose(); Clean(); }
     }
     /// <summary>However the window ends, the watcher, the macros and the player end too, and only once.</summary>
     void Leave0()

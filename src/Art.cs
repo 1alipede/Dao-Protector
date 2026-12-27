@@ -24,12 +24,12 @@ static class Art
 
     static Bitmap Load(string name) { using (Stream s = typeof(Art).Assembly.GetManifestResourceStream(name)) using (Bitmap b = new Bitmap(s)) return new Bitmap(b); }
     /// <summary>Another size of the window, or another theme: all of them are made anew when they are needed.</summary>
-    public static void Drop() { foreach (Bitmap b in kept.Values) b.Dispose(); kept.Clear(); if (sheet != null) sheet.Dispose(); sheet = null; }
+    public static void Drop() { foreach (Bitmap b in kept.Values) { Canvas.Forget(b); b.Dispose(); } kept.Clear(); if (sheet != null) sheet.Dispose(); sheet = null; }
     static Bitmap Keep(string key, Func<Bitmap> make)
     {
         Bitmap b; if (kept.TryGetValue(key, out b)) return b;
         // Nobody needs so many at once.
-        if (kept.Count > 160) { foreach (Bitmap old in kept.Values) old.Dispose(); kept.Clear(); }
+        if (kept.Count > 160) { foreach (Bitmap old in kept.Values) { Canvas.Forget(old); old.Dispose(); } kept.Clear(); }
         return kept[key] = make();
     }
     static Bitmap Sized(Bitmap from, Rectangle part, int w, int h, PixelFormat format)
@@ -71,10 +71,14 @@ static class Art
     public static Bitmap Sky(string name, int w, int h) { return Keep(name + w + "x" + h, () => { using (Bitmap b = Load(name + ".jpg")) using (Bitmap s = Sized(b, new Rectangle(0, 0, b.Width, b.Height), w, h, PixelFormat.Format32bppRgb)) return s.Clone(new Rectangle(0, 0, w, h), PixelFormat.Format32bppPArgb); }); }
     /// <summary>The clouds, 880 by 190 times the scale. Their ends fit together.</summary>
     public static Bitmap Clouds(int w, int h, Color c) { return Keep("clouds" + w + "x" + h + "#" + c.ToArgb(), () => { using (Bitmap b = Load("clouds.png")) using (Bitmap s = Sized(b, new Rectangle(0, 0, b.Width, b.Height), w, h, PixelFormat.Format32bppRgb)) return Tint(Light(s), w, h, c); }); }
+    /// <summary>A picture out of src/theme in this size: `file` such as "blade-sword.png", with its own colors and its clear parts.</summary>
+    public static Bitmap Picture(string file, int w, int h) { return Keep(file + w + "x" + h, () => { using (Bitmap b = Load(file)) return Sized(b, new Rectangle(0, 0, b.Width, b.Height), w, h, PixelFormat.Format32bppPArgb); }); }
+    /// <summary>The same for a gray picture that says how much of the color is there.</summary>
+    public static Bitmap Tinted(string file, int w, int h, Color c) { return Keep(file + w + "x" + h + "#" + c.ToArgb(), () => { using (Bitmap b = Load(file)) using (Bitmap s = Sized(b, new Rectangle(0, 0, b.Width, b.Height), w, h, PixelFormat.Format32bppRgb)) return Tint(Light(s), w, h, c); }); }
     /// <summary>Something else that is made only once for its size.</summary>
     public static Bitmap Made(string key, int w, int h, Action<Graphics> draw)
     {
-        return Keep("~" + key + w + "x" + h, () => { Bitmap b = new Bitmap(Math.Max(1, w), Math.Max(1, h), PixelFormat.Format32bppPArgb); using (Graphics g = Graphics.FromImage(b)) { Ink.Smooth(g); draw(g); } return b; });
+        return Keep("~" + key + w + "x" + h, () => { Bitmap b = Canvas.New(w, h); using (Graphics g = Graphics.FromImage(b)) { Ink.Smooth(g); draw(g); } return b; });
     }
 
     /// <summary>Copies it to whole pixels, whatever the scale of `g` is, but with its place. That is quick and stays sharp.</summary>
@@ -118,7 +122,7 @@ class BrushRing : IDisposable
     }
     void Load(int size)
     {
-        Dispose(); this.size = size; way = new ushort[size * size]; pixels = new int[size * size]; picture = new Bitmap(size, size, PixelFormat.Format32bppPArgb);
+        Dispose(); this.size = size; way = new ushort[size * size]; pixels = new int[size * size]; picture = Canvas.New(size, size);
         using (Stream s = typeof(Art).Assembly.GetManifestResourceStream(name)) using (Bitmap full = new Bitmap(s)) using (Bitmap b = new Bitmap(size, size, PixelFormat.Format32bppRgb))
         {
             using (Graphics g = Graphics.FromImage(b)) { g.InterpolationMode = InterpolationMode.HighQualityBicubic; g.PixelOffsetMode = PixelOffsetMode.HighQuality; g.DrawImage(full, new Rectangle(0, 0, size, size)); }
@@ -132,5 +136,5 @@ class BrushRing : IDisposable
             way[y * size + x] = (ushort)Math.Min(65535, a * 62300 + hair[(int)Math.Min(size - 1, Math.Sqrt(dx * dx + dy * dy))]);
         }
     }
-    public void Dispose() { if (picture != null) picture.Dispose(); picture = null; size = 0; key = null; }
+    public void Dispose() { Canvas.Forget(picture); picture = null; size = 0; key = null; }
 }

@@ -6,6 +6,7 @@ using System.Drawing.Imaging;
 using System.Drawing.Text;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
 /// <summary>What lies behind the buttons, so that they can show it around themselves.</summary>
@@ -13,44 +14,47 @@ interface IGround { void Under(Graphics g, Rectangle part); }
 /// <summary>A control with a sign "i" behind its name: where that begins, in its own pixels.</summary>
 interface ISigned { float SignAt { get; } }
 
-/// <summary>The colours, the letters and the way of drawing, shared by the window and its buttons. The user chooses one of two themes: the night with its moon, or ink.</summary>
+/// <summary>The colours, the letters and the way of drawing, shared by the window and its buttons. The user chooses a theme: a Look.</summary>
 static class Ink
 {
-    public const int Night = 0, Brush = 1;
-    public static readonly string[] Themes = { "Moon", "Ink" };
-    /// <summary>The theme now, and if it is the one that is drawn with a brush.</summary>
+    /// <summary>All themes, in the order of the settings.</summary>
+    public static readonly Look[] Looks = { new MoonLook(), new BrushLook(), new BladeLook(), new IncenseLook(), new TalismanLook(), new LiliesLook() };
+    public static readonly string[] Themes = Looks.Select(l => l.Name).ToArray();
+    /// <summary>The theme now.</summary>
     public static int Theme { get; private set; }
-    public static bool Drawn { get { return Theme == Brush; } }
-    /// <summary>Qi is trained. Then the moon is silver, and red for Physique.</summary>
+    public static Look Look { get { return Looks[Theme]; } }
+    /// <summary>Qi is trained, and not Physique. Most themes have another color then.</summary>
     public static bool Cold;
-    /// <summary>`Cult`, `Jade` and `Violet` are the colors of cultivation, alchemy and the macros. `Qi` and `Physique` are what is trained.</summary>
+    /// <summary>`Cult`, `Jade` and `Violet` are the colors of cultivation, alchemy and the macros. `Qi` and `Physique` are what is trained. `Paper` is the ground of a field, which Windows can only fill with one color.</summary>
     public static Color Back, Panel, Paper, Line, Text, Dim, Jade, Violet, Qi, Physique, Gold, Good, Bad, Warn;
-    static Color cult;
-    public static Color Cult { get { return Cold && Theme == Night ? Hex(0x7fb0b4) : cult; } }
-    static Ink() { Use(Night); }
+    public static Color Cult { get { return Look.Cult(Cold); } }
+    static Ink() { Use(0); }
     static Color Hex(int c) { return Color.FromArgb(255, c >> 16 & 255, c >> 8 & 255, c & 255); }
-    public static void Use(int theme)
-    {
-        Theme = theme; Art.Drop();
-        // `Paper` is the ground of a field, which Windows can only fill with one color.
-        if (theme == Brush)
-        {
-            Back = Hex(0x141311); Panel = Hex(0x201e1a); Line = Hex(0x4c463c); Text = Hex(0xece4d4); Dim = Hex(0x968e81); cult = Hex(0xb93226); Jade = Hex(0xc08a2e); Violet = Hex(0x7d8f9d);
-            Qi = Hex(0xb9d3d3); Physique = Hex(0xb93226); Gold = Hex(0xd8a657); Good = Hex(0xa3b57c); Bad = Hex(0xdd5a46); Warn = Hex(0xe0925e); Paper = Back; return;
-        }
-        Back = Hex(0x0a0a0b); Panel = Hex(0x1a1718); Line = Hex(0x3e3536); Text = Hex(0xe9dfd0); Dim = Hex(0x958a80); cult = Hex(0xc8412e); Jade = Hex(0xdda94f); Violet = Hex(0xcfd3d8);
-        Qi = Hex(0x93b6ba); Physique = Hex(0xc8412e); Gold = Hex(0xdda94f); Good = Hex(0x9dba72); Bad = Hex(0xd9563f); Warn = Hex(0xe08a5c); Paper = Mix(Back, Text, .035);
-    }
+    public static void Use(int theme) { Drop(); Theme = theme; Look.Colors(); }
+    /// <summary>Another size of the window, or another theme.</summary>
+    public static void Drop() { Art.Drop(); foreach (Look l in Looks) l.Drop(); }
     /// <summary>The color of a mode: cultivation, alchemy, macros.</summary>
     public static Color Own(int mode) { return mode == 0 ? Cult : mode == 1 ? Jade : Violet; }
-    /// <summary>The full buttons of the night are darker than the color of the mode, except for the pale ones of the macros.</summary>
-    public static Color Deep(int mode) { return mode == 2 ? Hex(0xd9d6ce) : mode == 1 ? Hex(0x8a5c1c) : Hex(Cold ? 0x2f5a60 : 0x9c2a1e); }
+    /// <summary>The color of a full button of this mode.</summary>
+    public static Color Deep(int mode) { return Look.Deep(mode); }
     /// <summary>Letters that can be read on this color.</summary>
     public static Color On(Color c) { return c.R * 3 + c.G * 6 + c.B > 1300 ? Hex(0x141416) : Hex(0xfff0e2); }
 
-    const string Face = "Palatino Linotype";
-    /// <summary>These letters are smaller than others of the same size. `heavy`: only for a few strong words.</summary>
-    public static Font Font(float size, bool heavy = false) { return new Font(Face, size * 1.1f, heavy ? FontStyle.Bold : FontStyle.Regular, GraphicsUnit.Pixel); }
+    // The fonts are in the app, so nobody has to install them. .NET needs them in one way, and the fields of Windows in another.
+    static readonly Dictionary<string, FontFamily> families = new Dictionary<string, FontFamily>(); static readonly List<PrivateFontCollection> fonts = new List<PrivateFontCollection>();
+    [DllImport("gdi32.dll")] static extern IntPtr AddFontMemResourceEx(IntPtr font, int size, IntPtr none, out int count);
+    static FontFamily Family(string file)
+    {
+        FontFamily f; if (families.TryGetValue(file, out f)) return f;
+        using (Stream s = typeof(Ink).Assembly.GetManifestResourceStream(file))
+        {
+            if (s == null) return families[file] = new FontFamily("Palatino Linotype");
+            byte[] all = new byte[s.Length]; s.Read(all, 0, all.Length); IntPtr p = Marshal.AllocCoTaskMem(all.Length); Marshal.Copy(all, 0, p, all.Length); int n;      // this memory has to stay
+            PrivateFontCollection c = new PrivateFontCollection(); c.AddMemoryFont(p, all.Length); fonts.Add(c); AddFontMemResourceEx(p, all.Length, IntPtr.Zero, out n); return families[file] = c.Families[0];
+        }
+    }
+    /// <summary>The letters of the theme. `size` is the same for all themes, and each one looks as large. `heavy`: only for a few strong words.</summary>
+    public static Font Font(float size, bool heavy = false) { Look l = Look; return new Font(Family(heavy ? l.Large : l.Small), size * (heavy ? l.LargeSize : l.Size), FontStyle.Regular, GraphicsUnit.Pixel); }
     public static Color Fade(Color c, double a) { return Color.FromArgb((int)Math.Max(0, Math.Min(255, 255 * a)), c); }
     /// <summary>A color between two others. 0 is the first one.</summary>
     public static Color Mix(Color a, Color b, double way) { return Color.FromArgb((int)(a.R + (b.R - a.R) * way), (int)(a.G + (b.G - a.G) * way), (int)(a.B + (b.B - a.B) * way)); }
@@ -62,37 +66,10 @@ static class Ink
         p.AddArc(r.X, r.Y, d, d, 180, 90); p.AddArc(r.Right - d, r.Y, d, d, 270, 90); p.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90); p.AddArc(r.X, r.Bottom - d, d, d, 90, 90); p.CloseFigure();
         return p;
     }
-    /// <summary>The ground of a field: a box at night, and only a line below it with the brush. `line`: its color.</summary>
-    public static void Field(Graphics g, RectangleF r, float k, Color line, float thick, double fill = 0, Color? with = null)
-    {
-        r.Inflate(-1.2f * k, -1.2f * k);
-        if (fill > 0) using (GraphicsPath p = Box(r, 3 * k)) using (SolidBrush b = new SolidBrush(Fade(with ?? Text, fill))) g.FillPath(b, p);
-        if (Drawn) { using (Pen l = new Pen(line, (thick + .4f) * k)) g.DrawBezier(l, r.Left, r.Bottom, r.Left + r.Width * .3f, r.Bottom - 1.4f * k, r.Left + r.Width * .7f, r.Bottom + 1.2f * k, r.Right, r.Bottom - .5f * k); return; }
-        using (GraphicsPath p = Box(r, 3 * k)) using (SolidBrush b = new SolidBrush(Fade(Text, .035))) using (Pen l = new Pen(line, thick * k)) { g.FillPath(b, p); g.DrawPath(l, p); }
-    }
-    /// <summary>A mark that is on or off. At night a full moon and a thin crescent, with the brush a dot and a circle. `on`: 0 to 1.</summary>
-    public static void Moon(Graphics g, float x, float y, float r, double on, Color c, Color off, double seen = 1)
-    {
-        if (Drawn)
-        {
-            if (on < 1) using (Pen p = new Pen(Fade(off, seen * (1 - on)), r * .24f)) g.DrawEllipse(p, x - r * .86f, y - r * .86f, r * 1.72f, r * 1.72f);
-            if (on > 0) using (SolidBrush b = new SolidBrush(Fade(c, seen * on))) { float s = r * (float)(.6 + .4 * on); g.FillPolygon(b, Blot(x, y, s)); }
-            return;
-        }
-        if (on >= 1) { using (SolidBrush b = new SolidBrush(Fade(c, seen))) g.FillEllipse(b, x - r, y - r, 2 * r, 2 * r); return; }
-        // What the shadow leaves of it.
-        using (GraphicsPath p = new GraphicsPath()) using (SolidBrush b = new SolidBrush(Fade(Mix(off, c, on), seen)))
-        {
-            double d = r * (.62 + 1.38 * on), a = Math.Acos(d / 2 / r) * 180 / Math.PI, turn = -27; float sx = x + (float)(d * Math.Cos(turn * Math.PI / 180)), sy = y + (float)(d * Math.Sin(turn * Math.PI / 180));
-            p.AddArc(x - r, y - r, 2 * r, 2 * r, (float)(turn + a), (float)(360 - 2 * a)); p.AddArc(sx - r, sy - r, 2 * r, 2 * r, (float)(turn + 180 + a), (float)(-2 * a)); p.CloseFigure(); g.FillPath(b, p);
-        }
-    }
-    /// <summary>A drop of ink: nearly a circle.</summary>
-    static PointF[] Blot(float x, float y, float r)
-    {
-        double[] far = { 1, .95, 1.03, .97, 1.04, .94, 1, 1.05, .96, 1.02, .95, 1.03, .98, 1.04, .95, 1.01, .97, 1.03 };
-        return far.Select((f, n) => { double a = n * 2 * Math.PI / far.Length; return new PointF(x + (float)(r * f * Math.Cos(a)), y + (float)(r * f * Math.Sin(a))); }).ToArray();
-    }
+    /// <summary>The ground of a field. `line`: its color.</summary>
+    public static void Field(Graphics g, RectangleF r, float k, Color line, float thick, double fill = 0, Color? with = null) { r.Inflate(-1.2f * k, -1.2f * k); Look.Field(g, r, k, line, thick, fill, with ?? Text); }
+    /// <summary>A mark that is on or off. `on`: 0 to 1.</summary>
+    public static void Mark(Graphics g, float x, float y, float r, double on, Color c, Color off, double seen = 1) { Look.Mark(g, x, y, r, on, c, off, seen); }
 
     static readonly Dictionary<string, string> names = new Dictionary<string, string> { { "QI", "Qi" }, { "PHYSIQUE", "Physique" }, { "AFK", "AFK" }, { "ID", "ID" }, { "ROBLOX", "Roblox" }, { "DISCORD", "Discord" }, { "WINDOWS", "Windows" }, { "ENGLISH", "English" }, { "SERVER", "Server" }, { "REC", "Recording" } };
     /// <summary>The parts of the app shout, such as "NEXT IN 2:15". Here it is said in a calm way. `first`: with a large first letter.</summary>
@@ -190,7 +167,7 @@ class GlowButton : Button
     protected virtual void Draw(PaintEventArgs e)
     {
         Graphics g = e.Graphics; Ink.Clear(g, this); Ink.Smooth(g); bool sign = Sign != Sign.None; float left = Enabled ? 1 : .36f;
-        if (Ink.Drawn)
+        if (Ink.Look is BrushLook)
         {
             // A stamp with its name beside it. It goes down a little when it is pressed.
             float k = Height / (sign ? 34f : 64f); int side = (int)Math.Round((sign ? 34 : 62) * k), low = down ? Math.Max(1, (int)k) : 0; Color c = Strong ? Glow : Ink.Text; if (over && Enabled) c = Ink.Mix(c, Color.White, .22);
@@ -203,11 +180,12 @@ class GlowButton : Button
         }
         {
             float k = Height / (sign ? 34f : 46f); Color own = fill != Color.Empty ? fill : Ink.Mix(Glow, Ink.Back, .35); if (over && Enabled) own = Ink.Mix(own, Color.White, .12); if (down) own = Ink.Mix(own, Color.Black, .18);
-            using (GraphicsPath p = Ink.Box(new RectangleF(.8f * k, .8f * k, Width - 1.6f * k, Height - 1.6f * k), 3 * k))
+            bool right = Left > Parent.Width / 2; RectangleF all = new RectangleF(.8f * k, .8f * k, Width - 1.6f * k, Height - 1.6f * k), inside = all; inside.Inflate(-2.8f * k, -2.8f * k);
+            using (GraphicsPath p = sign ? Ink.Look.Box(all, k) : Ink.Look.Button(all, k, right))
             {
                 if (Strong) using (SolidBrush b = new SolidBrush(Ink.Fade(own, left))) g.FillPath(b, p);
                 else using (SolidBrush b = new SolidBrush(Ink.Fade(Ink.Text, over && Enabled ? .08 : 0))) using (Pen l = new Pen(Ink.Fade(over && Enabled ? Ink.Text : Ink.Mix(Ink.Line, Ink.Dim, .35), over ? .7 * left : left), 1.1f * k)) { g.FillPath(b, p); g.DrawPath(l, p); }
-                if (Focused && (Strong || ShowFocusCues)) using (GraphicsPath q = Ink.Box(new RectangleF(3.5f * k, 3.5f * k, Width - 7 * k, Height - 7 * k), 2 * k)) using (Pen l = new Pen(Ink.Fade(Strong ? Ink.On(own) : Ink.Text, .45), k)) g.DrawPath(l, q);
+                if (Focused && (Strong || ShowFocusCues)) using (GraphicsPath q = sign ? Ink.Look.Box(inside, k) : Ink.Look.Button(inside, k, right)) using (Pen l = new Pen(Ink.Fade(Strong ? Ink.On(own) : Ink.Text, .45), k)) g.DrawPath(l, q);
             }
             Color word = Ink.Fade(Strong ? Ink.On(own) : Ink.Text, left), small = Ink.Fade(word, .62 * left);
             if (sign)
@@ -238,7 +216,7 @@ class SmallButton : GlowButton
     protected override void Draw(PaintEventArgs e)
     {
         Graphics g = e.Graphics; if (Parent is IGround && BackColor != Ink.Paper) Ink.Clear(g, this); else g.Clear(BackColor); Ink.Smooth(g); float k = Height / 26f; Color line = !Enabled ? Ink.Line : over || Focused ? Ink.Text : Ink.Mix(Ink.Line, Ink.Dim, .5);
-        using (GraphicsPath p = Ink.Box(new RectangleF(1.2f * k, 1.2f * k, Width - 2.4f * k, Height - 2.4f * k), (Ink.Drawn ? 4 : 3) * k)) using (SolidBrush f = new SolidBrush(Ink.Fade(Glow, over && Enabled ? .2 : 0))) using (Pen l = new Pen(line, (Focused ? 1.8f : Ink.Drawn ? 1.5f : 1.1f) * k)) { g.FillPath(f, p); g.DrawPath(l, p); }
+        using (GraphicsPath p = Ink.Look.Box(new RectangleF(1.2f * k, 1.2f * k, Width - 2.4f * k, Height - 2.4f * k), k)) using (SolidBrush f = new SolidBrush(Ink.Fade(Glow, over && Enabled ? .2 : 0))) using (Pen l = new Pen(line, (Focused ? 1.8f : 1.2f) * k)) { g.FillPath(f, p); g.DrawPath(l, p); }
         using (Font f = Ink.Font(12.5f * k)) Ink.Spaced(g, Text, f, !Enabled ? Ink.Fade(Ink.Dim, .6) : Ink.Text, Width / 2f, Ink.Middle(f, Height / 2f), 0, .5f);
     }
 }
@@ -311,20 +289,20 @@ class Choice : RadioButton, ISigned
     /// <summary>A line below the name.</summary>
     public string About = "";
     float K { get { return Height / 52f; } }
-    float From { get { return (Ink.Drawn ? 6 : 42) * K; } }
-    public float SignAt { get { using (Graphics g = CreateGraphics()) using (Font f = Ink.Font((Ink.Drawn ? 17 : 15.5f) * K)) return From + Ink.Wide(g, Text, f, 0) + 5 * K; } }
+    float From { get { return (Ink.Look is BrushLook ? 6 : 42) * K; } }
+    public float SignAt { get { using (Graphics g = CreateGraphics()) using (Font f = Ink.Font((Ink.Look is BrushLook ? 17 : 15.5f) * K)) return From + Ink.Wide(g, Text, f, 0) + 5 * K; } }
     void Draw(PaintEventArgs e)
     {
         Graphics g = e.Graphics; Ink.Clear(g, this); Ink.Smooth(g); float k = K, y = Height / 2f;
-        if (Ink.Drawn) { if (lit) Art.Put(g, Art.Of("mark", (int)Math.Min(Width, SignAt + 34 * k), (int)(27 * k), Ink.Fade(Ink.Jade, .62)), 0, (int)(3 * k)); }
+        if (Ink.Look is BrushLook) { if (lit) Ink.Look.Chosen(g, new RectangleF(0, 3 * k, Math.Min(Width, SignAt + 34 * k), 27 * k), k, Ink.Jade, false); }
         else
         {
             Ink.Field(g, new RectangleF(0, 0, Width, Height), k, Focused ? Ink.Dim : over ? Ink.Mix(Ink.Line, Ink.Dim, .6) : Ink.Line, Focused ? 1.5f : 1.1f, over ? .03 : 0);
-            if (lit) using (SolidBrush b = new SolidBrush(Ink.Jade)) g.FillRectangle(b, 0, k, 3 * k, Height - 2 * k);
-            Ink.Moon(g, 22 * k, y, 6 * k, lit ? 1 : 0, Ink.Text, Ink.Text);
+            if (lit) Ink.Look.Chosen(g, new RectangleF(1.2f * k, 1.2f * k, Width - 2.4f * k, Height - 2.4f * k), k, Ink.Jade, false);
+            Ink.Mark(g, 22 * k, y, 6 * k, lit ? 1 : 0, Ink.Jade, Ink.Dim);
         }
-        using (Font f = Ink.Font((Ink.Drawn ? 17 : 15.5f) * k)) Ink.Spaced(g, Text, f, lit || over ? Ink.Text : Ink.Dim, From, Ink.Middle(f, (Ink.Drawn ? 16 : 18) * k), 0, 0);
-        using (Font f = Ink.Font(12 * k)) Ink.Spaced(g, About, f, Ink.Dim, From, Ink.Middle(f, (Ink.Drawn ? 40 : 37) * k), 0, 0);
+        using (Font f = Ink.Font((Ink.Look is BrushLook ? 17 : 15.5f) * k)) Ink.Spaced(g, Text, f, lit || over ? Ink.Text : Ink.Dim, From, Ink.Middle(f, (Ink.Look is BrushLook ? 16 : 18) * k), 0, 0);
+        using (Font f = Ink.Font(12 * k)) Ink.Spaced(g, About, f, Ink.Dim, From, Ink.Middle(f, (Ink.Look is BrushLook ? 40 : 37) * k), 0, 0);
     }
 }
 
@@ -363,7 +341,7 @@ class Option : CheckBox, ISigned
     {
         Ink.Clear(g, this); Ink.Smooth(g); if (shown <= 0) return;
         float k = K, y = Height / 2f; if (shown < 1) g.TranslateTransform(0, (float)((shown - 1) * 10 * k));
-        double seen = shown * (quiet ? .5 : 1); Ink.Moon(g, 6 * k, y, (Little ? 4.6f : 5.4f) * k, lit ? 1 : 0, Ink.Drawn ? glow : Ink.Text, Ink.Drawn ? Ink.Dim : Ink.Text, seen);
+        double seen = shown * (quiet ? .5 : 1); Ink.Mark(g, 6 * k, y, (Little ? 4.6f : 5.4f) * k, lit ? 1 : 0, glow, Ink.Dim, seen);
         using (Font f = Letters()) Ink.Spaced(g, Text, f, Ink.Fade(over ? Ink.Text : lit ? quiet ? Ink.Mix(Ink.Dim, Ink.Text, .3) : Ink.Text : Ink.Dim, shown), From, Ink.Middle(f, y), 0, 0);
         if (Focused && ShowFocusCues) using (Pen p = new Pen(Ink.Fade(Ink.Text, .6 * shown), k)) g.DrawLine(p, From, Height - 2 * k, SignAt, Height - 2 * k);
     }
@@ -389,7 +367,7 @@ class Lamps : Control, ISigned
         this.on = (bool?[])on.Clone(); this.pill = pill; AccessibleName = name; Invalidate();
     }
     protected override void Dispose(bool all) { if (all) melt.Dispose(); base.Dispose(all); }
-    string[] Words { get { return Names.Concat(new[] { pill == "" ? "No Pill" : Ink.Drawn ? "Pill " + pill : pill }).ToArray(); } }
+    string[] Words { get { return Names.Concat(new[] { pill == "" ? "No Pill" : "Pill " + pill }).ToArray(); } }
     static float Mark { get { return 14; } }
     static Font Letters(float k) { return Ink.Font(12.3f * k); }
     /// <summary>What is left between two of them.</summary>
@@ -401,10 +379,9 @@ class Lamps : Control, ISigned
         using (Font f = Letters(k)) for (int n = 0; n < 5; n++)
         {
             bool lit = n < 4 ? on[n] == true : pill != "", miss = n < 4 && on[n] == false; float wide = Ink.Wide(g, words[n], f, 0), from = x + (n < 4 ? Mark * k : 0);
-            if (n < 4) Ink.Moon(g, x + 5 * k, y, 4.8f * k, lit ? 1 : 0, Ink.Drawn ? Ink.Good : Ink.Text, miss ? Ink.Drawn ? Ink.Bad : Ink.Text : Ink.Dim, on[n] == null ? .6 : 1);
+            if (n < 4) Ink.Mark(g, x + 5 * k, y, 4.8f * k, lit ? 1 : 0, Ink.Good, miss ? Ink.Bad : Ink.Dim, on[n] == null ? .6 : 1);
             Ink.Spaced(g, words[n], f, n == 4 && lit ? Ink.Gold : lit ? Ink.Text : miss ? Ink.Bad : Ink.Dim, from, Ink.Middle(f, y), 0, 0);
-            // With the brush, what is missing is struck out.
-            if (miss && Ink.Drawn) using (Pen p = new Pen(Ink.Fade(Ink.Bad, .8), 1.5f * k)) g.DrawBezier(p, from - 2 * k, y + 1.5f * k, from + wide * .3f, y - .8f * k, from + wide * .7f, y + 2.4f * k, from + wide + 2 * k, y);
+            if (miss) Ink.Look.Missing(g, from, wide, y, k);
             x = from + wide + gap;
         }
         g.Restore(was); melt.Over(g);
@@ -462,13 +439,13 @@ class MarkButton : GlowButton
     public string Shown { get { return say != "" ? say : Lifted && Lift != "" ? Lift : Text; } }
     const float Start = 38, Letters = 12.2f;
     /// <summary>How much stays free at the right of this word.</summary>
-    internal float Room(string text) { float k = Height / 36f; using (Graphics g = CreateGraphics()) using (Font f = Ink.Font(Letters * k, true)) return Width - (Copies ? 31 : 13) * k - Start * k - Ink.Wide(g, text, f, .2f * k); }
+    internal float Room(string text) { float k = Height / 36f; using (Graphics g = CreateGraphics()) using (Font f = Ink.Font(Letters * k)) return Width - (Copies ? 31 : 13) * k - Start * k - Ink.Wide(g, text, f, .2f * k); }
     protected override void Draw(PaintEventArgs e)
     {
         Graphics g = e.Graphics; Ink.Clear(g, this); Ink.Smooth(g); float k = Height / 36f; bool lit = Lifted, done = say == "Copied"; Color c = say == "" ? Glow : done ? Ink.Good : Ink.Warn;
         Ink.Field(g, new RectangleF(0, k, Width, Height - 2 * k), k, lit || say != "" ? c : Ink.Mix(Ink.Line, Ink.Dim, .2), Focused && lit ? 1.7f : 1.1f, lit || say != "" ? .13 : 0, c);
         Glyph.Mark(g, Mark, new RectangleF(12 * k, 9 * k, 18 * k, 18 * k), say != "" ? c : lit ? Ink.Text : Glow);
-        using (Font f = Ink.Font(Letters * k, true)) Ink.Spaced(g, Shown, f, say != "" ? c : Ink.Text, Start * k, Ink.Middle(f, Height / 2f), .2f * k, 0);
+        using (Font f = Ink.Font(Letters * k)) Ink.Spaced(g, Shown, f, say != "" ? c : Ink.Text, Start * k, Ink.Middle(f, Height / 2f), .2f * k, 0);
         if (!Copies || !lit && say == "" || say != "" && !done) return;
         float x = Width - 25 * k, y = Height / 2f;
         using (Pen l = new Pen(done ? c : Ink.Text, (done ? 2 : 1.4f) * k) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round })
@@ -492,12 +469,12 @@ class TabButton : GlowButton
         Invalidate();
     }
     /// <summary>How wide the name is with its number.</summary>
-    internal float Need(Graphics g, float k) { using (Font f = Ink.Font((Ink.Drawn ? 14.5f : 13.7f) * k)) return Ink.Wide(g, Text + (number > 0 ? " " + number : ""), f, 0); }
+    internal float Need(Graphics g, float k) { using (Font f = Ink.Font(Ink.Look.TabSize * k)) return Ink.Wide(g, Text + (number > 0 ? " " + number : ""), f, 0); }
     protected override void Draw(PaintEventArgs e)
     {
         Graphics g = e.Graphics; Ink.Clear(g, this); Ink.Smooth(g); float k = Height / 30f, wide = Need(g, k), x = (Width - wide) / 2; Color c = wrong ? Ink.Warn : lit || over || Focused ? Ink.Text : Ink.Dim;
-        using (Font f = Ink.Font((Ink.Drawn ? 14.5f : 13.7f) * k)) { Ink.Spaced(g, Text, f, c, x, Ink.Middle(f, 13 * k), 0, 0); if (number > 0) Ink.Spaced(g, number.ToString(), f, wrong ? c : Ink.Dim, x + wide, Ink.Middle(f, 13 * k), 0, 1); }
-        if (lit || Focused && ShowFocusCues) Art.Put(g, Art.Of("under", (int)(wide + (Ink.Drawn ? 6 : 0) * k), (int)Math.Round((Ink.Drawn ? 7 : 4.6f) * k), !lit ? Ink.Dim : wrong ? Ink.Warn : Ink.Drawn ? Ink.Text : Glow), (int)(x - (Ink.Drawn ? 3 : 0) * k), (int)(22 * k));
+        using (Font f = Ink.Font(Ink.Look.TabSize * k)) { Ink.Spaced(g, Text, f, c, x, Ink.Middle(f, 13 * k), 0, 0); if (number > 0) Ink.Spaced(g, number.ToString(), f, wrong ? c : Ink.Dim, x + wide, Ink.Middle(f, 13 * k), 0, 1); }
+        if (lit || Focused && ShowFocusCues) Ink.Look.Under(g, x, wide, 23 * k, k, !lit ? Ink.Dim : wrong ? Ink.Warn : Glow, false);
     }
 }
 
@@ -529,20 +506,7 @@ class ModeTab : GlowButton
     Color Lamp { get { return light == Light.Look ? bright ? Ink.Bad : Ink.Mix(Ink.Bad, Ink.Back, .65) : Glow; } }
     protected override void Draw(PaintEventArgs e)
     {
-        Graphics g = e.Graphics; Ink.Clear(g, this); Ink.Smooth(g); Color c = lit || over || Focused ? Ink.Text : Ink.Dim;
-        if (Ink.Drawn)
-        {
-            float k = Height / 80f; int s = (int)Math.Round(50 * k); Color sign = light == Light.Look && bright ? Ink.Bad : lit || over ? Ink.Text : light == Light.On ? Ink.Mix(Glow, Ink.Back, .15) : Ink.Mix(Ink.Dim, Ink.Back, .45);
-            Art.Put(g, Art.Of("mode" + side, s, s, sign), (int)(10 * k), (int)(4 * k)); if (lit) Art.Put(g, Art.Of("bar", (int)Math.Round(7 * k), (int)(68 * k), Glow), 0, (int)(5 * k));
-            using (Font f = Ink.Font(12.3f * k)) { Ink.Spaced(g, Text, f, c, 13 * k, Ink.Middle(f, 65 * k), 0, 0); if (light != Light.Off) Ink.Moon(g, 13 * k + Ink.Wide(g, Text, f, 0) + 8 * k, 66 * k, 3.4f * k, 1, Lamp, Lamp); }
-            return;
-        }
-        {
-            float k = Height / 40f, wide; using (Font f = Ink.Font(14.6f * k)) { wide = Ink.Wide(g, Text, f, 0); Ink.Spaced(g, Text, f, c, Width / 2f, Ink.Middle(f, 17 * k), 0, .5f); }
-            if (lit) Art.Put(g, Art.Of("under", (int)(wide + 4 * k), (int)Math.Round(6.5f * k), Glow), (int)((Width - wide) / 2 - 2 * k), (int)(29 * k));
-            if (light == Light.Off) return; float x = (Width + wide) / 2 + 8 * k;
-            using (SolidBrush b = new SolidBrush(Ink.Fade(Lamp, .25))) g.FillEllipse(b, x - 5 * k, 12.5f * k, 10 * k, 10 * k); using (SolidBrush b = new SolidBrush(Lamp)) g.FillEllipse(b, x - 2.6f * k, 14.9f * k, 5.2f * k, 5.2f * k);
-        }
+        Graphics g = e.Graphics; Ink.Clear(g, this); Ink.Smooth(g); Look l = Ink.Look; l.Mode(g, side, Text, ClientRectangle, Height / l.ModeHigh, lit, over || Focused, light == Light.Off ? 0 : light == Light.On ? 1 : 2, Glow, Lamp);
     }
 }
 
@@ -578,7 +542,7 @@ class Toggle : CheckBox, ISigned
     /// <summary>Its name stands on the window, so here it only says "On" or "Off" beside the switch.</summary>
     public bool Bare;
     float K { get { return Height / 36f; } }
-    float Knob { get { return (Ink.Drawn ? 20 : 33) * K; } }
+    float Knob { get { return Ink.Look.Knob * K; } }
     Font Letters() { return Ink.Font(14 * K); }
     public float SignAt { get { using (Graphics g = CreateGraphics()) using (Font f = Letters()) return Ink.Wide(g, Text, f, 0) + 1 * K; } }
     string Said { get { return Ink.Calm(words, false); } }
@@ -587,13 +551,7 @@ class Toggle : CheckBox, ISigned
     protected override void OnPaint(PaintEventArgs e)
     {
         Graphics g = e.Graphics; Ink.Clear(g, this); Ink.Smooth(g); float k = K, y = Height / 2f, end = Width - k; double seen = Enabled ? 1 : .5;
-        if (Ink.Drawn) Ink.Moon(g, end - 9 * k, y, 8.4f * k, At, glow, over ? Ink.Text : Ink.Dim, seen);
-        else
-        {
-            // Two moons, and the light goes from one to the other.
-            float r = 8.6f * k, x = end - 10 * k - (float)(12 * At) * k; using (Pen p = new Pen(over || Focused ? Ink.Dim : Ink.Mix(Ink.Line, Ink.Dim, .35), 1.1f * k)) foreach (int n in new[] { 0, 1 }) g.DrawEllipse(p, end - (10 + 12 * n) * k - r, y - r, 2 * r, 2 * r);
-            if (At > 0) using (SolidBrush b = new SolidBrush(Ink.Fade(glow, At * seen))) g.FillEllipse(b, x - r, y - r, 2 * r, 2 * r);
-        }
+        Ink.Look.Switch(g, end, y, k, At, glow, over || Focused, seen);
         if (Bare) { using (Font f = Ink.Font(12.5f * k)) Ink.Spaced(g, Text.ToLowerInvariant(), f, Ink.Dim, Width - Knob - 8 * k, Ink.Middle(f, y), 0, 1); }
         else using (Font f = Letters()) Ink.Spaced(g, Text, f, Checked || over ? Ink.Text : Ink.Mix(Ink.Dim, Ink.Text, .35), 0, Ink.Middle(f, y), 0, 0);
         if (words != "") using (Font f = Ink.Font(12.5f * k)) Ink.Spaced(g, Said, f, Ink.Dim, Width - Knob - 9 * k, Ink.Middle(f, y), 0, 1);
@@ -656,16 +614,7 @@ class Slider : Control
     protected override void OnPaint(PaintEventArgs e)
     {
         Graphics g = e.Graphics; Ink.Clear(g, this); Ink.Smooth(g); float k = Unit, y = Height / 2f, x = From + Long * (number - least) / (most - least), end = From + Long + 8 * k; Color c = Enabled ? glow : Ink.Dim;
-        if (Ink.Drawn)
-        {
-            using (Pen back = new Pen(Ink.Line, 1.5f * k)) g.DrawBezier(back, k, y, end * .3f, y - 1.3f * k, end * .7f, y + 1.4f * k, end, y);
-            Bitmap b = Art.Of("line", (int)end, (int)Math.Round(9 * k), Enabled ? Ink.Text : Ink.Dim); Art.Put(g, b, new Rectangle(0, (int)(y - 4.4f * k), (int)x, b.Height), new Rectangle(0, 0, (int)x, b.Height)); int d = (int)Math.Round((Focused ? 19 : 17) * k); Art.Put(g, Art.Of("dot", d, d, Enabled ? Ink.Text : Ink.Dim), (int)(x - d / 2f), (int)(y - d / 2f));
-        }
-        else
-        {
-            using (Pen back = new Pen(Ink.Line, 2 * k)) g.DrawLine(back, k, y, end, y); using (Pen on = new Pen(c, 2 * k)) g.DrawLine(on, k, y, x, y);
-            if (Focused) using (SolidBrush halo = new SolidBrush(Ink.Fade(c, .35))) g.FillEllipse(halo, x - 11 * k, y - 11 * k, 22 * k, 22 * k); using (SolidBrush dot = new SolidBrush(Enabled ? Ink.Text : Ink.Dim)) g.FillEllipse(dot, x - 6.5f * k, y - 6.5f * k, 13 * k, 13 * k);
-        }
+        Ink.Look.Slide(g, k, end, x, y, k, c, Enabled, Focused);
         if (Words == null) using (Font f = Ink.Font(13.5f * k)) Ink.Spaced(g, number + unit, f, Enabled ? Ink.Text : Ink.Dim, Width - k, Ink.Middle(f, y), 0, 1);
     }
 }
@@ -766,7 +715,7 @@ class LogView : Control
         while (first > 0 && rows < Page) rows += Rows(g, Lines[--first]).Length;
         // The newest one ends at the bottom. Only the oldest page begins at the top.
         float y = rows <= Page || limit > 0 && Back == limit ? 0 : (Page - rows) * high;
-        using (Font f = Ink.Font(11.4f * k), bold = Ink.Font(11.4f * k, true)) using (SolidBrush dim = new SolidBrush(Ink.Dim), text = new SolidBrush(Ink.Text))
+        using (Font f = Ink.Font(11.4f * k), bold = Ink.Font(11.4f * k)) using (SolidBrush dim = new SolidBrush(Ink.Dim), text = new SolidBrush(Ink.Text))
             for (int n = first; n <= last; n++)
             {
                 Entry a = Lines[n];
@@ -903,8 +852,8 @@ class ShelfView : Control
         for (int n = Top0; n < items.Length && n < Top0 + Page; n++)
         {
             bool on = items[n].Name == Chosen; float y = (n - Top0) * high, mid = y + high / 2; Color c = on || n == over ? Ink.Text : Ink.Mix(Ink.Dim, Ink.Text, .25);
-            if (on && Ink.Drawn) Art.Put(g, Art.Of("mark", (int)wide, (int)high, Ink.Fade(Glow, .55)), 0, (int)Math.Round(y));
-            else if (on || n == over && Enabled) { using (SolidBrush b = new SolidBrush(Ink.Fade(Glow, on ? .16 : .06))) g.FillRectangle(b, 0, y + .5f * k, wide, high - k); if (on) using (SolidBrush b = new SolidBrush(Glow)) g.FillRectangle(b, 0, y + .5f * k, (Focused ? 4 : 2.5f) * k, high - k); }
+            if (on) Ink.Look.Chosen(g, new RectangleF(0, y + .5f * k, wide, high - k), k, Glow, true); else if (n == over && Enabled) using (SolidBrush b = new SolidBrush(Ink.Fade(Glow, .06))) g.FillRectangle(b, 0, y + .5f * k, wide, high - k);
+            if (on && Focused) using (Pen p = new Pen(Ink.Fade(Ink.Text, .35), k)) g.DrawRectangle(p, .5f * k, y + k, wide - k, high - 2 * k);
             using (Font f = Ink.Font(12.5f * k)) Ink.Spaced(g, About(items[n]), f, on ? Ink.Text : Ink.Dim, wide - 11 * k, Ink.Middle(f, mid), 0, 1);
             Ink.Dots(g, items[n].Name, 13.6f * k, false, c, new RectangleF(14 * k, mid - 11 * k, Width - 134 * k, 22 * k));
         }
@@ -948,23 +897,10 @@ class ThemePick : Control
         Graphics g = e.Graphics; GraphicsState was = g.Save(); Ink.Clear(g, this); Ink.Smooth(g); float k = K, y = Height / 2f;
         for (int n = 0; n < Ink.Themes.Length; n++)
         {
-            float x = (First + Step * n) * k, r = (n == over ? R + 1 : R) * k; RectangleF disc = new RectangleF(x - r, y - r, 2 * r, 2 * r);
-            Sample(g, n, disc, k);
+            float x = (First + Step * n) * k; Ink.Looks[n].Sample(g, x, y, (n == over ? R + 1 : R) * k);
             if (n == chosen) using (Pen p = new Pen(Ink.Fade(Ink.Text, Focused ? 1 : .7), 1.3f * k)) g.DrawEllipse(p, x - 14 * k, y - 14 * k, 28 * k, 28 * k);
         }
         using (Font f = Ink.Font(13.4f * k)) Ink.Spaced(g, Ink.Themes[over >= 0 ? over : chosen], f, over >= 0 && over != chosen ? Ink.Dim : Ink.Text, (First - 19) * k, Ink.Middle(f, y), 0, 1);
         g.Restore(was); melt.Over(g);
-    }
-    /// <summary>A small picture of a theme.</summary>
-    static void Sample(Graphics g, int n, RectangleF disc, float k)
-    {
-        RectangleF large = disc; large.Inflate(1, 1);
-        if (n == Ink.Night)
-        {
-            // Half of each moon.
-            using (LinearGradientBrush b = new LinearGradientBrush(large, Color.FromArgb(226, 105, 74), Color.FromArgb(110, 28, 22), 60f)) g.FillPie(b, disc.X, disc.Y, disc.Width, disc.Height, 105, 180); using (LinearGradientBrush b = new LinearGradientBrush(large, Color.FromArgb(233, 240, 236), Color.FromArgb(94, 120, 130), 60f)) g.FillPie(b, disc.X, disc.Y, disc.Width, disc.Height, 285, 180);
-            return;
-        }
-        disc.Inflate(-2 * k, -2 * k); using (Pen p = new Pen(Color.FromArgb(236, 228, 212), 3.8f * k) { StartCap = LineCap.Round, EndCap = LineCap.Triangle }) g.DrawArc(p, disc, -110, 300);
     }
 }

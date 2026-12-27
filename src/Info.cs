@@ -30,7 +30,7 @@ class Info : Control
     public void Place()
     {
         int side = Math.Min(Parent.Height - 2, (int)Math.Round(20 * K)); ISigned s = Parent as ISigned; float from = s == null ? Parent.Width - side - 4 * K : s.SignAt;
-        Bounds = new Rectangle((int)Math.Round(from), Parent is Choice ? (int)Math.Round((Ink.Drawn ? 6 : 8) * Parent.Height / 52f) : (Parent.Height - side) / 2, side, side);
+        Bounds = new Rectangle((int)Math.Round(from), Parent is Choice ? (int)Math.Round((Ink.Look is BrushLook ? 6 : 8) * Parent.Height / 52f) : (Parent.Height - side) / 2, side, side);
     }
     protected override void OnMouseEnter(EventArgs e) { melt.From(); over = true; Invalidate(); base.OnMouseEnter(e); }
     protected override void OnMouseLeave(EventArgs e) { melt.From(); over = false; Invalidate(); base.OnMouseLeave(e); }

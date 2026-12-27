@@ -264,14 +264,14 @@ static class WindowTest
 
     /// <summary>The pictures show the keys that a new user has.</summary>
     static bool usual;
-    /// <summary>All tests with the other theme: WindowTest.exe ink only Buttons</summary>
-    static bool brush;
+    /// <summary>All tests with the other theme: WindowTest.exe 1 only Buttons, with the number of the theme</summary>
+    static int theme0;
     static Hidden Open(float scale = 1, string settings = null, Echo macros = null)
     {
         // F8 and F9 belong to the macros at first. Here they are free, so that the tests of the other keys can choose them.
         if (settings == null) { settings = file; Write(usual ? "" : "record key F3\r\nplay key F4"); }
         Hidden a = new Hidden(new Pretend(), new Gaze(), macros ?? new Echo(), new Fake(), settings, scale);
-        a.Show(); if (brush) a.Dye(Ink.Brush); Application.DoEvents(); a.Tick(); Look();
+        a.Show(); if (theme0 != 0) a.Dye(theme0); Application.DoEvents(); a.Tick(); Look();
         return a;
     }
 
@@ -290,7 +290,7 @@ static class WindowTest
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
         Application.ThreadException += (s, e) => { errors++; Console.WriteLine(e.Exception); };
-        if (args.Length > 0 && args[0] == "ink") { brush = true; args = args.Skip(1).ToArray(); }
+        if (args.Length > 0 && int.TryParse(args[0], out theme0)) args = args.Skip(1).ToArray();
         dir = Path.Combine(root, @"test\pictures"); Directory.CreateDirectory(dir);
         file = Path.Combine(Path.GetTempPath(), "dao-protector-test-" + Process.GetCurrentProcess().Id + ".txt");
         try
@@ -813,7 +813,7 @@ static class WindowTest
                 // Within one second, so that no clock in the window goes on.
                 string first = Print(a), lights = ""; int other = 0; foreach (double step in new[] { .13, .21, .17, .29 }) { a.After(step); if (Print(a) != first) other++; }
                 if (on) { Same(other, 0, "one still picture: " + name); for (int n = 0; n < 40; n++) { a.After(.31); lights += a.modes[0].Bright ? "" : "x"; } Same(a.Icons, 0, "no moving icon: " + name); Same(lights, "", "no light that beats: " + name); Same(a.Pace, name == "the ring" || name == "the fire" || name == "looking for a brew" ? 250 : 1000, "how often it looks: " + name); }
-                else if (moves && !(brush && (name == "the ring" || name == "the fire"))) Is(other > 0, "without it, it moves: " + name);
+                else if (moves && !(theme0 == 1 && (name == "the ring" || name == "the fire"))) Is(other > 0, "without it, it moves: " + name);
                 a.Close();
             }
         });
@@ -1257,22 +1257,24 @@ static class WindowTest
     /// <summary>The themes: chosen in the settings, kept, and every part takes the colors of the new one.</summary>
     static void Themes0()
     {
-        bool was = brush; brush = false;
+        int was = theme0; theme0 = 0;
         using (Hidden a = OpenWatch())
         {
-            Same(Ink.Theme, Ink.Night, "Moon at first"); Same(new Settings(file).Theme, 0, "in the file"); a.gear.PerformClick(); Is(a.themes.Visible, "in the settings"); Same(a.themes.AccessibleName, "Theme: Moon", "its name"); Is(a.themes.Room >= 0, "room for its name: " + a.themes.Room);
-            Click(a.themes, a.themes.Middle(1)); Same(Ink.Theme, Ink.Brush, "a click changes it"); Same(new Settings(file).Theme, 1, "it is kept"); Same(a.themes.AccessibleName, "Theme: Ink", "and shown"); Is(a.Setup, "the page stays"); Same(a.BackColor, Ink.Back, "the ground"); Same(a.link.BackColor, Ink.Paper, "a field"); Same(a.chips[0].BackColor, Ink.Back, "each part");
-            Click(a.themes, a.themes.Middle(1)); Same(Ink.Theme, Ink.Brush, "a second click changes nothing"); Press(a.themes, Keys.Left); Same(Ink.Theme, Ink.Night, "the arrow keys too"); Press(a.themes, Keys.Left); Same(Ink.Theme, Ink.Night, "no further"); Press(a.themes, Keys.Right); a.back.PerformClick(); a.Shrink(true); Is(a.Mini, "the small window works"); a.Shrink(false); a.Close();
+            Same(Ink.Theme, 0, "Moon at first"); Same(new Settings(file).Theme, 0, "in the file"); a.gear.PerformClick(); Is(a.themes.Visible, "in the settings"); Same(a.themes.AccessibleName, "Theme: Moon", "its name"); Is(a.themes.Room >= 0, "room for its name: " + a.themes.Room);
+            Click(a.themes, a.themes.Middle(1)); Same(Ink.Theme, 1, "a click changes it"); Same(new Settings(file).Theme, 1, "it is kept"); Same(a.themes.AccessibleName, "Theme: Ink", "and shown"); Is(a.Setup, "the page stays"); Same(a.BackColor, Ink.Back, "the ground"); Same(a.link.BackColor, Ink.Paper, "a field"); Same(a.chips[0].BackColor, Ink.Back, "each part");
+            Click(a.themes, a.themes.Middle(1)); Same(Ink.Theme, 1, "a second click changes nothing"); Press(a.themes, Keys.Left); Same(Ink.Theme, 0, "the arrow keys too"); Press(a.themes, Keys.Left); Same(Ink.Theme, 0, "no further"); Press(a.themes, Keys.Right); a.back.PerformClick(); a.Shrink(true); Is(a.Mini, "the small window works"); a.Shrink(false); a.Close();
         }
-        using (Hidden a = Open(1, file)) { Same(Ink.Theme, Ink.Brush, "the next start has it"); a.Close(); }
-        foreach (string s in new[] { "theme", "theme gold", "" }) using (Hidden a = OpenWatch(1, s)) { Same(Ink.Theme, Ink.Night, "a strange line: " + s); a.Close(); }
+        using (Hidden a = Open(1, file)) { Same(Ink.Theme, 1, "the next start has it"); a.Close(); }
+        foreach (string s in new[] { "theme", "theme gold", "" }) using (Hidden a = OpenWatch(1, s)) { Same(Ink.Theme, 0, "a strange line: " + s); a.Close(); }
+        // Windows can ask for the first picture before the first look at the game.
+        foreach (string s in new[] { "", "theme ink" }) { File.WriteAllText(file, s); using (Hidden a = new Hidden(new Pretend(), new Gaze(), new Echo(), new Fake(), file, 1)) { int before = errors; a.Show(); using (Bitmap b = Shot0(a)) Same(errors, before, "drawn before the first look: " + s); a.Close(); } }
         // The moon has the color of what is trained, and keeps it until something else is trained.
         using (Hidden a = OpenWatch())
         {
             a.start.PerformClick(); Look(a, Gain(a, "+1Sx Qi")); Is(Ink.Cold, "silver for Qi"); Color silver = Ink.Cult; Look(a, Gain(a, "+1Sx Physique")); Is(!Ink.Cold && Ink.Cult != silver, "red for Physique"); Same(a.trial.Glow, Ink.Cult, "the other parts follow");
             Look(a, Gain(a, null, false, 3)); Is(!Ink.Cold, "it stays while no gain is seen"); a.Close();
         }
-        brush = was;
+        theme0 = was;
     }
     static void Click(Control c, Point at) { typeof(Control).GetMethod("OnMouseDown", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).Invoke(c, new object[] { new MouseEventArgs(MouseButtons.Left, 1, at.X, at.Y, 0) }); }
     static void Press(Control c, Keys key) { typeof(Control).GetMethod("OnKeyDown", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).Invoke(c, new object[] { new KeyEventArgs(key) }); }
@@ -1487,7 +1489,7 @@ static class WindowTest
             using (Hidden a = OpenWatch(1, "auto pills on"))
             {
                 Func<string> way = () => string.Join(" ", a.needs.Select(o => o.Shown.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture))); a.Smooth = true; a.Turn(App.Feeding); rest(); Rectangle[] was = a.wishes.Select(c => c.Bounds).ToArray();
-                a.wishes[2].Checked = true; Is(a.needs.All(c => c.Visible && c.Shown == 0), "they begin unseen: " + way()); Bitmap none = Shot(a.needs[0]); Is(brush || none.GetPixel(20, 11).ToArgb() == Ink.Back.ToArgb(), "nothing of them is drawn");
+                a.wishes[2].Checked = true; Is(a.needs.All(c => c.Visible && c.Shown == 0), "they begin unseen: " + way()); Bitmap none = Shot(a.needs[0]); Is(theme0 == 1 || none.GetPixel(20, 11).ToArgb() == Ink.Back.ToArgb(), "nothing of them is drawn");
                 double[] last = new double[4]; int steps = 0; bool up = true; while (Glide.Count > 0 && steps < 60) { go(.016); steps++; up &= a.needs.Select((o, n) => o.Shown >= last[n]).All(x => x); last = a.needs.Select(o => o.Shown).ToArray(); if (steps == 6) { Is(last[0] > last[1] && last[1] > last[2] && last[2] > last[3] && last[0] < 1, "from left to right: " + way()); Is(Far(none, Shot(a.needs[0])) > 20, "half there"); } }
                 Is(up && steps >= 14 && steps <= 28, "softly and only forward, in " + steps + " pictures"); Is(a.needs.All(c => c.Shown == 1 && c.Visible), "all there"); Is(a.wishes.Select(c => c.Bounds).SequenceEqual(was), "nothing else moved");
                 a.wishes[2].Checked = false; Is(a.needs.All(c => c.Visible && c.Shown == 1), "they go from where they are"); go(.06); string half = way(); Is(a.needs[0].Shown < 1 && a.needs[0].Shown > 0, "softly: " + half); a.wishes[2].Checked = true; Same(way(), half, "on again in the middle: nothing jumps"); rest(); Is(a.needs.All(c => c.Shown == 1 && c.Visible) && Glide.Count == 0, "and all are there");
