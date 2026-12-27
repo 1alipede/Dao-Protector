@@ -199,9 +199,9 @@ class IncenseLook : Look
             else if (s.Act == Act.Pill) { Glow(c, own, Orb.X, Orb.Y, 72, .7 + .3 * s.Flash); smoke.Add("halo", 352, y => y - 1, y => 1.6 * Math.Sin(y / 40 - s.Turn * .8) * Clamp((350 - y) / 60), y => y > 351 ? 0 : 1, Wave(s.Turn, 3, s.Flash)); Show(c, thin, thick, .66); int d = c.P(56), up = P((float)(2 * Math.Sin(s.Turn * 1.3)), s); c.Put(Art.Picture("incense-pill.png", d, d), c.P(Orb.X) - d / 2, c.P(Orb.Y) - d / 2 + up); }
             else { Rise(s, X, PotRim + 2, .8, true); Show(c, thin, thick, .55); }
             // The fire below the cauldron.
-            Glow(c, Warm, X, 466, 46, .55 + .16 * Math.Sin(s.Turn * 5.3) * Math.Sin(s.Turn * 3.1)); c.Put(Coals(s), c.P(X - 28), c.P(440));
+            Glow(c, Warm, X, 451, 28, .2 + .55 + .16 * Math.Sin(s.Turn * 5.3) * Math.Sin(s.Turn * 3.1)); c.Put(Coals(s), c.P(X - 28), c.P(440));
         }
-        else if (s.Act == Act.Stop) Glow(c, Red, X, 466, 46, .45 + .3 * s.Beat(1.6));
+        else if (s.Act == Act.Stop) Glow(c, Red, X, 451, 28, .2 + .45 + .3 * s.Beat(1.6));
         Thing(c, "pot", 312, 366, 120, 112); if (!cold) using (SolidBrush b = new SolidBrush(Ink.Fade(Hex(0xe7902f), .72 + .1 * s.Beat(2)))) g.FillEllipse(b, X - 34, PotRim - 3.6f, 68, 8);
         if (s.Act == Act.Fire) Fire(c, s);
     }
