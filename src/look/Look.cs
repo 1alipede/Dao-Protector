@@ -40,7 +40,7 @@ class Scene
     public Color Mood;
     public bool Zone { get { return Top >= 0 && Bottom > Top; } }
     /// <summary>A quiet beat between 0 and 1. `fast`: how quick, 1.6 is calm and 5 an alarm.</summary>
-    public double Beat(double fast) { return Still ? .5 : .5 + .5 * Math.Sin(Turn * fast); }
+    public double Beat(double fast) { return Still || Act == Act.Stop && Mode != 0 ? .6 : .5 + .5 * Math.Sin(Turn * fast); }
 }
 
 /// <summary>Where one of the three facts stands: its name and its value, and the part that is drawn anew when it changes. `side`: 0 begins there, 1 ends there.</summary>

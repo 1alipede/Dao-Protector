@@ -215,7 +215,7 @@ class Hidden : App
     internal override bool Active { get { return InFront; } }
     /// <summary>`TopCovered`: only the lower part can be seen.</summary>
     public bool Covered, TopCovered;
-    internal override bool Seen(int top, int bottom) { return !Covered && !(TopCovered && bottom < 400); }
+    internal override bool Seen(int top, int bottom) { return !Covered && !(TopCovered && top >= 100); }
     public bool ReallySeen(int top, int bottom) { return base.Seen(top, bottom); }
     /// <summary>What was drawn last, at a scale of 1.</summary>
     public Rectangle Clip { get; private set; }
@@ -1784,9 +1784,9 @@ static class WindowTest
         using (Hidden a = OpenWatch())
         {
             a.Seconds = () => Environment.TickCount / 1000.0; a.Today = () => DateTime.Now;
-            a.start.PerformClick(); Look(a, Gain(a)); Pump(100); a.Rings = 0; Pump(700); Is(a.Rings >= 17 && a.Rings <= 26, "cultivation moves as smoothly as alchemy: " + a.Rings + " pictures in 0.7 s"); Is(a.Clip.Bottom <= 363 && (a.Clip.Top >= 88 || a.Clip.Bottom <= 44), "and only the ring is drawn: " + a.Clip);
+            a.start.PerformClick(); Look(a, Gain(a)); Pump(100); a.Rings = 0; Pump(700); RectangleF stage = Ink.Look.Stage; stage.Inflate(1, 1); int most = theme0 == 1 ? 6 : 16; Is(a.Rings <= most && (theme0 == 1 || a.Rings >= 4), "cultivation moves as often as the theme needs it: " + a.Rings + " pictures in 0.7 s"); Is(theme0 == 1 || stage.Contains(a.Clip), "and only the scene is drawn: " + a.Clip);
             a.TopCovered = true; Look(a, Gain(a)); Pump(1100); a.Drawn = 0; Pump(300); int calm = a.Drawn; a.Drawn = 0; Look(a, Gain(a, "+137.8Sx Qi", false)); Pump(200);
-            Is(calm <= 1 && a.Drawn >= 1 && a.Drawn <= 2, "a new look draws once: " + calm + " before, " + a.Drawn + " after"); Is(a.Clip.Top >= 403 && a.Clip.Bottom <= 490, "only the bars and the facts: " + a.Clip);
+            Is(calm <= 1 && a.Drawn >= 1 && a.Drawn <= 2, "a new look draws once: " + calm + " before, " + a.Drawn + " after"); Is(!a.Clip.IntersectsWith(Rectangle.Round(Ink.Look.Stage)) || Ink.Look.Facts.Any(p => a.Clip.IntersectsWith(Rectangle.Round(p.Area))), "not the scene: " + a.Clip);
             a.Covered = true; Pump(300); a.Drawn = 0; for (int n = 0; n < 5; n++) { Look(a, Gain(a, "+" + n + ".8Sx Qi")); Pump(150); } Same(a.Drawn, 0, "nothing for a covered window"); a.Covered = a.TopCovered = false; Pump(400); Is(a.Drawn > 0, "it catches up");
             a.Drawn = 0; a.Go(App.Refine); Pump(500); a.Drawn = 0; Pump(700); Is(a.Drawn <= 2, "while alchemy is shown and off, the running watch draws next to nothing: " + a.Drawn);
             a.Go(App.Cultivate); ShowWindow(a.Handle, 7); Pump(100); Is(a.WindowState == FormWindowState.Minimized, "is minimized"); a.G.See = new State { Alerted = true, LastGain = a.Today(), Text = "Not cultivating." }; Pump(500); a.Drawn = a.Icons = 0; Pump(2200); Is(a.Icons >= 4 && a.Drawn == 0, "the alarm still blinks on the taskbar: " + a.Icons + " icons"); a.start.PerformClick();

@@ -1221,7 +1221,8 @@ public partial class App : Form, ILively, IGround
             New(6, mode + " " + page + field + accent + discord + bad + Made.Length + (page == Replay ? rounds.Said + speed.Said + idle : page == Watching ? seconds.Said + on : ""), PageArea);
             if (page == Logbook && story.Old) story.Invalidate();
         }
-        int pace = Still || Setup ? 0 : Ink.Look.Pace(See()); if (!Still && !Setup && pace == 0 && mode == Cultivate && Math.Abs(level - aim) > .004) pace = 33; bool moves = top && pace > 0;
+        // What stopped by itself waits for the user, maybe for hours, so nothing moves then. The clock of Windows ticks in steps of 16, and 30 fits into two of them.
+        int pace = Still || Setup || mode != Cultivate && scene.Act == Act.Stop && See().Act == Act.Stop ? 0 : Ink.Look.Pace(See()); if (pace > 0 && pace < 34) pace = 30; if (!Still && !Setup && pace == 0 && mode == Cultivate && Math.Abs(level - aim) > .004) pace = 33; bool moves = top && pace > 0;
         if (Mini) { moves = ShowBar(top, pace > 0 && pace < 90, new[] { eye, pot, hand }); pace = 66; }
         else if (top && !Setup && (New(0, mode + Big + "|" + Small + "|" + Third + (Still || pace == 0 ? Now0() : ""), RingArea) || moves)) { Invalidate(RingArea); }
         if (top && !Setup && !Mini) New(2, mode + Big + "|" + Small + "|" + Third + BigColor.ToArgb(), WordArea);

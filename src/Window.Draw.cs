@@ -199,11 +199,12 @@ public partial class App
     }
     /// <summary>Performance Mode: no part of the window moves.</summary>
     bool Still { get { return settings.Performance; } }
-    /// <summary>All that the ring shows in Performance Mode, so that it is drawn only when it changes.</summary>
+    /// <summary>All that the scene of the open mode shows, so that it is drawn only when that changes, for when nothing moves by itself.</summary>
     string Now0()
     {
-        return level.ToString("0.000") + "|" + (state == null ? "" : state.View + " " + state.Kind + state.Alarm + state.Held) + "|" + face + now.Closing.ToString("0.00") + " " + now.Ball.ToString("0.00") + " " + now.ZoneTop.ToString("0.00") + " " + now.ZoneBottom.ToString("0.00")
-            + "|" + doing.Mode + doing.Waiting + done + Broken + (doing.Mode == MacroMode.Recording ? doing.Milliseconds / 1000 : (int)(Swept * 180));
+        if (mode == Cultivate) return level.ToString("0.000") + "|" + (state == null ? "" : state.View + " " + state.Kind + state.Alarm + state.Held) + watcher.On + watcher.PausedUntil;
+        if (mode == Refine) return face + now.Closing.ToString("0.00") + " " + now.Ball.ToString("0.00") + " " + now.ZoneTop.ToString("0.00") + " " + now.ZoneBottom.ToString("0.00") + Graded;
+        return "" + doing.Mode + doing.Waiting + done + Broken + saved.Length + (Chosen == null ? "" : Chosen.Name) + (doing.Mode == MacroMode.Recording ? doing.Milliseconds / 1000 : (int)(Swept * 180));
     }
     /// <summary>1 right after something happened, and 0 after so many seconds.</summary>
     double Flash(double since, double lasts) { return Still ? 0 : Math.Max(0, 1 - (Seconds() - since) / lasts); }
