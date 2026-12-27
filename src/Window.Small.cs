@@ -186,7 +186,7 @@ public partial class App
         if (told != "" && toldBad && (!on || t < toldUntil)) { Put1(told); LineBad = true; }
         else if (!on) { Put1("Not watching"); LineBad = false; }
         else if (s == null) Put1("Finding the game");
-        else if (watcher.PausedUntil != null) { Put1("Paused", ", " + Small.ToLowerInvariant()); LineBad = false; }
+        else if (watcher.PausedUntil != null) { Put1(Small.ToLowerInvariant()); LineBad = false; }
         else if (s.Alarm || s.Text.StartsWith("Could not")) Put1(s.Text);
         else if (s.Held) Put1("During alchemy");
         else if (s.Gain != null) Put1(s.Kind ?? "Gain", ", " + Third.ToLowerInvariant());
