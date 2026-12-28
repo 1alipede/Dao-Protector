@@ -171,7 +171,7 @@ namespace Bosses
         static double Part(double v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
 
         /// <summary>The next picture has nothing to do with the last one.</summary>
-        public void Forget() { lastCheck = null; lastRing = null; ringNone = ringTurn = ticketWait = ticketTry = skipWait = 0; signed = false; signKey = '?'; light.Clear(); }
+        public void Forget() { lastCheck = null; lastRing = null; ringNone = ringTurn = ticketWait = ticketTry = skipWait = skipTry = 0; signed = false; signKey = '?'; light.Clear(); }
 
         public Seen Look(Pic game)
         {
@@ -192,7 +192,7 @@ namespace Bosses
             }
             lastCheck = s.Check;
             Times += " disc " + q.Elapsed.TotalMilliseconds.ToString("0.0"); q.Restart();
-            if (s.Scene && s.Check == null) s.Skip = SkipWord(); else skipWait = 0;
+            if (s.Scene && s.Check == null) s.Skip = SkipWord(); else skipWait = skipTry = 0;
             Times += " skip " + q.Elapsed.TotalMilliseconds.ToString("0.0"); q.Restart();
             circle = 0;
             if (!s.Bar && !s.Scene) Prompt(s);
@@ -615,7 +615,11 @@ namespace Bosses
             for (int x = from; x <= to; x++)
             {
                 bool gold = false;
-                for (double y = 30; y <= 32.1; y += .7 / v) { int c = Px(x, t + y * v); gold |= R(c) - B(c) >= 42 && R(c) >= 130 && R(c) <= 215; }
+                for (double y = 29.6; y <= 32.1 && !gold; y += .7 / v)
+                {
+                    int c = Px(x, t + y * v); if (R(c) - B(c) < 42 || R(c) < 130 || R(c) > 215) continue;
+                    gold = Min(Px(x, t + y * v + 1)) >= 175 || Min(Px(x, t + y * v + 1.5 * v)) >= 175;        // below it is cream: it is not the edge of the box
+                }
                 if (gold) last = x; else if (x - last > 3 * v) break;
             }
             s.TicketFull = Part((last + 1.0 - from) / (to + 1 - from));
@@ -653,28 +657,30 @@ namespace Bosses
 
         /// <summary>A part of the picture in grey and larger, for the text reader.</summary>
         readonly Mask large = new Mask();
-        Mask Large(double x0, double y0, double x1, double y1, double times)
+        Mask Large(double x0, double y0, double x1, double y1, double times, bool least = false)
         {
             times = Math.Max(1, Math.Min(8, times));
             const int Edge = 12;
             int tw = (int)((x1 - x0) * times), th = (int)((y1 - y0) * times); large.Size(tw + 2 * Edge, th + 2 * Edge);
-            int back = Grey(x0, y0);
+            int back = least ? 0 : Grey(x0, y0);
             for (int i = 0; i < large.W * large.H; i++) large.On[i] = (byte)back;
             for (int y = 0; y < th; y++)
-                for (int x = 0; x < tw; x++) large.On[(y + Edge) * large.W + x + Edge] = (byte)Grey(x0 + (x + .5) / times - .5, y0 + (y + .5) / times - .5);
+                for (int x = 0; x < tw; x++) large.On[(y + Edge) * large.W + x + Edge] = (byte)Grey(x0 + (x + .5) / times - .5, y0 + (y + .5) / times - .5, least);
             return large;
         }
-        int Grey(double x, double y)
+        /// <summary>least: the weakest of the three colours, which is high only in white and cream.</summary>
+        int Grey(double x, double y, bool least = false)
         {
             x = Math.Max(0, Math.Min(w - 1.001, x)); y = Math.Max(0, Math.Min(h - 1.001, y));
-            int ix = (int)x, iy = (int)y, at = iy * w + ix; double fx = x - ix, fy = y - iy;
-            int right = ix < w - 1 ? 1 : 0, below = iy < h - 1 ? w : 0;
-            return (int)(((Sum(px[at]) * (1 - fx) + Sum(px[at + right]) * fx) * (1 - fy) + (Sum(px[at + below]) * (1 - fx) + Sum(px[at + below + right]) * fx) * fy) / 3);
+            int ix = (int)x, iy = (int)y, at = iy * w + ix, right = ix < w - 1 ? 1 : 0, below = iy < h - 1 ? w : 0; double fx = x - ix, fy = y - iy;
+            int a = px[at], b = px[at + right], c = px[at + below], d = px[at + below + right];
+            if (least) return (int)((Min(a) * (1 - fx) + Min(b) * fx) * (1 - fy) + (Min(c) * (1 - fx) + Min(d) * fx) * fy);
+            return (int)(((Sum(a) * (1 - fx) + Sum(b) * fx) * (1 - fy) + (Sum(c) * (1 - fx) + Sum(d) * fx) * fy) / 3);
         }
 
         // ---------------------------------------------------------------- the word Skip
         // It is 74 from the right and 898 from the top, light with a dark edge. Read once, then only its light and dark points are compared.
-        int skipWait; readonly List<Point> light = new List<Point>(), edge = new List<Point>(); int skipW, skipH; Point skipAt;
+        int skipWait, skipTry; readonly List<Point> light = new List<Point>(), edge = new List<Point>(); int skipW, skipH; Point skipAt;
         Point? SkipWord()
         {
             if (light.Count > 0 && skipW == w && skipH == h)
@@ -689,11 +695,13 @@ namespace Bosses
             int x0 = (int)(w - 128 * u), x1 = (int)(w - 24 * u), y0 = (int)(872 * u), y1 = (int)(924 * u), bright = 0;
             for (int y = y0; y < y1; y++) for (int x = x0; x < x1; x++) if (Min(px[y * w + x]) >= 150) bright++;
             if (bright < 40 * u * u || bright > .5 * (x1 - x0) * (y1 - y0)) return null;
-            skipWait = 8;
-            foreach (Line l in reader.Lines(Large(x0, y0, x1, y1, 3 / u)))
+            skipWait = skipTry < 4 ? 2 : 8;
+            double times = Math.Max(1, Math.Min(8, (skipTry++ % 2 == 0 ? 3 : 4.2) / u)); Mask m = Large(x0, y0, x1, y1, times, true);
+            for (int i = 0; i < m.W * m.H; i++) m.On[i] = (byte)(255 - 255 * Part((m.On[i] - 110) / 70.0));        // the light word black, all else white
+            foreach (Line l in reader.Lines(m))
             {
+                read = "SKIP[" + l.Text + "]";
                 if (!Regex.IsMatch(Say.Plain(l.Text), "^\\W*[S5]k[il1]p\\W*$", RegexOptions.IgnoreCase)) continue;
-                double times = Math.Max(1, Math.Min(8, 3 / u));
                 int l0 = (int)(x0 + (l.X - 12) / times), t0 = (int)(y0 + (l.Y - 12) / times), l1 = (int)(x0 + (l.X + l.W - 12) / times), t1 = (int)(y0 + (l.Y + l.H - 12) / times);
                 Learn(l0, t0, l1, t1);
                 skipAt = new Point((l0 + l1) / 2, (t0 + t1) / 2); skipW = w; skipH = h;
