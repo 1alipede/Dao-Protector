@@ -64,7 +64,7 @@ class Tip
             Do("Start at the gate or in the arena", "It goes in by itself. The way to the ticket is known only for Han Bi-Ryeong."),
             Do("Choose your skills", "Put the keys of your attacks on the page Skills. They are pressed all the time."),
             Do("Take a difficulty that you can win", "The app attacks and plays the skill checks, but it does not dodge."),
-            Do("Look at Tickets at Most", "It burns real Boss Summon Tickets, but never more than that after each Start."),
+            Do("Look at Tickets at Most", "It burns real Boss Summon Tickets, but never more than that after each Start. All the way right it uses all of them."),
             Do("Hands off while it fights", "It needs your mouse and keys. Keep Roblox in front, and do not leave the chat open for typing."),
             If("It cannot find the ticket", "Nothing may cover the middle of the game. Or walk to the ticket yourself and press Start."),
             If("The pity could not be read", "Do not touch the mouse while the Bestiary is open, and use UI Scale 100%."),

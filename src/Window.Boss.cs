@@ -27,7 +27,7 @@ public partial class App
 
     /// <summary>The page Fight, and the four keys of the page Skills.</summary>
     internal readonly Toggle locks = new Toggle { Text = "Lock On", AccessibleName = "Lock On: keeps the camera on the boss" }, burns = new Toggle { Text = "Use Tickets", AccessibleName = "Use Tickets: burns Boss Summon Tickets to call the boss" };
-    internal readonly Slider most = new Slider(1, Settings.MostTickets, 1, "") { AccessibleName = "Tickets at Most: how many are burnt after each start", Words = n => n == 1 ? "1 Ticket" : n + " Tickets", Beside = 93 };
+    internal readonly Slider most = new Slider(1, Settings.AllTickets, 1, "") { AccessibleName = "Tickets at Most: how many are burnt after each start", Words = n => n == 1 ? "1 Ticket" : n == Settings.AllTickets ? "All Tickets" : n + " Tickets", Beside = 93 };
     /// <summary>The difficulty that is chosen at the gate. The first choice leaves it as it is in the game.</summary>
     internal readonly Picker grades = new Picker { What = "Difficulty" };
     static readonly string[] Grades0 = new[] { "" }.Concat(BossWishes.Difficulties).ToArray();
@@ -51,7 +51,7 @@ public partial class App
         Explain(grades, "Difficulty", "Chosen at the gate of the arena, before the app goes in. The game keeps it, also for tickets.\nInside of the arena it cannot be changed.");
         Explain(locks, locks.Text, "Keeps the camera on the boss: it clicks the middle mouse button whenever the boss is not locked.\nTurn it off if you want to turn the camera yourself.");
         Explain(burns, burns.Text, "Burns a Boss Summon Ticket when there is no boss, so that the next fight begins by itself.\nIt uses up your real tickets, but never more than you allow below.\nWithout it, the app waits until a boss is there.");
-        Explain(most, "Tickets at Most", "After each Start it burns no more tickets than this.");
+        Explain(most, "Tickets at Most", "After each Start it burns no more tickets than this.\nAll the way to the right it goes on until no ticket is left.");
         for (int n = 0; n < skills.Length; n++) Explain(skills[n], "Skill " + (n + 1), "This key is pressed again and again while you fight. Choose the one that your skill has in the game.\nTo change it, click it, then press a letter or a number. Backspace leaves the place empty.");
         Explain(trophies, trophies.Text, "A card about the bosses you defeated: how many, the tickets, the time, and your pity.\nFor the pity the app opens the Bestiary in the game after the last of these fights and closes it again.\nOne more card goes out at the end.");
         Explain(every, "Card Every", "After so many defeated bosses the next card goes out.");
@@ -75,7 +75,7 @@ public partial class App
         }
     }
     /// <summary>The fighter gets a new object each time, because it reads it from its own thread.</summary>
-    void Want() { boss.Wishes = new BossWishes { Skills = settings.Skills.ToArray(), Difficulty = settings.Difficulty, LockOn = settings.LockOn, Tickets = settings.Tickets, Most = settings.Most, Cards = BossGoal != "", CardEvery = settings.CardEvery }; }
+    void Want() { boss.Wishes = new BossWishes { Skills = settings.Skills.ToArray(), Difficulty = settings.Difficulty, LockOn = settings.LockOn, Tickets = settings.Tickets, Most = settings.Limit, Cards = BossGoal != "", CardEvery = settings.CardEvery }; }
 
     void LayBoss()
     {
@@ -194,7 +194,7 @@ public partial class App
         else if (s.Stage == BossStage.Book) Say("READING", "THE BESTIARY", s.Text);
         else if (s.Text.Contains("covers")) Say("WAITING", "GAME IS COVERED", s.Text);
         else if (s.Stage == BossStage.Walk) Say("WALKING", "TO THE TICKET", s.Text);
-        else if (s.Stage == BossStage.Summon) Say("CALLING", "TICKET " + Math.Min(before0 + 1, boss.Wishes.Most) + " OF " + boss.Wishes.Most, s.Text);
+        else if (s.Stage == BossStage.Summon) Say("CALLING", "TICKET " + Math.Min(before0 + 1, boss.Wishes.Most) + (boss.Wishes.Most == BossWishes.All ? "" : " OF " + boss.Wishes.Most), s.Text);
         else if (s.Stage == BossStage.Scene) Say("WATCHING", "A SCENE OF THE GAME", s.Text);
         else if (s.Stage == BossStage.Check) Say(s.Key == 0 ? "CHECK" : s.Key == '.' ? "..." : s.Key.ToString(), s.Key == '.' ? "DO NOT MOVE" : s.Key == '?' ? "TRYING F AND E" : s.Mash ? "SPAM IT" : "PRESS IT", s.Text);
         else if (s.Stage == BossStage.Fight) Say(s.Health < 0 ? "FIGHTING" : Life(s.Health), FoeName + (s.Grade == "" ? "" : ", " + s.Grade), s.Text);
@@ -203,7 +203,7 @@ public partial class App
         SayMore(t);
     }
     /// <summary>Kills, skill checks, and the tickets that were burnt since Start.</summary>
-    string[] BossFacts() { BossWishes w = boss.Wishes; return new[] { foe.Kills.ToString(), foe.Checks.ToString(), w.Tickets ? foe.Tickets + " / " + w.Most : "–" }; }
+    string[] BossFacts() { BossWishes w = boss.Wishes; return new[] { foe.Kills.ToString(), foe.Checks.ToString(), w.Tickets ? foe.Tickets + (w.Most == BossWishes.All ? "" : " / " + w.Most) : "–" }; }
 
     /// <summary>What a theme gets of it.</summary>
     void SeeBoss(Scene s)

@@ -72,7 +72,7 @@ A **Dao Protector** (护道者) is the one who stands guard while someone else c
 | **Enter** | Goes in at the gate, on the difficulty you choose |
 | **Fight** | Presses your skills again and again, keeps the camera locked on the boss, and clicks **Skip** |
 | **Skill checks** | Presses the key that the game asks for, once or many times |
-| **Tickets** | Can call the next boss with your Boss Summon Tickets, at most as many as you allow |
+| **Tickets** | Can call the next boss with your Boss Summon Tickets, at most as many as you allow, or all of them |
 | **Boss Cards** | A Discord card after every so many bosses, with your tickets and your pity |
 
 ### For All
@@ -402,7 +402,7 @@ Go to the gate of a boss in the game, choose **Boss** at the top of the app and 
 
 - **Difficulty** is chosen at the gate, before the app goes in. The game keeps it, also for tickets. Inside of the arena it cannot be changed. **As in the Game** leaves it alone.
 - **Lock On** clicks the middle mouse button whenever the boss is not locked. Turn it off if you want to turn the camera yourself.
-- **Use Tickets** burns a Boss Summon Ticket when there is no boss. It uses up your real tickets, but after each Start no more than **Tickets at Most**. Without it, the app waits until a boss is there.
+- **Use Tickets** burns a Boss Summon Ticket when there is no boss. It uses up your real tickets, but after each Start no more than **Tickets at Most**. Choose 1 to 50, or **All Tickets** at the right end: then it goes on until none is left. Without it, the app waits until a boss is there.
 - **Skills** holds up to four keys that are pressed again and again during a fight, at first **E** and **Q**. Click one, then press a letter or a number. **Backspace** leaves its place empty. W, A, S, D, Space and F cannot be chosen, because the game needs them.
 - **Boss Cards**, on the **Discord** page, sends a card after every so many bosses and one more at the end. It holds the bosses you defeated, the tickets, the time and the pity from the Bestiary. **Card Every** sets how many bosses lie between two cards, from 1 to 50.
 - **Reset** sets the kills and the skill checks in the window back to zero.
@@ -495,7 +495,7 @@ The same tips are in the app: open the gear and press **Tips**.
 - **Start at the gate or in the arena.** It goes in by itself. The way to the ticket is known only for Han Bi-Ryeong.
 - **Choose your skills.** Put the keys of your attacks on the page Skills. They are pressed all the time.
 - **Take a difficulty that you can win.** The app attacks and plays the skill checks, but it does not dodge.
-- **Look at Tickets at Most.** It burns real Boss Summon Tickets, but never more than that after each Start.
+- **Look at Tickets at Most.** It burns real Boss Summon Tickets, but never more than that after each Start. All the way right it uses all of them.
 - **Hands off while it fights.** It needs your mouse and keys. Keep Roblox in front, and do not leave the chat open for typing.
 
 **If something does not work**

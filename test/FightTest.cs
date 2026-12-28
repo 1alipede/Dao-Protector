@@ -171,6 +171,10 @@ static class Tests
         Dummy d = new Dummy { X = -.39, Hit = .01 }; d.W = new BossWishes { Tickets = true, Most = 3 }; d.Is("prompt"); d.Run(400);
         Same(d.Burnt, 3, "three tickets, not one more"); Same(d.F.Kills, 3, "three kills"); Same(d.F.Tickets, 3, "it counts them"); Same(d.F.Why, "Done: 3 tickets used.", "it stops"); Is(d.S.Down.Count == 0 && d.S.Wrong.Count == 0, "clean " + string.Join(", ", d.S.Wrong));
         d = new Dummy { X = -.39, Left = 0 }; d.W = new BossWishes { Tickets = true }; d.Is("prompt"); d.Run(60); Is(d.F.Why.StartsWith("The ticket could not be used"), "no ticket left: " + d.F.Why); Same(d.Burnt, 0, "none is burnt");
+        // All tickets: it goes on until none is taken any more, sends the last card with the pity, and is done.
+        d = new Dummy { X = -.39, Hit = .01, Left = 7 }; d.W = new BossWishes { Tickets = true, Most = BossWishes.All, Cards = true, CardEvery = 5 }; int reads = 0; d.F.Bestiary = n => { reads++; return new Pity[0]; }; d.Is("prompt"); d.Run(900);
+        Same(d.Burnt + " " + d.F.Kills + " " + d.F.Tickets, "7 7 7", "all tickets are used"); Is(d.F.Finished && d.F.Why.StartsWith("Done: 7 tickets used."), "then it is done: " + d.F.Why); Same(reads + " " + d.F.Reports, "2 2", "a card after five, and the last one, both with the pity"); Is(d.S.Down.Count == 0, "no key stays down");
+        d = new Dummy { X = -.39, Left = 0 }; d.W = new BossWishes { Tickets = true, Most = BossWishes.All }; d.Is("prompt"); d.Run(60); Is(!d.F.Finished && d.F.Why.StartsWith("The ticket could not be used"), "none at all: that is said: " + d.F.Why);
         d = new Dummy { X = -.39 }; d.Is("prompt"); d.Run(60); Same(d.Burnt + " " + d.S.All.Count, "0 0", "without the wish no key is touched at the prompt");
         // A fight ends at the prompt: the skills have to rest at once.
         d = new Dummy { X = -.39, Hit = .05 }; d.Is("fight"); d.Run(30); Same(d.F.Kills, 1, "a kill"); Same(d.Burnt, 0, "no ticket by mistake"); Is(d.Longest('E') < .06, "E was never held");

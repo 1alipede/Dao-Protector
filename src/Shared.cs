@@ -123,6 +123,8 @@ public class BossWishes
     public bool LockOn = true;
     /// <summary>Burns a Boss Summon Ticket when there is no boss, and at most so many of them after each start.</summary>
     public bool Tickets; public int Most = 5;
+    /// <summary>For Most: it goes on until no ticket is left.</summary>
+    public const int All = int.MaxValue;
     /// <summary>After so many kills it reads the pity in the Bestiary, and a card is due. 1 to 99.</summary>
     public bool Cards; public int CardEvery = 5;
     /// <summary>One of Difficulties, which it chooses at the gate of the arena. "": the one that is chosen in the game. The game keeps the choice, also for tickets.</summary>

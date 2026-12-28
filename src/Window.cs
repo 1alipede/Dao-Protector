@@ -107,7 +107,9 @@ public class Settings
     public string Difficulty = "";
     /// <summary>A card in Discord after so many bosses, with the pity.</summary>
     public bool BossCards = true; public int CardEvery = 5;
-    public const int MostTickets = 50, MostEvery = 50;
+    /// <summary>One more than the most stands for all tickets.</summary>
+    public const int MostTickets = 50, AllTickets = MostTickets + 1, MostEvery = 50;
+    public int Limit { get { return Most == AllTickets ? BossWishes.All : Most; } }
     /// <summary>The hotkeys: Start / Stop and Check View of alchemy, then Record and Play of the macros, then Start / Stop of the boss.</summary>
     public readonly Keys[] Hot = { Keys.F6, Keys.F7, Keys.F8, Keys.F9, Keys.F10 };
     static readonly string[] Lines = { "start key ", "check key ", "record key ", "play key ", "boss key " }, ModeLines = { "mode cultivation", "mode alchemy", "mode macro", "mode boss" };
@@ -124,7 +126,7 @@ public class Settings
             for (int n = 0; n < 4; n++) { Wishes[n] = l.Contains(WishLines[n] + "on"); Needs[n] = !l.Contains(NeedLines[n] + "off"); }
             Pills = l.Contains(PillsLine + "on"); Herbs = l.Contains(HerbsLine + "on"); Rewards = l.Contains(RewardsLine + "on"); Daily = l.Contains(DailyLine + "on"); Break = Number(l, BreakLine, Cultivation.Pause.Least, Cultivation.Pause.Most, Break); Stats = l.Contains(StatsLine + "on"); Often = Number(l, OftenLine, Cultivation.Report.Least, Cultivation.Report.Most, Often) / OftenStep * OftenStep;
             Rounds = Number(l, RoundsLine, 0, MostRounds, Rounds); Speed = Number(l, SpeedLine, LeastSpeed, MostSpeed, Speed); Macro = (l.FirstOrDefault(s => s.StartsWith(MacroLine)) ?? MacroLine).Substring(MacroLine.Length);
-            LockOn = !l.Contains("boss lock off"); Tickets = l.Contains(TicketsLine + "on"); Most = Number(l, MostLine, 1, MostTickets, Most); Difficulty = BossWishes.Difficulties.FirstOrDefault(d => l.Contains(DifficultyLine + d)) ?? ""; BossCards = !l.Contains(BossCardsLine + "off"); CardEvery = Number(l, EveryLine, 1, MostEvery, CardEvery);
+            LockOn = !l.Contains("boss lock off"); Tickets = l.Contains(TicketsLine + "on"); Most = l.Contains(MostLine + "all") ? AllTickets : Number(l, MostLine, 1, MostTickets, Most); Difficulty = BossWishes.Difficulties.FirstOrDefault(d => l.Contains(DifficultyLine + d)) ?? ""; BossCards = !l.Contains(BossCardsLine + "off"); CardEvery = Number(l, EveryLine, 1, MostEvery, CardEvery);
             string id = l.FirstOrDefault(s => s.StartsWith(PingLine)); if (id != null && IsId(id.Substring(PingLine.Length))) Ping = id.Substring(PingLine.Length);
             for (int n = 0; n < Hot.Length; n++)
             {
@@ -158,7 +160,7 @@ public class Settings
     public void Save()
     {
         List<string> l = new List<string> {
-            ModeLines[Mode], SecondsLine + Seconds, Afk ? "afk on" : "afk off", MinutesLine + Minutes, PillsLine + (Pills ? "on" : "off"), HerbsLine + (Herbs ? "on" : "off"), RewardsLine + (Rewards ? "on" : "off"), BreakLine + Break, DailyLine + (Daily ? "on" : "off"), Repeat ? "repeat on" : "repeat off", Lines[0] + Hot[0], Lines[1] + Hot[1], Lines[2] + Hot[2], Lines[3] + Hot[3], Lines[4] + Hot[4], SkillsLine + string.Join(", ", Skills), LockOn ? "boss lock on" : "boss lock off", TicketsLine + (Tickets ? "on" : "off"), MostLine + Most, BossCardsLine + (BossCards ? "on" : "off"), EveryLine + CardEvery, RoundsLine + Rounds, SpeedLine + Speed,
+            ModeLines[Mode], SecondsLine + Seconds, Afk ? "afk on" : "afk off", MinutesLine + Minutes, PillsLine + (Pills ? "on" : "off"), HerbsLine + (Herbs ? "on" : "off"), RewardsLine + (Rewards ? "on" : "off"), BreakLine + Break, DailyLine + (Daily ? "on" : "off"), Repeat ? "repeat on" : "repeat off", Lines[0] + Hot[0], Lines[1] + Hot[1], Lines[2] + Hot[2], Lines[3] + Hot[3], Lines[4] + Hot[4], SkillsLine + string.Join(", ", Skills), LockOn ? "boss lock on" : "boss lock off", TicketsLine + (Tickets ? "on" : "off"), MostLine + (Most == AllTickets ? "all" : Most.ToString()), BossCardsLine + (BossCards ? "on" : "off"), EveryLine + CardEvery, RoundsLine + Rounds, SpeedLine + Speed,
             OnTop ? "top on" : "top off", Alerts ? "alerts on" : "alerts off", Cards ? "cards on" : "cards off", StatsLine + (Stats ? "on" : "off"), OftenLine + Often, Log ? "log on" : "log off", Performance ? "performance on" : "performance off", Small ? "small on" : "small off", ThemeLine + Ink.Themes[Theme].ToLowerInvariant() };
         for (int n = 0; n < 4; n++) l.Add(WishLines[n] + (Wishes[n] ? "on" : "off")); for (int n = 0; n < 4; n++) l.Add(NeedLines[n] + (Needs[n] ? "on" : "off"));
         if (Difficulty != "") l.Add(DifficultyLine + Difficulty);

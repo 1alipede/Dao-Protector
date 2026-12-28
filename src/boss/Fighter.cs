@@ -115,6 +115,8 @@ namespace Bosses
             over = t; health = -1;
         }
         double over = -99;
+        /// <summary>All tickets were wanted, and no other one is taken.</summary>
+        bool none;
 
         /// <summary>A click that locks the target, where the mouse is when that is free, or else in the middle of the game.</summary>
         bool Middle(Box g)
@@ -172,6 +174,11 @@ namespace Bosses
                 // Nothing came: the prompt was seen from the edge of its reach, and was gone again. So it goes on to the place.
                 else called = -99;
             }
+            if (none)
+            {
+                if (w.Cards && Kills > carded) { if (t - over > 2.5) Card(true); return; }
+                Finished = true; Why = "Done: " + Tickets + (Tickets == 1 ? " ticket" : " tickets") + " used. No other one was taken, so there is probably none left."; return;
+            }
             if (!ticket && Enter(g, t, w, false)) return;
             if (w.Cards && Kills - carded >= Math.Max(1, w.CardEvery) && t - over > 2.5) { Card(true); return; }
             if (!w.Tickets) { walker.Forget(); Tell(BossStage.Look, "Waiting for a boss.", s, true); Pace = .2; return; }
@@ -186,6 +193,7 @@ namespace Bosses
             if (t - over < PromptAfter) { Tell(BossStage.Look, "Waiting until a ticket can be used.", s, true); return; }
             // The camera turns with the mouse in the middle of the game. This does not count as a try.
             if (!stage.Free(g.X + g.W / 2, g.Y + g.H / 2)) { walker.Forget(); Tell(BossStage.Walk, "Waiting. Something covers the middle of the game. Move it to the side.", s, true); Pace = .2; return; }
+            if (walks >= WalkTries && w.Most == BossWishes.All && Tickets > 0) { none = true; return; }
             if (walks >= WalkTries) { Why = "I cannot find the place for the ticket. Go there, then press Start."; return; }
             // It may stand outside of the arena, with the gate behind it: the game puts everybody out after a while without a boss.
             if (around > 0) { around--; Tell(BossStage.Walk, "Looking around for the gate.", s, true); if (walker.Aside1(g)) stage.Rest(.4, false); gated = -99; return; }
@@ -241,6 +249,7 @@ namespace Bosses
         {
             // The letter there is tiny and often unread. The game uses E for all such prompts.
             Keys k = KeyOf(ticketKey); int code = scan(k == Keys.None ? Keys.E : k); if (code == 0) return;
+            if (tries >= SummonTries && (Wishes == null ? 0 : Wishes().Most) == BossWishes.All && Tickets > 0) { none = true; return; }
             if (tries >= SummonTries) { Why = "The ticket could not be used. Do you have one left?"; return; }
             tries++; Log(LogKind.Info, "Calling the boss with a ticket."); Tell(BossStage.Summon, "Calling the boss with a ticket.", s, true);
             Act a = new Act { Do = Do.Down, Code = code }; if (!fingers.Make(a, false)) return; bool all = false;
