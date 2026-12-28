@@ -18,6 +18,8 @@ namespace Cultivation
         public int Slain = -1;
         /// <summary>The drops with a pity, from the top to the bottom. What was not clear is left out.</summary>
         public Pity[] Rows = new Pity[0];
+        /// <summary>How many lines have something in the column of the pity that is missing in `Rows`, because it was not clear. One more when the end of the table was not surely reached. 0: `Rows` is all there is.</summary>
+        public int Unclear;
     }
 
     /// <summary>The way to the pity of a boss: menu, World, Bestiary. In the menu it presses only what it has read at its place, and in the window only a page name, a boss in the list and the X.</summary>
@@ -48,7 +50,7 @@ namespace Cultivation
                 Fit f; if (Enter(Lands) && (f = rolled = Bosses()) != null)
                 {
                     v.Opened = true; Votes slain = new Votes();
-                    if (f.One >= Smallest && Choose(boss, f, slain)) { v.Boss = boss.Trim(); v.Rows = Drops(v.Boss, f, slain); v.Slain = Number(slain.Sure); }
+                    if (f.One >= Smallest && Choose(boss, f, slain)) { v.Boss = boss.Trim(); v.Rows = Drops(v.Boss, f, slain, out v.Unclear); v.Slain = Number(slain.Sure); }
                 }
                 Fold(rolled); return v;
             }
@@ -98,24 +100,31 @@ namespace Cultivation
         /// <summary>Goes to the page "Bosses" of the window and gives its place, or null.</summary>
         Fit Bosses()
         {
-            for (int n = 0, pressed = 0; n < 8; n++)
+            Fit before = null;
+            for (int n = 0, pressed = 0; n < 12; n++)
             {
                 if (n > 0) Rest(250); PointF tab;
                 using (Sight s = Glance())
                 {
                     Head(s); Fit f = Unrolled(s); if (f == null) continue;
+                    // While it unrolls it is a little smaller and higher, and then all places in it would be wrong.
+                    if (!Same(before, f)) { before = f; continue; }
                     // The name of the open page is golden, the others are gray.
                     double gold = 0; int dark = 0; for (double y = 284; y < 306; y++) for (double x = 737; x < 828; x++) { Color c = Dot(s.Game, f, x, y); if (c.R + c.G + c.B < 450) { gold += c.R - c.B; dark++; } }
                     if (dark > 0 && gold / dark > 40) return f; tab = f.At(s, 782, 294);
                 }
-                if (++pressed > 2) return null; Press(tab); Rest(300);
+                if (++pressed > 2) return null; Press(tab); before = null; Rest(300);
             }
             return null;
         }
+        static bool Same(Fit a, Fit b) { return a != null && b != null && Math.Abs(a.One - b.One) < .006 * b.One && Math.Abs(a.X + 960 * a.One - b.X - 960 * b.One) < 2.5 * b.One && Math.Abs(a.Y + 294 * a.One - b.Y - 294 * b.One) < 2.5 * b.One; }
         /// <summary>The color at this place of the window.</summary>
         static Color Dot(Bitmap game, Fit f, double x, double y) { int u = (int)(f.X + x * f.One), v = (int)(f.Y + y * f.One); return u < 0 || v < 0 || u >= game.Width || v >= game.Height ? Color.White : game.GetPixel(u, v); }
         /// <summary>This bar reaches one end of its way, which is there.</summary>
         static bool Ended(Bitmap game, Fit f, double bar, double at) { int all = 0, tan = 0; for (double y = at; y < at + 9; y++) for (double x = bar - 1; x <= bar + 1; x++) { Color c = Dot(game, f, x, y); all++; if (c.R - c.B > 40) tan++; } return tan > all * .7; }
+
+        /// <summary>The page has a bar at all. One that is short enough has none.</summary>
+        static bool Barred(Bitmap game, Fit f, double bar) { int tan = 0; for (double y = 400; y < 910; y += 2) { Color c = Dot(game, f, bar, y); if (c.R - c.B > 40) tan++; } return tan > 12; }
 
         /// <summary>What was read for one thing, and how often. One look can misread a letter, so what counts is said twice at least, and hardly ever otherwise.</summary>
         class Votes
@@ -263,29 +272,45 @@ namespace Cultivation
 
         /// <summary>One line of the table. `Y`: its place when the page is not turned.</summary>
         class Drop { public double Y; public Votes Name = new Votes(), Count = new Votes(); }
-        /// <summary>The lines of the table that have a pity. Reads the open page down to its end.</summary>
-        Pity[] Drops(string boss, Fit f, Votes slain)
+        /// <summary>The lines of the table that have a pity. Reads the open page down to its end, and once more from the top when something was not clear. `unclear`: how much is still missing then.</summary>
+        Pity[] Drops(string boss, Fit f, Votes slain, out int unclear)
         {
-            List<Drop> all = new List<Drop>(); PointF page; using (Sight s = Glance()) page = f.At(s, 1085, 700); int step = 2, look = 0;
-            for (int start = 0; start < 2; start++)
+            List<Drop> all = new List<Drop>(); int look = 0; bool whole = false; Func<Drop, bool> clear = d => d.Count.Pity != null && d.Name.Middle != null;
+            for (int start = 0; start < 3; start++)
             {
-                if (start > 0) { all.Clear(); step = 1; if (!hands.Turn(page, 20)) throw new Back(); Rest(300); }
-                double down = 0; List<Verse> before = null; int still = 0, bad = 0; bool end = false, turn = false;
-                for (int n = 0; n < 60 && !end; n++)
+                if (start > 0)
                 {
-                    if (turn) { if (!hands.Turn(page, -step)) throw new Back(); Rest(300); }
-                    using (Sight s = Glance())
-                    {
-                        List<Verse> now = Read(s.Game, f, new[] { 2, 1.5, 2.5 }[look++ % 3], 888, Upper, 1277, Lower); double? moved = before == null ? now.Count > 3 ? 0 : (double?)null : Moved(before, now, 1122);
-                        // Nothing that is known: a bad look, or it went too far at once.
-                        if (moved == null) { turn = false; if (++bad > 3) break; Rest(200); continue; }
-                        if (turn) { if (Math.Abs(moved.Value) < 3) still++; else { still = 0; step = Notches(moved.Value, step); } }
-                        bad = 0; down += moved.Value; before = now; turn = true; end = still > 1 || Ended(s.Game, f, PageBar, 896); Table(s.Game, f, now, down, still > 0 || end, all, slain);
-                    }
+                    // Perhaps the window itself was not where it seemed to be.
+                    Fit now = Bosses(); if (now == null) break; if (Same(f, now)) all.RemoveAll(d => !clear(d)); else all.Clear(); f = now;
                 }
-                if (end) break;
+                whole = Down(f, start, all, slain, ref look); if (whole && all.All(clear)) break;
             }
-            return all.Where(d => d.Count.Pity != null && d.Name.Middle != null).OrderBy(d => d.Y).Select(d => { string[] n = d.Count.Pity.Split('/'); return new Pity { Boss = boss, Drop = d.Name.Middle, Now = int.Parse(n[0]), Most = int.Parse(n[1]) }; }).ToArray();
+            unclear = all.Count(d => !clear(d)) + (whole ? 0 : 1);
+            return all.Where(clear).OrderBy(d => d.Y).Select(d => { string[] n = d.Count.Pity.Split('/'); return new Pity { Boss = boss, Drop = d.Name.Middle, Now = int.Parse(n[0]), Most = int.Parse(n[1]) }; }).ToArray();
+        }
+        /// <summary>One way from the top of the page down. True when it surely reached the end.</summary>
+        bool Down(Fit f, int start, List<Drop> all, Votes slain, ref int look)
+        {
+            PointF page; using (Sight s = Glance()) page = f.At(s, 1085, 700); int step = start == 0 ? 2 : 1, still = 0, bad = 0, turns = 0; double down = 0; List<Verse> before = null; bool turn = false, up = start > 0;
+            for (int n = 0; n < 60; n++)
+            {
+                if (up) { if (!hands.Turn(page, 20)) throw new Back(); Rest(400); up = false; }
+                if (turn) { if (!hands.Turn(page, -step)) throw new Back(); turns++; Rest(300); }
+                using (Sight s = Glance())
+                {
+                    List<Verse> now = Read(s.Game, f, new[] { 2, 1.5, 2.5 }[look++ % 3], 888, Upper, 1277, Lower); double? moved = before == null ? now.Count > 3 ? 0 : (double?)null : Moved(before, now, 1122);
+                    // Nothing that is known: a bad look, or it went too far at once.
+                    if (moved == null) { turn = false; if (++bad > 3) return false; Rest(200); continue; }
+                    // The name of the boss stands at the top, unless the page is turned already.
+                    if (before == null && now[0].Y < 343 && ++bad < 3) { up = true; continue; }
+                    if (turn) { if (Math.Abs(moved.Value) < 3) still++; else { still = 0; step = Notches(moved.Value, step); } }
+                    bad = 0; down += moved.Value; before = now; turn = true;
+                    // The line below the table tells the end best. The bar can be wrong while the page of another boss is still laid out, so it counts only after the wheel has turned. The game sometimes loses a turn of the wheel, so a page that stands still is not enough while it has a bar.
+                    bool end = now.Any(l => l.Words[0].X < 960 && Regex.IsMatch(l.Text, @"\bChances\b|\braised by\b")) || turns > 0 && Ended(s.Game, f, PageBar, 896) || still > 1 && !Barred(s.Game, f, PageBar);
+                    Table(s.Game, f, now, down, end || still > 3, all, slain); if (end) return true; if (still > 3) return false;
+                }
+            }
+            return false;
         }
         /// <summary>Adds what this look at the page says. `lines`: read from it already. What is not sure yet is read again at other sizes. `last`: the page does not go on below.</summary>
         void Table(Bitmap game, Fit f, List<Verse> lines, double down, bool last, List<Drop> all, Votes slain)
@@ -306,11 +331,16 @@ namespace Cultivation
                 d.Name.Add(Called(string.Join(" ", read.Where(l => inside(l.Y) && Math.Abs(l.Y + down - d.Y) < 24).Select(l => string.Join(" ", l.Words.Where(w => w.X < 1122).Select(w => w.Text))))));
             };
             foreach (Verse l in lines) count(l.Y, Count(l)); List<double> ink = Inked(game, f).Where(inside).ToList();
-            if (ink.Any(y => !sure(y))) foreach (Verse l in Read(game, f, 3, 1203, Upper, 1277, Lower)) count(l.Y, Count(l));
+            // Something that lies over the window may hide a pity.
+            foreach (Verse l in lines) if (inside(l.Y) && l.Words[0].X < 1122 && !ink.Any(y => Math.Abs(y - l.Y) < 14) && Covered(game, f, l.Y)) ink.Add(l.Y);
+            foreach (double y in ink) if (at(y) == null) all.Add(new Drop { Y = y + down });
+            // What is far down is seen again after the next turn. That is soon enough to read it more than once.
+            Func<double, bool> leaves = y => last || y < ClearTop + 310;
+            if (ink.Any(y => leaves(y) && !sure(y))) foreach (Verse l in Read(game, f, 3, 1203, Upper, 1277, Lower)) count(l.Y, Count(l));
             // The small ones are read best alone.
-            foreach (double y in ink) for (int n = 0; n < 3 && !sure(y); n++) foreach (string said in Alone(game, f, 1208, 68, y, n * .5, Said)) count(y, said);
+            foreach (double y in ink.Where(leaves)) for (int n = 0; n < 3 && !sure(y); n++) foreach (string said in Alone(game, f, 1208, 68, y, n * .5, Said)) count(y, said);
             List<Drop> here = all.Where(d => inside(d.Y - down)).ToList(); if (here.Count == 0) return;
-            foreach (Drop d in here) name(lines, d); if (here.All(d => d.Name.Sure != null)) return; List<Verse> again = Read(game, f, 2.4, 888, Upper, 1125, Lower); foreach (Drop d in here) name(again, d);
+            foreach (Drop d in here) name(lines, d); here.RemoveAll(d => d.Name.Sure != null || !leaves(d.Y - down)); if (here.Count == 0) return; List<Verse> again = Read(game, f, 2.4, 888, Upper, 1125, Lower); foreach (Drop d in here) name(again, d);
             foreach (Drop d in here) foreach (double large in new[] { 3, 3.5, 1.7 }) if (d.Name.Sure == null) name(Read(game, f, large, 888, d.Y - down - 27, 1125, d.Y - down + 27), d);
         }
         /// <summary>The pity in this line as "27/250", or only its digits "27250" when the slash was overlooked, or null when it is not clear.</summary>
@@ -350,6 +380,8 @@ namespace Cultivation
             }
             return all;
         }
+        /// <summary>The column of the pity shows neither paper nor letters here, but something with a color or something dark.</summary>
+        static bool Covered(Bitmap game, Fit f, double y) { int all = 0, odd = 0; for (double v = y - 6; v <= y + 6; v++) for (double x = 1212; x < 1270; x += 2) { Color c = Dot(game, f, x, v); all++; int low = Math.Min(c.R, Math.Min(c.G, c.B)); if (low < 95 || Math.Max(c.R, Math.Max(c.G, c.B)) - low > 60) odd++; } return odd * 5 > all; }
         /// <summary>Where something is written in the column of the pity.</summary>
         static List<double> Inked(Bitmap game, Fit f)
         {
