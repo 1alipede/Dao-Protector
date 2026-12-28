@@ -21,8 +21,9 @@ static class SightTest
     static void Check(string name, bool ok, string info = "")
     {
         if (ok) passed++; else failed++;
-        Console.WriteLine((ok ? "PASS " : "FAIL ") + name.PadRight(66) + " " + info);
+        Console.WriteLine((ok ? "PASS " : "FAIL ") + name.PadRight(66) + " " + F(Clock.Elapsed.TotalSeconds, "0.0").PadLeft(5) + " s  " + info); Clock.Restart();
     }
+    static readonly Stopwatch Clock = Stopwatch.StartNew();
     static string F(double v, string f = "0.##") { return v.ToString(f, CultureInfo.InvariantCulture); }
 
     static int Main(string[] a)
@@ -44,7 +45,10 @@ static class SightTest
         public readonly Bitmap Picture; public readonly Graphics G; readonly double u, mid; readonly int w, h;
         public Stage(int w, int h, int look)
         {
-            this.w = w; this.h = h; u = h / 1017.0; mid = w / 2.0; Picture = new Bitmap(w, h, PixelFormat.Format32bppRgb); G = Graphics.FromImage(Picture); G.SmoothingMode = SmoothingMode.AntiAlias; G.TextRenderingHint = TextRenderingHint.AntiAlias;
+            this.w = w; this.h = h; u = h / 1017.0; mid = w / 2.0; 
+            string kept = w + " " + h + " " + look; int[] known; bool old = Grounds.TryGetValue(kept, out known);
+            Picture = new Bitmap(w, h, PixelFormat.Format32bppRgb); if (old) Whole(Picture, known, true); G = Graphics.FromImage(Picture); G.SmoothingMode = SmoothingMode.AntiAlias; G.TextRenderingHint = TextRenderingHint.AntiAlias;
+            if (old) return;
             // An evening, a night, a white flash and a black scene, with petals and stones on it.
             Color[] sky = { Color.FromArgb(214, 150, 160), Color.FromArgb(40, 25, 90), Color.FromArgb(244, 250, 255), Color.Black }, floor = { Color.FromArgb(200, 125, 105), Color.FromArgb(120, 70, 110), Color.FromArgb(150, 215, 250), Color.FromArgb(24, 16, 14) };
             using (LinearGradientBrush b = new LinearGradientBrush(new Rectangle(0, 0, w, h), sky[look], floor[look], 90)) G.FillRectangle(b, 0, 0, w, h);
@@ -54,17 +58,25 @@ static class SightTest
                 Color c = look == 3 ? Color.FromArgb(40 + r.Next(40), 20, 25) : look == 2 ? Color.FromArgb(200 + r.Next(50), 230, 255) : r.Next(2) == 0 ? Color.FromArgb(235, 130 + r.Next(60), 180) : Color.FromArgb(60 + r.Next(90), 40 + r.Next(40), 40 + r.Next(50));
                 double s = 10 + r.Next(90); using (Brush b = new SolidBrush(c)) G.FillEllipse(b, r.Next(w), r.Next(h), (float)(s * u), (float)(s * u * .6));
             }
+            G.Flush(); Grounds[kept] = known = new int[w * h]; Whole(Picture, known, false);
+        }
+        static readonly Dictionary<string, int[]> Grounds = new Dictionary<string, int[]>(); static readonly Pic Seen = new Pic();
+        static void Whole(Bitmap b, int[] px, bool write)
+        {
+            BitmapData d = b.LockBits(new Rectangle(0, 0, b.Width, b.Height), write ? ImageLockMode.WriteOnly : ImageLockMode.ReadOnly, PixelFormat.Format32bppRgb);
+            if (write) Marshal.Copy(px, 0, d.Scan0, b.Width * b.Height); else Marshal.Copy(d.Scan0, px, 0, b.Width * b.Height);
+            b.UnlockBits(d);
         }
         public void Disc(double x, double y, double r, Color c) { using (Brush b = new SolidBrush(c)) G.FillEllipse(b, (float)(mid + (x - r) * u), (float)((y - r) * u), (float)(2 * r * u), (float)(2 * r * u)); }
         public void Ring(double x, double y, double r, double thick, Color c, double from = 0, double sweep = 360) { using (Pen q = new Pen(c, (float)(thick * u))) G.DrawArc(q, (float)(mid + (x - r) * u), (float)((y - r) * u), (float)(2 * r * u), (float)(2 * r * u), (float)from, (float)sweep); }
         public void Box(double x, double y, double x1, double y1, Color c) { using (Brush b = new SolidBrush(c)) G.FillRectangle(b, (float)(mid + x * u), (float)(y * u), (float)((x1 - x) * u), (float)((y1 - y) * u)); }
         /// <summary>Text of this height of its capital letters, with its middle here, or its left end.</summary>
-        public void Text(string s, double x, double y, double tall, Color c, string font, FontStyle style = FontStyle.Bold, bool left = false, Color? edge = null)
+        public void Text(string s, double x, double y, double tall, Color c, string font, FontStyle style = FontStyle.Bold, bool left = false, Color? edge = null, double most = 0)
         {
             using (GraphicsPath p = new GraphicsPath()) using (FontFamily f = new FontFamily(font)) using (Brush b = new SolidBrush(c))
             {
                 p.AddString(s, f, (int)style, 100, PointF.Empty, StringFormat.GenericTypographic); RectangleF a = p.GetBounds(); float k = (float)(tall * u / CapHeight(f, style));
-                using (Matrix m = new Matrix()) { m.Translate((float)(mid + x * u), (float)(y * u)); m.Scale(k, k); m.Translate(left ? -a.X : -a.X - a.Width / 2, -a.Y - a.Height / 2); p.Transform(m); }
+                using (Matrix m = new Matrix()) { m.Translate((float)(mid + x * u), (float)(y * u)); m.Scale(most > 0 && a.Width * k > most * u ? (float)(most * u / a.Width) : k, k); m.Translate(left ? -a.X : -a.X - a.Width / 2, -a.Y - a.Height / 2); p.Transform(m); }
                 if (edge != null) using (Pen q = new Pen(edge.Value, (float)(3 * u))) { q.LineJoin = LineJoin.Round; G.DrawPath(q, p); }
                 G.FillPath(b, p);
             }
@@ -108,7 +120,7 @@ static class SightTest
             Box(l, t, l + 170 * v, t + 35 * v, Color.FromArgb(184, 146, 88)); Box(l + 1.5 * v, t + 1.2 * v, l + 168.5 * v, t + 33.8 * v, Color.FromArgb(246, 238, 226));
             Box(l + 8 * v, t + 30.4 * v, l + 162 * v, t + 31.8 * v, Color.FromArgb(214, 206, 193)); if (fill > 0) Box(l + 8 * v, t + 30.4 * v, l + (8 + 154 * fill) * v, t + 31.8 * v, Color.FromArgb(180, 152, 102));
             Disc(x, y, 12.5 * v, Color.FromArgb(28, 22, 18)); Text("E", x, y, 8.5 * v, Color.FromArgb(230, 205, 150), "Times New Roman", FontStyle.Regular);
-            Text(one, l + 36 * v, t + 10.5 * v, 6 * v, Color.FromArgb(150, 135, 125), "Times New Roman", FontStyle.Regular, true); Text(two, l + 36 * v, t + 22.5 * v, 8 * v, Color.FromArgb(50, 40, 30), "Times New Roman", FontStyle.Bold, true);
+            Text(one, l + 36 * v, t + 10.5 * v, 6 * v, Color.FromArgb(150, 135, 125), "Times New Roman", FontStyle.Regular, true, null, 126 * v); Text(two, l + 36 * v, t + 22.5 * v, 8 * v, Color.FromArgb(50, 40, 30), "Times New Roman", FontStyle.Bold, true, null, 126 * v);
         }
         public void Lock(double x, double y, double gap)
         {
@@ -122,7 +134,7 @@ static class SightTest
             for (int k = 0; k < 5; k++) Disc(x + .55 * r * Math.Cos((72 * k - 18) * Math.PI / 180), y + .55 * r * Math.Sin((72 * k - 18) * Math.PI / 180), .46 * r, Color.FromArgb(232, 150, 190));
             Disc(x, y, .5 * r, Color.FromArgb(232, 150, 190)); Disc(x, y, .235 * r, Color.FromArgb(228, 208, 202)); Gauge();
         }
-        public Pic Pic() { G.Flush(); Pic p = new Pic(); Take(Picture, p); return p; }
+        public Pic Pic() { G.Flush(); Take(Picture, Seen); return Seen; }
         public void Dispose() { G.Dispose(); Picture.Dispose(); }
     }
 
@@ -167,12 +179,20 @@ static class SightTest
                 }
         Check(at + "the lock, never at a wrong place", slips.Count == 0 && seen >= .85 * n, seen + " of " + n + " " + string.Join(", ", slips)); slips.Clear();
         if (!new Reader().Works) { Console.WriteLine("     no text reader on this PC: the prompt is not tested"); return; }
+        foreach (int look in new[] { 0, 1, 3 })
+            using (Stage g = new Stage(w, h, look))
+            {
+                double x = mid / u - 74; g.Text("Skip", x, 898, 12, Color.FromArgb(240, 205, 228), "Georgia", FontStyle.Regular, false, Color.FromArgb(58, 24, 50));
+                Pic p = g.Pic(); Fresh(sight); bool first = Close(sight.Look(p).Skip, w - 74 * u, 898 * u, 8), again = Close(sight.Look(p).Skip, w - 74 * u, 898 * u, 8);
+                using (Stage other = new Stage(w, h, look)) if (!first || !again || sight.Look(other.Pic()).Skip != null) slips.Add(look + ": " + first + " " + again);
+            }
+        Check(at + "the word Skip comes and goes", slips.Count == 0, string.Join(", ", slips)); slips.Clear();
         foreach (double v in new[] { 1, 1.4 })
             foreach (double fill in new[] { 0, .4, 1 })
                 using (Stage g = new Stage(w, h, 0))
                 {
-                    g.Gauge(); g.Prompt(-60, 430, v, "Call him back (Nightmare)", "Burn a Boss Summon Ticket", fill); s = Fresh(sight).Look(g.Pic());
-                    if (!Close(s.Ticket, mid - 60 * u, 430 * u, 2) || Math.Abs(s.TicketFull - fill) > .04 || s.TicketKey != 'E' && s.TicketKey != '?' || s.Scene || s.Lock != null) slips.Add(v + " " + fill + ": " + Words(s));
+                    g.Gauge(); g.Prompt(-60, 430, v, "Call him back (Nightmare)", "Burn a Boss Summon Ticket", fill); Pic p = g.Pic(); Fresh(sight); s = sight.Look(p); for (int k = 0; k < 9 && s.Ticket == null; k++) s = sight.Look(p);      // small words can need a second reading
+                    if (!Close(s.Ticket, mid - 60 * u, 430 * u, 2) || Math.Abs(s.TicketFull - fill) > .04 || s.TicketKey != 'E' && s.TicketKey != '?' || s.Scene || s.Lock != null) { slips.Add(v + " " + fill + ": " + Words(s) + sight.Told); string keep = Environment.GetEnvironmentVariable("SIGHT_KEEP"); if (keep != null) g.Picture.Save(Path.Combine(keep, "slip-" + w + "-" + v + "-" + fill + ".png")); }
                 }
         Check(at + "the prompt of the ticket", slips.Count == 0, string.Join(", ", slips)); slips.Clear();
         foreach (string other in new[] { "Talk to the old gatekeeper", "Enter the hall of the boss", "Leave the arena now, friend" })
@@ -275,7 +295,7 @@ static class SightTest
     {
         p.Size(b.Width, b.Height);
         BitmapData d = b.LockBits(new Rectangle(0, 0, b.Width, b.Height), ImageLockMode.ReadOnly, PixelFormat.Format32bppRgb); Marshal.Copy(d.Scan0, p.Px, 0, b.Width * b.Height); b.UnlockBits(d);
-        for (int n = 0; n < b.Width * b.Height; n++) p.Px[n] &= 0xFFFFFF;
+        for (int n = 0, all = p.W * p.H; n < all; n++) p.Px[n] &= 0xFFFFFF;
     }
     static string Words(Seen s)
     {

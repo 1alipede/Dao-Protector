@@ -171,7 +171,7 @@ namespace Bosses
         static double Part(double v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
 
         /// <summary>The next picture has nothing to do with the last one.</summary>
-        public void Forget() { lastCheck = null; lastRing = null; ringNone = ringTurn = ticketWait = skipWait = 0; signed = false; signKey = '?'; light.Clear(); }
+        public void Forget() { lastCheck = null; lastRing = null; ringNone = ringTurn = ticketWait = ticketTry = skipWait = 0; signed = false; signKey = '?'; light.Clear(); }
 
         public Seen Look(Pic game)
         {
@@ -549,7 +549,7 @@ namespace Bosses
         // Its black circle is 17 from the left, the line that fills is 31 below the top.
         [MethodImpl(MethodImplOptions.AggressiveInlining)] static bool Cream(int c) { int r = R(c), g = G(c), b = B(c); return r >= 226 && g >= 210 && b >= 180 && r - b >= 4 && r - b <= 64 && r - g <= 32; }
         readonly float[] sign = new float[96 * 12], now = new float[96 * 12];
-        bool signed; int ticketWait; char signKey = '?'; double circle, circleX, circleY;       // where a prompt was in this picture, so that its circle is not taken for the ring of the lock
+        bool signed; int ticketWait, ticketTry; char signKey = '?'; double circle, circleX, circleY;       // where a prompt was in this picture, so that its circle is not taken for the ring of the lock
         void Prompt(Seen s)
         {
             int step = Math.Max(1, (int)(2.6 * u)), least = (int)(120 * u), most = (int)(420 * u) + 1, skip = Math.Max(4, (int)(30 * u)), gap = Math.Max(1, (int)(3 * u));
@@ -639,11 +639,14 @@ namespace Bosses
             Debug += " like " + like.ToString("0.00");
             if (signed && like >= .62) { Array.Copy(now, sign, now.Length); return true; }       // it may turn and grow a little from look to look
             if (ticketWait > 0) return false;
-            ticketWait = 6;                                     // reading takes long: not in every picture
-            string text = Say.Plain(reader.Text(Large(x0, y0, x1, y1, times))).ToLowerInvariant();
+            ticketWait = ticketTry < 4 ? 2 : 6;                 // reading takes long: not in every picture
+            // Small letters are read in one size and not in another: both lines in two sizes, then only the second one in two.
+            int way = ticketTry++ % 4; Mask m = Large(x0, way < 2 ? y0 : y0 + .47 * (y1 - y0), x1, y1, times * (way == 1 ? 1 : way == 3 ? 1.54 : .77));
+            for (int i = 0; i < m.W * m.H; i++) m.On[i] = (byte)(255 * Part((m.On[i] - 110) / 110.0));     // black on white
+            string text = Say.Plain(reader.Text(m)).ToLowerInvariant();
             read = text;
-            if (!Regex.IsMatch(text, "t[il1]c?k[ec]t")) return false;
-            Array.Copy(now, sign, now.Length); signed = true; ticketWait = 0; signKey = '?';
+            if (!Regex.IsMatch(text, "t[il1]c?k[ec]t|s[a-z]{2,5}on\\W+t[a-z ]{0,4}[kl][ec]t\\W*$|\\bb[uo]rn\\W.*\\bs[um]{2,4}on\\b")) return false;
+            Array.Copy(now, sign, now.Length); signed = true; ticketWait = ticketTry = 0; signKey = '?';
             return true;
         }
         string read = "", Debug = "", Times = ""; public string Ink = "";
