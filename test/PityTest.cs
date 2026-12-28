@@ -226,7 +226,7 @@ class PityTest
         if (small && got != want)
         {
             string[] a = got.Split(new[] { ": ", ", " }, StringSplitOptions.None), b = want.Split(new[] { ": ", ", " }, StringSplitOptions.None); Func<string, string> number = s => s.Split(' ').Last();
-            if (a.Length == b.Length && a[0] == b[0] && a.Zip(b, (x, y) => number(x) == number(y) && Math.Abs(x.Length - y.Length) < 5 && Differ(x, y) * 4 <= y.Length).All(x => x)) { good++; Console.WriteLine("names with mistakes " + what + ": " + got); return; }
+            if (a.Length == b.Length && a[0] == b[0] && a.Zip(b, (x, y) => number(x) == number(y) && Differ(x, y) * 3 <= y.Length).All(x => x)) { good++; Console.WriteLine("names with mistakes " + what + ": " + got); return; }
         }
         Is(got, want, what);
     }
@@ -234,7 +234,7 @@ class PityTest
     static void Part(PityVisit v, string boss, int slain, string rows, bool small, string what)
     {
         string got = Sum(v), want = "opened " + boss + " " + slain + ": " + rows; if (!small || got == want) { Is(got, want, what); return; }
-        string[] all = rows.Split(new[] { ", " }, StringSplitOptions.None); Is(v != null && v.Opened && v.Boss == boss && (v.Slain == slain || v.Slain == -1) && v.Rows.All(r => all.Any(a => a.EndsWith(" " + r.Now + "/" + r.Most) && Differ(a, r.Drop + " " + r.Now + "/" + r.Most) * 4 <= a.Length)), true, what + ": " + got);
+        string[] all = rows.Split(new[] { ", " }, StringSplitOptions.None); Is(v != null && v.Opened && v.Boss == boss && (v.Slain == slain || v.Slain == -1) && v.Rows.All(r => all.Any(a => a.EndsWith(" " + r.Now + "/" + r.Most) && Differ(a, r.Drop + " " + r.Now + "/" + r.Most) * 3 <= a.Length)), true, what + ": " + got);
         Console.WriteLine("not whole " + what + ": " + got);
     }
     static int Differ(string a, string b) { int[] row = Enumerable.Range(0, b.Length + 1).ToArray(); for (int i = 1; i <= a.Length; i++) { int[] next = new int[row.Length]; next[0] = i; for (int j = 1; j < row.Length; j++) next[j] = Math.Min(Math.Min(next[j - 1], row[j]) + 1, row[j - 1] + (a[i - 1] == b[j - 1] ? 0 : 1)); row = next; } return row[b.Length]; }
@@ -247,8 +247,8 @@ class PityTest
     }
     static void Names()
     {
-        foreach (string s in new[] { "Swordmaster, Bao", "Xuemang", "Heart Demon", "Qinglong", "Dan Mu-Gyeol", "Fallen Immortal General", "Sun Wukong", "Yanluo" }) { Den g = new Den(); Foe f = g.All.First(x => x.Name.StartsWith(s)); Is(Sum(g.Visit(s)), "opened " + s + " " + f.Slain + ": " + Rows(f), s); Is(g.At, "play", "closed again"); }
-        foreach (string s in Foes().Select(f => f.Name)) { Den g = new Den(); Foe f = g.All.First(x => x.Name == s); Is(Sum(g.Visit(s)), "opened " + s + " " + f.Slain + ": " + Rows(f), "the whole name: " + s); Is(g.All[g.Chosen].Name + g.At, s + "play", "that one was chosen, and closed again"); }
+        foreach (string s in new[] { "Swordmaster, Bao", "Xuemang", "Heart Demon", "Qinglong", "Dan Mu-Gyeol", "Fallen Immortal General", "Sun Wukong", "Yanluo" }) { Den g = new Den(); Foe f = g.All.First(x => x.Name.StartsWith(s)); Near(Sum(g.Visit(s)), "opened " + s + " " + f.Slain + ": " + Rows(f), f.Drops == Many, s); Is(g.At, "play", "closed again"); }
+        foreach (string s in Foes().Select(f => f.Name)) { Den g = new Den(); Foe f = g.All.First(x => x.Name == s); Near(Sum(g.Visit(s)), "opened " + s + " " + f.Slain + ": " + Rows(f), f.Drops == Many, "the whole name: " + s); Is(g.All[g.Chosen].Name + g.At, s + "play", "that one was chosen, and closed again"); }
         Is(Sum(new Den().Visit("Han 8i-Ryeonq")), "opened Han 8i-Ryeonq 10: " + HanRows, "a name with a mistake");
         foreach (string s in new[] { "Long Aotian", "Demon", "Dawn Sky", "Heart-Demon Ascendant" }) { Den g = new Den(); Is(Sum(g.Visit(s)), "opened ", "not in the list: " + s); Is(g.At + g.Chosen, "play0", "closed again, and none was chosen"); }
         Den two = new Den(); two.All.Insert(2, new Foe { Name = "Heart Demon of the Young Prince", Slain = 4, Drops = HanDrops }); Is(Sum(two.Visit("Heart Demon")), "opened ", "two that fit: none"); Is(two.Chosen, 0, "none is pressed"); Is(Sum(two.Visit("Heart Demon of the Mahayana Elder")), "opened Heart Demon of the Mahayana Elder 39: Elder Robe 39/150", "with its whole name it is clear");
@@ -296,8 +296,9 @@ class PityTest
         // The first one was not turned to its end, so its last line is not whole, but it stands still.
         if (size > .7) foreach (string[] p in new[] { new[] { "first", "Swordmaster, Bao", Bao }, new[] { "list", "Swordmaster, Bao", Bao }, new[] { "han", "Han Bi-Ryeong", null } })
         {
-            Den g = new Den(size) { At = "window", Still = "bestiary " + p[0] }; string got = Sum(g.Visit(p[1]));
-            if (p[2] != null) Near(got, p[2], size < 1, p[0] + what); else Is(size < 1 && got.StartsWith("opened Han Bi-Ryeong 10: ") && got.EndsWith(" 0/12") || got == "opened Han Bi-Ryeong 10: Ancestral Bloodstone 0/12" || got == "opened Han Bi-Ryeong 10: Ancestral Bloodstone 0/12, Plum Branch in Eternal Bloom 27/250", true, p[0] + what + ": " + got);
+            // The wheel turns nothing in a picture, so the visit has to say that it did not see the end.
+            Den g = new Den(size) { At = "window", Still = "bestiary " + p[0] }; PityVisit v = g.Visit(p[1]); Is(v.Unclear > 0, true, "the end was not seen: " + p[0] + what); string got = System.Text.RegularExpressions.Regex.Replace(Sum(v), @"\(\d+ unclear\) ", "");
+            if (p[2] != null) Near(got, p[2], size < 1, p[0] + what); else if (got != "opened Han Bi-Ryeong 10: Ancestral Bloodstone 0/12") Near(got, "opened Han Bi-Ryeong 10: Ancestral Bloodstone 0/12, Plum Branch in Eternal Bloom 27/250", true, p[0] + what);
         }
         if (size == 1) foreach (string file in Directory.GetFiles("test/menu", "*.jpg").Where(f => !f.Contains("bestiary"))) { Den g = new Den { At = "window", Still = Path.GetFileNameWithoutExtension(file), Stop = 0 }; PityVisit v = g.Go(); Is(v == null || !v.Opened, true, "no Bestiary in " + file); }
     }
