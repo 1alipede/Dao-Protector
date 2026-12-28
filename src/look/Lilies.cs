@@ -7,7 +7,7 @@ using System.Linq;
 using System.Runtime.InteropServices;
 
 /// <summary>Spider lilies at night, below the controls. Each of the six is a sixth of the time until the alert, and they lose their petals one after another from the right. They are red for Physique and pale blue for Qi.
-/// Alchemy is one golden lily from the front, and for the macros violet lilies stand in dark water and open one after another.</summary>
+/// Alchemy is one golden lily from the front, and for the macros violet lilies stand in dark water and open one after another. The boss stands among black lilies, which lose their petals with its life.</summary>
 class LiliesLook : Look
 {
     const float Top = 512, High = 226, X = 220, Y = 625, Shore = 644, Ripe = 56;
@@ -39,6 +39,9 @@ class LiliesLook : Look
         violet = new Hue("violet", new[] { 0xa457cf, 0xc983ea, 0x7d3aa8, 0xe2aef8 }, 0xdcb0f2, 0xffffff, 0xf6dcff, new[] { 0x0e0b18, 0x151024, 0x3a2a5c, 0x0d0a18 }, 0x6f5a9e, 0x0b0814),
         dark = new Hue("dark", new[] { 0x5a4a6c, 0x6d5c80, 0x46385a, 0x7d6c90 }, 0x7c6d90, 0x94869f, 0x8f80a0, new[] { 0x0f0c16, 0x15111e, 0x2c2439, 0x120e1a }, 0x5b4d70, 0x0e0b15),
         alarm = new Hue("alarm", new[] { 0xc81840, 0xe8284e, 0xa80f34, 0xf5415f }, 0xff8ea0, 0xffd0c4, 0xff9aa6, new[] { 0x140b18, 0x1c0f1f, 0x5a1c3a, 0x1a0b18 }, 0x8f3152, 0x13080f),
+        black = new Hue("black", new[] { 0x120d1a, 0x241a30, 0x0b0811, 0x33263f }, 0x8fe6c4, 0xd9fff0, 0x84e0b8, new[] { 0x0c1017, 0x0e161d, 0x1b4d48, 0x0a1518 }, 0x4f9a84, 0x060b0e),
+        still = new Hue("still", new[] { 0x120d1a, 0x241a30, 0x0b0811, 0x33263f }, 0x8fe6c4, 0xd9fff0, 0x5f9f86, new[] { 0x0c0f16, 0x0d131a, 0x17302f, 0x0a1115 }, 0x33584f, 0x060a0d),
+        shed = new Hue("shed", new[] { 0x3f8a72, 0x2a5f50 }, 0x8fe6c4, 0xd9fff0, 0x84e0b8, new[] { 0x0c1017, 0x0e161d, 0x1b4d48, 0x0a1518 }, 0x4f9a84, 0x060b0e),
         dusk = new Hue("dusk", new[] { 0x8f5518, 0xb0731f, 0x6f3f12, 0xc48a35 }, 0xffd98c, 0xfff0c4, 0xe0b060, new[] { 0x130d18, 0x1c1220, 0x5b3a3c, 0x1d1118 }, 0xa9764f, 0x140b12);
     static readonly Color night = Color.FromArgb(8, 6, 16), stalk = Color.FromArgb(45, 64, 56), jade = Color.FromArgb(88, 192, 144);
 
@@ -102,8 +105,8 @@ class LiliesLook : Look
     }
     static void Stem(Graphics g, float cx, float cy, float bx, float by, float half, Color c) { using (SolidBrush b = new SolidBrush(c)) Stroke(g, b, Bend(At(bx, by), At(bx, by - (by - cy) * .4), At(cx + (bx - cx) * .2, cy + (by - cy) * .45), At(cx, cy), 18), t => half); }
 
-    /// <summary>The large lily from the front: narrow petals that roll back at their ends, some to the left and some to the right, and long threads between them. `open`: 0 is nearly closed. `curl`: they breathe with it, 0 to 1.</summary>
-    static void Front(Graphics g, float cx, float cy, float r, Hue p, double open, double curl, bool threads)
+    /// <summary>The large lily from the front: narrow petals that roll back at their ends, some to the left and some to the right, and long threads between them. `open`: 0 is nearly closed. `curl`: they breathe with it, 0 to 1. `petals`: only so many of the 18, around from the top.</summary>
+    static void Front(Graphics g, float cx, float cy, float r, Hue p, double open, double curl, bool threads, int petals = 99)
     {
         Random q = new Random(11); const int N = 9;
         if (threads) for (int k = 0; k < 24; k++)
@@ -113,7 +116,7 @@ class LiliesLook : Look
         }
         for (int lay = 0; lay < 2; lay++) for (int k = 0; k < N; k++)
         {
-            int to = (k + lay) % 2 == 0 ? 1 : -1; double a = (-90 + (k + lay * .5) * 360 / N + (q.NextDouble() - .5) * 9) * Rad, l = r * (lay == 0 ? .8 : .66) * (.94 + .12 * q.NextDouble()) * (.86 + .14 * open), roll = r * (.105 + .03 * q.NextDouble()) * (.4 + .6 * open), turn = (190 + 60 * q.NextDouble() + 26 * curl) * Rad * (.25 + .75 * open), wave = q.NextDouble() * 6, bow = -to * r * (.05 + .03 * curl);
+            int to = (k + lay) % 2 == 0 ? 1 : -1; double a = (-90 + (k + lay * .5) * 360 / N + (q.NextDouble() - .5) * 9) * Rad, l = r * (lay == 0 ? .8 : .66) * (.94 + .12 * q.NextDouble()) * (.86 + .14 * open), roll = r * (.105 + .03 * q.NextDouble()) * (.4 + .6 * open), turn = (190 + 60 * q.NextDouble() + 26 * curl) * Rad * (.25 + .75 * open), wave = q.NextDouble() * 6, bow = -to * r * (.05 + .03 * curl); if (2 * k + lay >= petals) continue;
             List<PointF> way = new List<PointF>(); Action<double, double> add = (f, s) => way.Add(At(cx + Math.Cos(a) * f - Math.Sin(a) * s, cy + Math.Sin(a) * f + Math.Cos(a) * s));
             for (int n = 0; n <= 20; n++) { double t = n / 20.0; add(r * .04 + (l - r * .04) * t, bow * Math.Sin(Math.PI * t * .5) ); }
             for (int n = 1; n <= 18; n++) { double t = n / 18.0, h = turn * t, m = roll * (1 - .45 * t); add(l + m * Math.Sin(h) * 1.15, bow + to * (roll - m * Math.Cos(h)) ); }
@@ -208,13 +211,14 @@ class LiliesLook : Look
     static bool Tape(Scene s) { return s.Act == Act.Tape || s.Act == Act.Seek && s.Round < 1; }
     public override string Sky(Scene s)
     {
-        if (s.Mode == 3) s = s.AsMacro(); Act a = s.Act; if (s.Mode == 0) return a == Act.Off ? "dark" : Own(s).Name + (a == Act.Stop ? " stop" : a == Act.Pause ? " pause" : a == Act.Seek ? " seek" : "");
+        Act a = s.Act; if (s.Mode == 3) return "boss " + (a == Act.Check ? Act.Fight : a); if (s.Mode == 0) return a == Act.Off ? "dark" : Own(s).Name + (a == Act.Stop ? " stop" : a == Act.Pause ? " pause" : a == Act.Seek ? " seek" : "");
         if (s.Mode == 1) return a == Act.Off ? "closed" : a == Act.Stop ? "closed stop" : a == Act.Fire ? "gold fire" : a == Act.Ring || a == Act.Pill && !New0(s) ? "gold ring" : a == Act.Pill ? "gold pill" : "gold seek";
         return "water " + (Tape(s) ? "tape" : a == Act.Stop ? "stop" : a == Act.Play || a == Act.Seek ? "row" : a == Act.Done ? "done" : "off");
     }
     /// <summary>The flowers and the night of what goes on.</summary>
     static Hue Now(Scene s)
     {
+        if (s.Mode == 3) return s.Act == Act.Stop ? black.In(alarm) : s.Act == Act.Off ? still : black;
         if (s.Act == Act.Stop) return s.Mode == 0 ? Own(s).In(alarm) : s.Mode == 1 ? dark.In(alarm) : violet.In(alarm);
         return s.Mode == 0 ? s.Act == Act.Off ? dark : Own(s) : s.Mode == 1 ? s.Act == Act.Off ? dark : gold : Tape(s) ? body.In(violet) : violet;
     }
@@ -237,7 +241,8 @@ class LiliesLook : Look
     static readonly float[][] low = { new[] { 36f, 694, 38 }, new[] { 110f, 684, 40 }, new[] { 184f, 698, 38 }, new[] { 258f, 688, 40 }, new[] { 332f, 698, 38 }, new[] { 404f, 684, 40 } };
     public override void Ground(Graphics g, Scene s)
     {
-        if (s.Mode == 3) s = s.AsMacro(); string sky = Sky(s); Hue p = Now(s); Night(g, p, 738); Action<Bitmap, float, float> put = (b, x, y) => Art.Put(g, b, P(x, s), P(y, s));
+        string sky = Sky(s); Hue p = Now(s); Night(g, p, 738); Action<Bitmap, float, float> put = (b, x, y) => Art.Put(g, b, P(x, s), P(y, s));
+        if (s.Mode == 3) { Far(g, s, s.Act == Act.Done ? body : p, 640, 20, .42f, s.Act == Act.Stop ? 0 : 7, s.Act == Act.Off || s.Act == Act.Seek || s.Act == Act.Summon ? 0 : 1); return; }
         if (s.Mode == 0) { Far(g, s, p, 606, 21, .32f, s.Act == Act.Stop ? 0 : 7, s.Act == Act.Off || s.Act == Act.Seek ? 0 : 1); return; }
         if (s.Mode == 1)
         {
@@ -270,10 +275,10 @@ class LiliesLook : Look
 
     public override int Pace(Scene s)
     {
-        if (s.Mode == 3) s = s.AsMacro(); if (s.Act == Act.Off || s.Act == Act.Done && s.Flash <= 0) return 0; if (Opens(s) || s.Act == Act.Ring || s.Act == Act.Fire) return 33; if (s.Act == Act.Stop) return s.Mode == 0 ? 50 : 100;
+        if (s.Act == Act.Off || s.Act == Act.Done && s.Flash <= 0) return 0; if (s.Mode == 3) return s.Act == Act.Stop ? 0 : s.Act == Act.Check ? 30 : s.Flash > 0 ? 40 : s.Act == Act.Fight ? 90 : 66; if (Opens(s) || s.Act == Act.Ring || s.Act == Act.Fire) return 33; if (s.Act == Act.Stop) return s.Mode == 0 ? 50 : 100;
         return s.Act == Act.Seek ? 50 : s.Act == Act.Play || s.Act == Act.Tape ? 66 : s.Mode == 1 ? s.Flash > 0 ? 50 : 90 : s.Act == Act.Run && s.Level < .93 ? 60 : 100;
     }
-    public override void Move(Canvas c, Scene s) { if (s.Mode == 3) s = s.AsMacro(); double now = s.Act == Act.Off || s.Act == Act.Done ? 0 : s.Turn; if (s.Mode == 0) Bed(c, s, now); else if (s.Mode == 1) Brew(c, s, now); else Pond(c, s, now); }
+    public override void Move(Canvas c, Scene s) { double now = s.Act == Act.Off || s.Act == Act.Done || s.Mode == 3 && s.Act == Act.Stop ? 0 : s.Turn; if (s.Mode == 3) { Foe(c, s, now); return; } if (s.Mode == 0) Bed(c, s, now); else if (s.Mode == 1) Brew(c, s, now); else Pond(c, s, now); }
 
     /// <summary>Small lights that rise slowly.</summary>
     static void Motes(Canvas c, Scene s, double now, Color color, int n, float from, float to)
@@ -379,7 +384,7 @@ class LiliesLook : Look
     /// <summary>The lilies of the rounds that are over or still come, and the same upside down.</summary>
     class Row { public string Key; public int Open; public Bitmap Up, Low; public void Drop() { Canvas.Forget(Up); Canvas.Forget(Low); Up = Low = null; Key = null; } }
     Row row, before; double changed;
-    public override void Drop() { base.Drop(); foreach (Row r in new[] { row, before }) if (r != null) r.Drop(); row = before = null; seen = -1; }
+    public override void Drop() { base.Drop(); foreach (Row r in new[] { row, before }) if (r != null) r.Drop(); row = before = null; seen = -1; Clear(); behind.Drop(); }
 
     /// <summary>One lily for each round, up to ten. With more rounds each one is a tenth of all of them. Without an end each one is a round, and after ten they close and begin again.</summary>
     static int Many(Scene s) { return s.Rounds < 1 || s.Rounds > 10 ? 10 : s.Rounds; }
@@ -426,17 +431,148 @@ class LiliesLook : Look
         Drift(c, Mist(s, p.Band, false), 600, now * 4.5 + 20, .5); if (s.Act == Act.Seek) Wisp(c, s, p.Pet[3], 220 + 190 * Math.Sin(now * .62), 566 + 16 * Math.Sin(now * 1.37)); else if (s.Act != Act.Stop) Motes(c, s, now, p.Ant, 6, 640, 526);
     }
 
+    // ---- The boss
+
+    /// <summary>The middle of the ring around him, the ring itself, and how far out the petals of a skill check begin.</summary>
+    const float RingY = 614, Hold = 48, Out0 = 88;
+    /// <summary>The lilies from the outside to the middle, first at the left, then the same at the right.</summary>
+    static readonly float[][] guard = { new[] { 34f, 624, 46 }, new[] { 92f, 596, 48 }, new[] { 142f, 652, 39 }, new[] { 406f, 618, 46 }, new[] { 350f, 600, 48 }, new[] { 302f, 656, 39 } };
+    static readonly Color mint = Color.FromArgb(132, 224, 184), paid = Color.FromArgb(246, 187, 82), slash = Color.FromArgb(232, 40, 78);
+    /// <summary>When the ticket began to burn.</summary>
+    double called = -1;
+
+    /// <summary>The flowers of this scene. They are kept here, because two of them are needed at the same time.</summary>
+    readonly Dictionary<string, Bitmap> foes = new Dictionary<string, Bitmap>();
+    void Clear() { foreach (Bitmap b in foes.Values) { Canvas.Forget(b); b.Dispose(); } foes.Clear(); }
+    /// <summary>One of the six. At the left it loses its petals from the left, because the ones at the outside fall first.</summary>
+    Bitmap Guard(Scene s, Hue p, int i, int keep, int step)
+    {
+        Bitmap b; string key = p.Name + i + " " + keep + " " + step + " " + s.K; if (foes.TryGetValue(key, out b)) return b;
+        float r = guard[i][2], w = Wide(r), up = w / 2, down = 740 - guard[i][1]; b = Canvas.New(P(w, s), P(up + down, s));
+        using (Graphics g = Graphics.FromImage(b)) { Ink.Smooth(g); g.ScaleTransform(s.K, s.K); if (i < 3) { g.TranslateTransform(w, 0); g.ScaleTransform(-1, 1); } Stem(g, up, up, up + (i % 2 == 0 ? 3 : -3), up + down, r * .03f + .2f, stalk); Side(g, up, up, r, p, keep, 7 + i, step / 8.0); }
+        return foes[key] = b;
+    }
+    /// <summary>One flower between two steps. `at`: 0 to 1. Below its petals only the stem is copied, because most of the picture is empty there. `whole`: it stands on whole pixels, which takes half of the work.</summary>
+    static void Between(Canvas c, int i, Bitmap a, Bitmap b, double at, float x, float y, bool whole, double strong = 1)
+    {
+        double px = x * c.K; int left = whole ? (int)Math.Round(px) : (int)Math.Floor(px), top = c.P(y); if (at >= .03 && at <= .97) { left = c.P(x); Stand(c, i, a, left, top, strong * Math.Min(1, 2 - 2 * at)); Stand(c, i, b, left, top, strong * Math.Min(1, 2 * at)); return; }
+        Bitmap one = at < .5 ? a : b; double part = whole ? 0 : px - left; if (part < .97) Stand(c, i, one, left, top, strong * Math.Min(1, 2 - 2 * part)); if (part > .03) Stand(c, i, one, left + 1, top, strong * Math.Min(1, 2 * part));
+    }
+    static void Stand(Canvas c, int i, Bitmap b, int x, int y, double strong)
+    {
+        float r = guard[i][2], up = Wide(r) / 2; int head = Math.Min(b.Height, c.P(up + r * .95f)), side = c.P(up - 7), wide = c.P(14); c.Put(b, new Rectangle(x, y, b.Width, head), new Rectangle(0, 0, b.Width, head), strong); c.Put(b, new Rectangle(x + side, y + head, wide, b.Height - head), new Rectangle(side, head, wide, b.Height - head), strong);
+    }
+    static void Man(Canvas c, Scene s, double strong, Color eyes, double shine)
+    {
+        c.Put(Art.Picture("boss-lilies-figure.png", c.P(190), c.P(200)), c.P(X - 114), c.P(516), strong); if (shine <= 0) return;
+        Rectangle part = new Rectangle(c.P(92), c.P(20), c.P(46), c.P(30)); c.Put(Art.Tinted("boss-lilies-eyes.png", c.P(190), c.P(200), eyes), new Rectangle(c.P(X - 114) + part.X, c.P(516) + part.Y, part.Width, part.Height), part, shine);
+    }
+    /// <summary>A thin ring with four ticks, which are thin at both ends like petals.</summary>
+    static void Lock(Canvas c, Scene s, Color own, float wide)
+    {
+        c.Put(Art.Made("lock" + own.ToArgb() + wide, c.P(120), c.P(120), g => { g.ScaleTransform(s.K, s.K); using (Pen p = new Pen(own, wide)) g.DrawEllipse(p, 60 - Hold, 60 - Hold, 2 * Hold, 2 * Hold); using (SolidBrush b = new SolidBrush(own)) for (int n = 0; n < 4; n++) { float x = n == 0 ? 1 : n == 2 ? -1 : 0, y = n == 1 ? 1 : n == 3 ? -1 : 0, t = 1.2f + wide * .5f; g.FillPolygon(b, new[] { At(60 + x * (Hold - 9), 60 + y * (Hold - 9)), At(60 + x * Hold + y * t, 60 + y * Hold + x * t), At(60 + x * (Hold + 9), 60 + y * (Hold + 9)), At(60 + x * Hold - y * t, 60 + y * Hold - x * t) }); } }), c.P(X - 60), c.P(RingY - 60));
+    }
+    /// <summary>One red cut through him. `strong`: 1 at once, and then it goes out.</summary>
+    static void Cut(Canvas c, Scene s, double strong)
+    {
+        if (strong <= 0) return; c.Put(Art.Made("cut", c.P(220), c.P(150), g => { g.ScaleTransform(s.K, s.K); foreach (float wide in new[] { 7f, 3.4f, 1.4f }) using (SolidBrush b = new SolidBrush(wide > 5 ? Ink.Fade(slash, .4) : wide > 2 ? Ink.Fade(Hex(0xff6b88), .85) : Color.White)) g.FillPolygon(b, new[] { At(4, 140), At(110 - wide * .6, 75 - wide), At(216, 10), At(110 + wide * .6, 75 + wide) }); }), c.P(X - 110), c.P(RingY - 85), strong);
+    }
+    /// <summary>What is left of the ticket, burnt from below up to `at`, 0 to 1. The fire is that of a ghost.</summary>
+    static void Ticket(Canvas c, Scene s, float x, float y, float large, double at, double now, double strong)
+    {
+        int cut = (int)(c.P(120 * large) * Clip(at)), px = c.P(x), py = c.P(y); if (cut < 1) return; float half = 34 * large; c.Put(Glow(s, 2 * half + 24 * large, 2 * half, mint), c.P(x - 24 * large), c.P(y + 120 * large * (float)at - half), .9 * strong);
+        Bitmap b = Art.Picture("boss-lilies-ticket.png", c.P(44 * large), c.P(120 * large)); c.Put(b, new Rectangle(px, py, b.Width, cut), new Rectangle(0, 0, b.Width, cut), strong); if (at >= 1) return; int kind = s.Still ? 0 : (int)(now * 7) & 3; int high = c.P(26 * large), up = c.P(14 * large);
+        c.Put(Art.Made("singe" + kind, b.Width, high, g =>
+        {
+            float k = s.K * large; g.ScaleTransform(k, k); Random q = new Random(40 + kind); PointF[] l = new PointF[12]; for (int n = 0; n < 12; n++) l[n] = At(2.6 + n * 39.2 / 11, 17 + 2.6 * Math.Sin(n * 1.1) + (n % 2 == 0 ? 1.2 : -1.2) + q.NextDouble() * 1.6);
+            using (LinearGradientBrush f = new LinearGradientBrush(new RectangleF(0, -1, 44, 16), Color.FromArgb(0, 8, 20, 16), Color.FromArgb(255, 8, 20, 16), 90f)) g.FillRectangle(f, 2.4f, 0, 39.6f, 14); using (SolidBrush f = new SolidBrush(Color.FromArgb(8, 20, 16))) g.FillPolygon(f, new[] { At(2.4, 13.6), At(42, 13.6) }.Concat(l.Reverse()).ToArray());
+            foreach (float wide in new[] { 5f, 2, .9f }) using (Pen p = new Pen(wide > 4 ? Ink.Fade(mint, .35) : wide > 1 ? mint : Color.White, wide) { LineJoin = LineJoin.Round, StartCap = LineCap.Round, EndCap = LineCap.Round }) g.DrawLines(p, l);
+        }), px, py + cut - up, strong);
+    }
+
+    readonly Backdrop behind = new Backdrop();
+    void Foe(Canvas c, Scene s, double now)
+    {
+        if (s.Act == Act.Check)
+        {
+            Rectangle part = new Rectangle(0, c.P(Top), c.P(440), c.P(738) - c.P(Top)); string what = s.Health < 0 ? "" : s.Health.ToString("0.00"); if (!behind.Put(c, part, now, what)) { Field(c, s, now); behind.Keep(c, part, now, what); } Close(c, s); return;
+        }
+        Field(c, s, now); if (s.Act == Act.Fight) { Cut(c, s, 1.4 * s.Flash * s.Flash); if (s.Locked) Lock(c, s, Ink.Fade(Hex(0xd9fff0), .9), 1.3f); }
+    }
+    void Field(Canvas c, Scene s, double now)
+    {
+        Hue p = Now(s); Act a = s.Act; bool stop = a == Act.Stop, fight = a == Act.Fight || a == Act.Check, buds = a == Act.Off || a == Act.Seek || a == Act.Summon; double life = s.Health < 0 ? 1 : Clip(s.Health), hit = a == Act.Fight ? s.Flash * s.Flash : 0, gone = a == Act.Done ? s.Still ? 1 : 1 - s.Flash : 0; if (a != Act.Summon) called = -1; else if (called < 0 || called > s.Turn) called = s.Turn; if (foes.Count > 48) Clear();
+        double way = a != Act.Summon ? 0 : s.Still ? .45 : (s.Turn - called) / 7 + .06; way -= Math.Floor(way); double burnt = Clip(way / .84);
+        // The light behind him goes out with his life.
+        c.Put(Glow(s, 330, 226, stop ? Hex(0xd0264e) : a == Act.Done ? slash : mint), c.P(X - 165), c.P(Top), stop ? .4 : a == Act.Done ? .5 * gone + .4 * s.Flash : a == Act.Off ? .12 : a == Act.Seek ? .2 : a == Act.Summon ? .2 + .5 * burnt : .22 + .58 * life + .06 * Math.Sin(now * 1.3)); if (hit > 0) c.Put(Glow(s, 330, 226, slash), c.P(X - 165), c.P(Top), .7 * hit);
+        Drift(c, Mist(s, p.Band, false), 604, now * 4.5 + 20, .8);
+        if (fight) Man(c, s, 1, a == Act.Check ? Hex(0xffdc96) : Hex(0xe4fff4), .93 + .07 * s.Beat(2.1)); else if (stop) Man(c, s, .72, mint, 0); else if (a == Act.Seek) Man(c, s, .16 + .1 * Math.Sin(now * .8), mint, 0); else if (a == Act.Summon) Man(c, s, .15 + .85 * burnt, Hex(0xe4fff4), burnt);
+        if (a == Act.Done) { c.Put(Art.Picture("boss-lilies-sword.png", c.P(40), c.P(140)), c.P(X - 20), c.P(576), gone); if (gone < 1) Man(c, s, 1 - gone, mint, 0); }
+        for (int i = 0; i < 6; i++)
+        {
+            float half = Wide(guard[i][2]) / 2, y = guard[i][1], x = guard[i][0] + (float)((stop ? 0 : 1.5) * Math.Sin(now * .75 + i * 1.1));
+            x -= half; y -= half; if (stop) { Between(c, i, Guard(s, black, i, 0, 8), null, 0, x, y, true); continue; }
+            if (buds || a == Act.Done) { double open = 8 * (buds ? .5 * burnt : gone); int k = Math.Min(7, (int)open); if (gone < 1 && !buds) Between(c, i, Guard(s, black, i, 0, 8), null, 0, x, y, true, 1 - gone); Hue own = buds ? p : body; Between(c, i, Guard(s, own, i, 7, k), Guard(s, own, i, 7, k + 1), open - k, x, y, false); continue; }
+            double keep = Clip(life * 3 - 2 + i % 3) * 7; int n = Math.Min(6, (int)keep); Between(c, i, Guard(s, black, i, n, 8), Guard(s, black, i, n + 1, 8), keep - n, x, y, a == Act.Check);
+        }
+        Feet(c, s, p, 662);
+        if (fight) for (int i = 0; i < 6; i++) { double less = 1 - Clip(life * 3 - 2 + i % 3); if (less > 0) c.Put(Floor(s, shed, i), c.P(guard[i][0] - 48 + (i == 0 ? 10 : i == 3 ? -10 : 0)), c.P(680), less * .9); }
+        if (fight && life < 1 && life > 0 && !s.Still) { int i = 2 - Math.Min(2, (int)(life * 3)); double keep = (life * 3 - 2 + i) * 7, turn = (-90 + (keep - 3) * 31) * Rad; for (int n = 0; n < 4; n++) { float[] f = guard[i + n % 2 * 3]; Fall(c, s, shed, now / 4.2 + n / 4.0, f[0] + (n % 2 == 0 ? -1 : 1) * f[2] * .7 * Math.Cos(turn), f[1] + f[2] * .6 * Math.Sin(turn), n); } }
+        // He falls apart into petals, and the wind takes them.
+        if (a == Act.Done && gone < 1) for (int n = 0; n < 16; n++) { double t = gone * (.7 + .3 * (n % 5) / 4); Glide(c, Fallen(s, n % 3 == 0 ? body : shed, (n * 5 + (int)(t * 9)) % 16), (float)(X - 34 + n * 47 % 60 + t * (30 + n * 29 % 90)), (float)(540 + n * 37 % 140 - 34 * t + 50 * t * t), Math.Min(1, (1 - t) * 2)); }
+        Drift(c, Mist(s, p.Band, false), 628, -now * 3 + 300, .5);
+        if (a == Act.Summon) { double come = s.Still ? 1 : Clip(way * 12); Ticket(c, s, X - 22, 580, 1, 1 - burnt, now, come); }
+        if (a == Act.Seek) Wisp(c, s, mint, 220 + 190 * Math.Sin(now * .62), 560 + 18 * Math.Sin(now * 1.37)); else if (fight || a == Act.Summon) Motes(c, s, now, mint, 4, 690, 530);
+        if (a == Act.Done && gone < 1) Cut(c, s, 1.6 * s.Flash - .5);
+    }
+    /// <summary>The skill check.</summary>
+    static void Close(Canvas c, Scene s)
+    {
+        Graphics g = c.G; double far = Clip(s.Far);
+        if (s.Mash)
+        {
+            // A red lily opens on his heart, petal by petal.
+            int open = (int)Math.Ceiling(18 * far - .001); if (open > 0) c.Put(Art.Made("heart" + open, c.P(100), c.P(100), to => { to.ScaleTransform(s.K, s.K); Front(to, 50, 50, 50, body, 1, 0, false, open); Dot(to, Hex(0xffd0c4), 50, 50, 2.4f); }), c.P(X - 50), c.P(RingY - 50));
+            Lock(c, s, Ink.Fade(paid, .55), 1.6f); if (far > 0) using (Pen l = new Pen(paid, 4.5f) { StartCap = LineCap.Round, EndCap = LineCap.Round }) g.DrawArc(l, X - Hold, RingY - Hold, 2 * Hold, 2 * Hold, -90, (float)(360 * far)); return;
+        }
+        Lock(c, s, paid, 2.2f); float at = (float)(Out0 - (Out0 - Hold) * far); using (Pen l = new Pen(Hex(0xfff3e0), 2.2f)) g.DrawEllipse(l, X - at, RingY - at, 2 * at, 2 * at);
+        for (int n = 0; n < 16; n++) { double turn = n * 22.5 * Rad; c.Put(Dart(s, n), c.P((float)(X + at * Math.Cos(turn)) - 18), c.P((float)(RingY + at * Math.Sin(turn)) - 18)); }
+    }
+    /// <summary>One of the sixteen red petals that close in on him.</summary>
+    static Bitmap Dart(Scene s, int n) { return Art.Made("dart" + n, P(36, s), P(36, s), g => { g.ScaleTransform(s.K, s.K); g.TranslateTransform(18, 18); g.RotateTransform(n * 22.5f + 150); g.ScaleTransform(1.35f, 1.2f); using (GraphicsPath a = Art.Shape("M -12 2 C -6 -5.5 6 -6 12 -1 C 7 1.5 -3 2.5 -12 2 Z")) using (SolidBrush b = new SolidBrush(body.Pet[n % 2 == 0 ? 1 : 3])) g.FillPath(b, a); using (Pen l = new Pen(Ink.Fade(body.Vein, .7), .7f)) g.DrawBezier(l, -9, 1, -4, -2, 4, -2.4f, 9, -.8f); }); }
+    /// <summary>His head and shoulders, and around them how much life he has.</summary>
+    void TinyFoe(Canvas c, Scene s, double now)
+    {
+        Act a = s.Act; Graphics g = c.G; const float C = 24; bool fight = a == Act.Fight || a == Act.Check;
+        if (!fight && a != Act.Seek && a != Act.Summon)
+        {
+            float r = 15.5f, y = 26, down = 48 - y, half = Wide(r) / 2; if (a == Act.Stop) c.Put(Glow(s, 48, 48, Hex(0xe02a54)), 0, 0, .7); else if (a == Act.Done) c.Put(Glow(s, 48, 48, slash), 0, 0, .5 + .5 * s.Flash);
+            c.Put(Lily(s, a == Act.Done ? body : a == Act.Off ? dark : black, r, 8, a == Act.Stop ? 0 : 7, a == Act.Off ? 0 : 8, down), c.P(C - half), c.P(y - half)); return;
+        }
+        if (a == Act.Summon) { double way = s.Still ? .35 : now / 5; way -= Math.Floor(way); Ticket(c, s, C - 8, 2, .37f, 1 - Clip(way / .85), now, 1); return; }
+        double life = s.Health < 0 ? 1 : Clip(s.Health); c.Put(Glow(s, 48, 48, mint), 0, 0, a == Act.Seek ? .4 : .5 + .5 * life); if (s.Flash > 0) c.Put(Glow(s, 48, 48, slash), 0, 0, .8 * s.Flash);
+        const float Large = .84f; int wide = c.P(190 * Large), high = c.P(200 * Large), x = c.P(C - 114 * Large), top = c.P(22 - 34 * Large);
+        c.Put(Art.Made("bust", c.P(48), c.P(48), to =>
+        {
+            using (Bitmap one = new Bitmap(c.P(48), c.P(48), PixelFormat.Format32bppPArgb)) { using (Graphics on = Graphics.FromImage(one)) Art.Put(on, Art.Picture("boss-lilies-figure.png", wide, high), x, top); using (TextureBrush b = new TextureBrush(one, WrapMode.Clamp)) to.FillEllipse(b, 2 * s.K, 2 * s.K, 44 * s.K, 44 * s.K); }
+        }), 0, 0, a == Act.Seek ? .35 + .25 * s.Beat(2) : 1);
+        if (!fight) return; c.Put(Art.Tinted("boss-lilies-eyes.png", wide, high, a == Act.Check ? Hex(0xffdc96) : Hex(0xe4fff4)), x, top, .93 + .07 * s.Beat(2.1));
+        if (a == Act.Fight) { using (Pen l = new Pen(Ink.Fade(mint, .25), 1.6f)) g.DrawEllipse(l, 2, 2, 44, 44); if (life > 0) using (Pen l = new Pen(mint, 1.9f)) g.DrawArc(l, 2, 2, 44, 44, -90, (float)(360 * life)); return; }
+        double far = Clip(s.Far); using (Pen l = new Pen(Ink.Fade(paid, s.Mash ? .4 : 1), 1.6f)) g.DrawEllipse(l, 7, 7, 34, 34); if (s.Mash) { if (far > 0) using (Pen l = new Pen(paid, 3)) g.DrawArc(l, 7, 7, 34, 34, -90, (float)(360 * far)); return; }
+        float at = (float)(23 - 6 * far); using (Pen l = new Pen(Hex(0xfff3e0), 2)) g.DrawEllipse(l, C - at, C - at, 2 * at, 2 * at);
+    }
+
     // ---- The words, the small window and the parts
 
     public override void Say(Canvas c, Scene s) { Say(c, s, "", s.Color == Ink.Text ? Color.White : s.Color == Ink.Dim ? Ink.Mix(Ink.Dim, Color.White, .75) : s.Color, s.Alarm ? Ink.Bad : Hex(0xd6c8e2), Words.Width - 2); }
 
     public override void Bar(Graphics g, Scene s)
     {
-        if (s.Mode == 3) s = s.AsMacro(); Hue p = Now(s); Night(g, p, 68); if (s.Mode != 2) return; using (LinearGradientBrush b = new LinearGradientBrush(new RectangleF(-1, 0, 92, 1), night, Ink.Fade(night, 0), 0f)) g.FillRectangle(b, 0, 42, 90, 14); using (LinearGradientBrush b = new LinearGradientBrush(new RectangleF(-1, 0, 92, 1), p.Band, Ink.Fade(p.Band, 0), 0f)) g.FillRectangle(b, 0, 41.5f, 90, 1);
+        Hue p = Now(s); Night(g, p, 68); if (s.Mode != 2) return; using (LinearGradientBrush b = new LinearGradientBrush(new RectangleF(-1, 0, 92, 1), night, Ink.Fade(night, 0), 0f)) g.FillRectangle(b, 0, 42, 90, 14); using (LinearGradientBrush b = new LinearGradientBrush(new RectangleF(-1, 0, 92, 1), p.Band, Ink.Fade(p.Band, 0), 0f)) g.FillRectangle(b, 0, 41.5f, 90, 1);
     }
     public override void Tiny(Canvas c, Scene s)
     {
-        if (s.Mode == 3) s = s.AsMacro(); string sky = Sky(s); Hue p = Now(s); Graphics g = c.G; const float C = 24; double now = s.Act == Act.Off ? 0 : s.Turn; if (s.Act == Act.Stop) c.Put(Glow(s, 48, 48, Hex(0xe02a54)), 0, 0, s.Still ? .7 : .2 + .8 * s.Beat(s.Mode == 0 ? 5 : 1.6)); else if (s.Flash > 0) c.Put(Glow(s, 48, 48, s.Graded ? Grade(s) : p.Pet[3]), 0, 0, .6 * s.Flash);
+        if (s.Mode == 3) { TinyFoe(c, s, s.Turn); return; } string sky = Sky(s); Hue p = Now(s); Graphics g = c.G; const float C = 24; double now = s.Act == Act.Off ? 0 : s.Turn; if (s.Act == Act.Stop) c.Put(Glow(s, 48, 48, Hex(0xe02a54)), 0, 0, s.Still ? .7 : .2 + .8 * s.Beat(s.Mode == 0 ? 5 : 1.6)); else if (s.Flash > 0) c.Put(Glow(s, 48, 48, s.Graded ? Grade(s) : p.Pet[3]), 0, 0, .6 * s.Flash);
         if (s.Mode != 1)
         {
             bool water = s.Mode == 2, buds = s.Act == Act.Off || s.Act == Act.Seek; float r = water ? 14.5f : 15.5f, y = water ? 23 : 26, down = (water ? 38 : 48) - y, half = Wide(r) / 2; int x = c.P(C - half), top = c.P(y - half); Hue own = s.Act == Act.Pause ? p.To("pale", p.Sky[2], .4) : p; Bitmap one, two; double way; string low = "small" + own.Name;
@@ -500,4 +636,20 @@ class LiliesLook : Look
         using (GraphicsPath p = Box(r, k)) using (SolidBrush b = new SolidBrush(Ink.Fade(c, .1))) using (Pen l = new Pen(c, 1.2f * k)) { g.FillPath(b, p); g.DrawPath(l, p); }
     }
     public override GraphicsPath Button(RectangleF r, float k, bool right) { return Ink.Box(r, 10 * k); }
+}
+
+/// <summary>All that stands behind the ring of a skill check, as one picture. The ring needs a new picture each 30 ms, but what is behind it only now and then.</summary>
+class Backdrop
+{
+    Bitmap picture; int[] row; double at; string key;
+    /// <summary>Puts it there, and says if it still holds. If not, all of it has to be drawn, and then `Keep` takes it.</summary>
+    public bool Put(Canvas c, Rectangle part, double now, string what) { if (picture == null || what != key || picture.Width != part.Width || picture.Height != part.Height || now < at || now - at > .1) return false; c.Put(picture, part.X, part.Y); return true; }
+    public void Keep(Canvas c, Rectangle part, double now, string what)
+    {
+        if (picture == null || picture.Width != part.Width || picture.Height != part.Height) { Drop(); picture = Canvas.New(part.Width, part.Height); row = new int[part.Width]; } at = now; key = what;
+        using (Graphics g = Graphics.FromImage(picture)) c.End(g, new Point(-part.X, -part.Y));
+        // Windows does not say how solid the points are. They all are.
+        BitmapData d = picture.LockBits(new Rectangle(0, 0, part.Width, part.Height), ImageLockMode.ReadWrite, PixelFormat.Format32bppPArgb); for (int y = 0; y < part.Height; y++) { Marshal.Copy(d.Scan0 + y * d.Stride, row, 0, row.Length); for (int x = 0; x < row.Length; x++) row[x] |= 255 << 24; Marshal.Copy(row, 0, d.Scan0 + y * d.Stride, row.Length); } picture.UnlockBits(d);
+    }
+    public void Drop() { if (picture != null) { Canvas.Forget(picture); picture.Dispose(); } picture = null; key = null; }
 }

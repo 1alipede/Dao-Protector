@@ -866,6 +866,7 @@ static class WindowTest
                 if (!runs) return; int ms = (int)w.ElapsedMilliseconds;
                 if (mode == App.Mimic) a.M.See = Turn(1 + ms / 24000, 0, ms % 24000);
                 else if (mode == App.Cultivate) { if (ms / 1000 != seen) { seen = ms / 1000; a.G.See = Gain(a, "+13" + seen % 10 + ".8Sx Qi"); } }
+                else if (mode == App.Fight) { BossStatus s = Foe0(ms / 5000 % 2 == 1 ? BossStage.Check : BossStage.Fight); s.Health = 1 - ms % 60000 / 60000.0; s.Key = 'F'; s.Far = ms % 1500 / 1500.0; a.B.See = s; }
                 else if (ms / 5000 % 2 == 0) { Status s = Some(Step.Ring); s.Closing = 1 - ms % 1500 / 1500.0; a.P.See = s; }
                 else { Status s = Some(Step.Fire); s.Ball = .45 + .2 * Math.Sin(ms / 400.0); s.ZoneTop = .32; s.ZoneBottom = .58; a.P.See = s; }
             }, null, 0, 33))
@@ -2301,5 +2302,52 @@ static class WindowTest
             }
             Ink.Look.Drop();
         }
+    }
+
+    // ---- The boss: every moment of its scene on one sheet, in the theme that was chosen. WindowTest.exe 4 only BossScenes
+
+    static Bitmap BossScene(Scene s)
+    {
+        float k = s.K; Rectangle all = new Rectangle(0, 0, (int)Math.Round(440 * k), (int)Math.Round(App.High * k)); Bitmap b = new Bitmap(all.Width, all.Height, PixelFormat.Format32bppRgb), ground = Canvas.New(all.Width, all.Height);
+        using (Canvas c = new Canvas()) { using (Graphics g = Graphics.FromImage(ground)) { g.Clear(Ink.Back); Ink.Smooth(g); g.ScaleTransform(k, k); Ink.Look.Ground(g, s); } c.Begin(all, k, ground); Ink.Look.Move(c, s); using (Graphics g = Graphics.FromImage(b)) c.End(g); Canvas.Forget(ground); }
+        return b;
+    }
+    static Bitmap BossTiny(Scene s)
+    {
+        float k = s.K; Rectangle all = new Rectangle(0, 0, (int)Math.Round(340 * k), (int)Math.Round(56 * k)); int at = (int)Math.Round(4 * k), d = (int)Math.Round(48 * k); Bitmap b = new Bitmap(all.Width, all.Height, PixelFormat.Format32bppRgb), ground = Canvas.New(all.Width, all.Height);
+        using (Canvas c = new Canvas()) { using (Graphics g = Graphics.FromImage(ground)) { g.Clear(Ink.Back); Ink.Smooth(g); g.ScaleTransform(k, k); Ink.Look.Bar(g, s); } c.Begin(new Rectangle(at, at, d, d), k, ground, new Point(at, at)); Ink.Look.Tiny(c, s); using (Graphics g = Graphics.FromImage(b)) { Art.Put(g, ground, 0, 0); c.End(g, new Point(at, at)); } Canvas.Forget(ground); }
+        return b;
+    }
+    /// <summary>How long one picture of a scene takes, in milliseconds. The quickest of many rows counts, so that another program does not matter. WindowTest.exe 5 only BossCost</summary>
+    static void BossCost()
+    {
+        Ink.Use(theme0); Look l = Ink.Look; Func<int, Act, Scene> of = (mode, act) => new Scene { Mode = mode, K = 1, Act = act, Locked = true, Key = 'F', Color = Ink.Text, Mood = Ink.Foe, Round = 3, Rounds = 1, Macros = 1, Chosen = 0, Small = "" }; Rectangle part = Rectangle.Round(l.Stage); Bitmap ground = Canvas.New(440, App.High);
+        using (Canvas c = new Canvas()) foreach (Scene s in new[] { of(App.Cultivate, Act.Run), of(App.Mimic, Act.Play), of(App.Fight, Act.Fight), of(App.Fight, Act.Check), of(App.Fight, Act.Summon) })
+        {
+            double least = 1e9; int pace = Math.Max(1, l.Pace(s)); for (int row = 0; row < 40; row++) { Stopwatch w = Stopwatch.StartNew(); for (int n = 0; n < 10; n++) { s.Turn = 4 + (row * 10 + n) * pace / 1000.0; s.Swept = .3 + n * .0005; s.Health = .7 - row * .002; s.Level = .7; s.Far = n / 10.0; c.Begin(part, 1, ground); l.Move(c, s); } least = Math.Min(least, w.Elapsed.TotalMilliseconds / 10); }
+            Console.WriteLine("  " + l.Name + ", " + s.Mode + " " + s.Act + ": " + least.ToString("0.00") + " ms for a picture, each " + pace + " ms: " + (100 * least / pace).ToString("0.0") + " %");
+        }
+        Canvas.Forget(ground); Ink.Use(0);
+    }
+    static long Sum(Bitmap b) { long n = 17; for (int y = 0; y < b.Height; y += 2) for (int x = 0; x < b.Width; x += 2) n = unchecked(n * 31 + b.GetPixel(x, y).ToArgb()); return n; }
+    static void BossScenes()
+    {
+        Ink.Use(theme0); Look l = Ink.Look; Func<Act, double, Scene> of = (act, health) => new Scene { Mode = App.Fight, K = 1, Act = act, Health = health, Locked = act == Act.Fight || act == Act.Check, Turn = 4, Key = act == Act.Check ? 'F' : (char)0, Color = Ink.Text, Mood = Ink.Foe };
+        Func<double, bool, double, Scene> check = (far, mash, health) => { Scene s = of(Act.Check, health); s.Far = far; s.Mash = mash; return s; }; Func<Scene, double, Scene> flash = (s, n) => { s.Flash = n; return s; }; Func<Scene, double, Scene> at = (s, n) => { s.Turn = n; return s; }; Func<Scene, Scene> free = s => { s.Locked = false; return s; }, calm = s => { s.Still = true; return s; };
+        Scene[] all = { of(Act.Off, -1), of(Act.Seek, -1), of(Act.Summon, -1), at(of(Act.Summon, -1), 6.5), of(Act.Fight, 1), of(Act.Fight, .62), free(of(Act.Fight, .62)), of(Act.Fight, .3), of(Act.Fight, .12), of(Act.Fight, -1), flash(of(Act.Fight, .5), .8), check(0, false, .62), check(.3, false, .62), check(.6, false, .62), check(1, false, .62), check(0, true, .3), check(.3, true, .3), check(.6, true, .3), check(1, true, .3), flash(of(Act.Done, 0), 1), flash(of(Act.Done, 0), .7), flash(of(Act.Done, 0), .4), of(Act.Done, 0), of(Act.Stop, -1), calm(of(Act.Fight, .62)), calm(check(.6, false, .62)), calm(of(Act.Summon, -1)), calm(of(Act.Done, 0)) };
+        foreach (float k in new[] { 1, 2f })
+        {
+            RectangleF stage = l.Stage; int w = (int)(stage.Width * k), h = (int)(stage.Height * k), row = theme0 == 5 ? 4 : 12, high = h + (int)(62 * k), wide = Math.Max(w, (int)(62 * k)) + 6;
+            using (Bitmap sheet = new Bitmap(wide * row, high * ((all.Length + row - 1) / row))) using (Graphics g = Graphics.FromImage(sheet))
+            {
+                g.Clear(Color.DimGray); for (int n = 0; n < all.Length; n++) { all[n].K = k; int x = n % row * wide, y = n / row * high; using (Bitmap b = BossScene(all[n])) g.DrawImage(b, new Rectangle(x, y, w, h), stage.X * k, stage.Y * k, w, h, GraphicsUnit.Pixel); using (Bitmap b = BossTiny(all[n])) g.DrawImage(b, new Rectangle(x, y + h + 2, (int)(60 * k), (int)(56 * k)), 0, 0, (int)(60 * k), (int)(56 * k), GraphicsUnit.Pixel); }
+                sheet.Save(Path.Combine(dir, "boss" + theme0 + "-" + (int)(100 * k) + ".png"), ImageFormat.Png);
+            }
+            Ink.Drop();
+        }
+        Func<Scene, long> sum = s => { s.K = 1; using (Bitmap b = BossScene(s)) return Sum(b); };
+        foreach (Act act in new[] { Act.Off, Act.Stop, Act.Done }) { Same(l.Pace(of(act, -1)), 0, act + " needs no pictures"); Same(sum(at(of(act, -1), 9)), sum(of(act, -1)), act + " stands still"); }
+        Is(l.Pace(of(Act.Fight, .5)) >= 60 && l.Pace(check(.5, false, .5)) <= 34, "a skill check is quick, the fight is slow"); Same(l.Sky(of(Act.Fight, .5)), l.Sky(check(.5, false, .5)), "the window does not fade when a skill check comes");
+        Is(sum(of(Act.Fight, .6)) != sum(of(Act.Fight, .4)), "its life is seen"); Is(sum(of(Act.Fight, .6)) != sum(free(of(Act.Fight, .6))), "the lock is seen"); Is(sum(check(.3, false, .5)) != sum(check(.6, false, .5)), "how far a skill check is"); Is(sum(check(.3, true, .5)) != sum(check(.6, true, .5)), "how full it is"); using (Bitmap b = new Bitmap(8, 8)) using (Graphics g = Graphics.FromImage(b)) using (Font f = Ink.Font(13.8f)) { float wide = Ink.Wide(g, "Han Bi-Ryeong, Heaven-Defying", f, 0); Is(wide <= l.Words.Width, "the longest name fits: " + wide + " of " + l.Words.Width); } Ink.Use(0);
     }
 }
