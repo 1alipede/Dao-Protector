@@ -187,6 +187,7 @@ class Hidden : App
     public string Copied = "";
     /// <summary>What it would have opened in the browser.</summary>
     public string Opened = "";
+    public Keys[] Hot0() { return keys; }
     public string Keys0() { return HotKey.Name(keys[0]) + " " + HotKey.Name(keys[1]); }
     public string Keys4() { return string.Join(" ", keys.Take(4).Select(HotKey.Name)); }
     /// <summary>The key of the boss, and the four skills.</summary>
@@ -334,7 +335,7 @@ static class WindowTest
             if (args.Length > 2 && args[0] == "theme") { usual = true; ThemePictures(int.Parse(args[1]), int.Parse(args[2])); return bad + errors; }
             if (args.Length > 0 && args[0] == "dots") { WholeDots(); Console.WriteLine(good + " good, " + bad + " bad"); return bad; }
             if (args.Length > 0 && args[0] == "pictures") { foreach (int size in args.Length > 1 ? args.Skip(1).Select(int.Parse) : new[] { 100, 150, 200 }) Pictures(size); Console.WriteLine(good + " good, " + bad + " bad"); return bad + errors; }
-            SettingsSurvive(); Buttons(); Modes(); Badges(); Rows1(); Themes0(); Cultivate(); KeepAwake(); AutoPills(); PillChoices(); Unfolding(); BossMode(); BossWork(); BossTogether(); BossKeys(); BossGrade(); BossSettings(); BossRows(); BossSmall(); BossNames(); BossCards(); BossPost(); InfoSigns(); SignsStay(); StatusCard(); HerbTimer(); PauseButton(); BoostLamps(); ClaimSwitch(); TotalsPage(); Together(); Left(); Alerts(); LinkRow(); Story(); Allowed(); HotKeys(); Rebind(); Macros(); Recorder(); Rounds(); OneAtATime(); LongWait(); StopKeys(); MacroKeys(); MacroSettings(); Settings0(); Performance(); About(); Middles(); SmallShape(); SmallWords(); SmallKeys(); SmallPlace(); SmallFade(); Transitions(); Shelf(); CheckView(); Notes(); Counts(); Hidden.Ghost = true; Minimized(); Parts(); StoryCost(); Cost(); MacroCost(); SmallCost(); PerformanceCost(); Hidden.Ghost = false; Closing(); Covered(); OnlyOne(); Sizes(); Controls();
+            SettingsSurvive(); Buttons(); Modes(); Badges(); Rows1(); Themes0(); Cultivate(); KeepAwake(); AutoPills(); PillChoices(); Unfolding(); TipsPage(); SharedKey(); BossMode(); BossWork(); BossTogether(); BossKeys(); BossGrade(); BossSettings(); BossRows(); BossSmall(); BossNames(); BossCards(); BossPost(); InfoSigns(); SignsStay(); StatusCard(); HerbTimer(); PauseButton(); BoostLamps(); ClaimSwitch(); TotalsPage(); Together(); Left(); Alerts(); LinkRow(); Story(); Allowed(); HotKeys(); Rebind(); Macros(); Recorder(); Rounds(); OneAtATime(); LongWait(); StopKeys(); MacroKeys(); MacroSettings(); Settings0(); Performance(); About(); Middles(); SmallShape(); SmallWords(); SmallKeys(); SmallPlace(); SmallFade(); Transitions(); Shelf(); CheckView(); Notes(); Counts(); Hidden.Ghost = true; Minimized(); Parts(); StoryCost(); Cost(); MacroCost(); SmallCost(); PerformanceCost(); Hidden.Ghost = false; Closing(); Covered(); OnlyOne(); Sizes(); Controls();
             Links(); Cards(); Sending(); Internet(); WholeDots(); PillsInWindow();
             foreach (int size in new[] { 100, 150, 200 }) Pictures(size);
         }
@@ -773,11 +774,11 @@ static class WindowTest
             Same(a.Keys4(), "F6 F7 F8 F9", "the usual keys"); Same(string.Join(" ", a.M.Own.Select(HotKey.Name)), "F6 F7 F8 F9 F2", "the engine knows all of them"); Same(a.Held.Count, 5, "Windows gives them");
             a.Go(App.Cultivate); Hit(a, Keys.F9); Same(Asked(a) + a.mode, "play Farm Loop 1 1" + App.Mimic, "F9 plays and shows it"); Hit(a, Keys.F9); Same(Asked(a), "stop", "and stops"); a.Go(App.Refine); Hit(a, Keys.F8); Same(Asked(a) + a.mode, "record" + App.Mimic, "F8 records and shows it"); Hit(a, Keys.F8); Same(Asked(a), "stop", "and stops");
             Chip(a, 2); Is(a.chips[2].Waiting && a.Note.Contains("Record"), "waits for a key: " + a.Note); Type(a, 2, Keys.F10); Same(a.Keys4(), "F6 F7 F10 F9", "another key"); Same(string.Join(" ", a.M.Own.Select(HotKey.Name)), "F6 F7 F10 F9 F2", "the engine knows it at once"); Is(a.Note.Contains("F10 is now the key"), "says so: " + a.Note); Hit(a, Keys.F10); Same(Asked(a), "record", "it works"); Hit(a, Keys.F10);
-            foreach (Keys k in new[] { Keys.F6, Keys.F7, Keys.F10 }) { Choose(a, 3, k); Is(a.Note.Contains("is already the key for") && a.Keys4() == "F6 F7 F10 F9", "never one key for two things: " + a.Note); } a.Go(App.Refine); Choose(a, 0, Keys.F9); Is(a.Note.Contains("F9 is already the key for Play"), "alchemy cannot take it either: " + a.Note); a.Close();
+            Choose(a, 3, Keys.F10); Is(a.Note.Contains("is already the key for") && a.Keys4() == "F6 F7 F10 F9", "never one key for two things in one part: " + a.Note); a.Go(App.Refine); Choose(a, 0, Keys.F7); Is(a.Note.Contains("F7 is already the key for Check View"), "nor in alchemy: " + a.Note); a.Close();
         }
         using (Hidden a = Open(1, file)) { Same(a.Keys4(), "F6 F7 F10 F9", "all four survive"); Same(string.Join(" ", a.M.Own.Select(HotKey.Name)), "F6 F7 F10 F9 F2", "and the engine gets them"); a.Close(); }
         Hidden.Taken.Add(Keys.F9); using (Hidden a = OpenMacro("Farm Loop")) { Is(a.Note.Contains("F9 is used by another program") && a.chips[3].Taken, "a key that is taken: " + a.Note); a.Go(App.Refine); Is(!a.Note.Contains("F9"), "alchemy does not mind"); a.Close(); } Hidden.Taken.Clear();
-        foreach (string s in new[] { "start key F8|F8 F7 F10 F9", "start key F9\r\ncheck key F8|F9 F8 F10 F7", "record key F9|F6 F7 F9 F10", "record key F6\r\nplay key F6|F6 F7 F8 F9", "record key W\r\nplay key ??|F6 F7 F8 F9", "start key F9\r\ncheck key F9|F6 F7 F8 F9", "play key F8|F6 F7 F10 F8" })
+        foreach (string s in new[] { "start key F8|F8 F7 F10 F9", "start key F9\r\ncheck key F8|F9 F8 F10 F7", "record key F9|F6 F7 F9 F10", "record key F6\r\nplay key F6|F6 F7 F8 F9", "record key W\r\nplay key ??|F6 F7 F8 F9", "start key F9\r\ncheck key F9|F6 F7 F8 F9", "play key F8|F6 F7 F10 F8", "start key F3\r\ncheck key F7\r\nrecord key F8\r\nplay key F3|F3 F7 F8 F3", "start key F3\r\ncheck key F7\r\nrecord key F3\r\nplay key F3|F3 F7 F3 F9" })
         { File.WriteAllText(file, s.Split('|')[0]); Same(string.Join(" ", new Settings(file).Hot.Take(4).Select(HotKey.Name)), s.Split('|')[1], "keys in the file: " + s.Replace("\r\n", ", ")); }
     }
 
@@ -868,7 +869,7 @@ static class WindowTest
         using (Hidden a = OpenBoss())
         {
             Same(a.KeysB(), "F10: E Q None None", "the usual keys"); Same(a.start.Key, "F10", "the button names its key"); a.Go(App.Cultivate); Hit(a, Keys.F10); Is(a.B.On && a.mode == App.Fight, "the key starts it and shows it"); Same(string.Join(" ", a.Held.Values.Where(k => k != Keys.F10 && (k & Keys.KeyCode) == Keys.F10).Select(HotKey.Name)), "Shift+F10 Ctrl+F10 Ctrl+Shift+F10 Alt+F10 Alt+Shift+F10 Ctrl+Alt+F10 Ctrl+Alt+Shift+F10", "also while Shift is held"); Hit(a, Keys.F10 | Keys.Shift); Is(!a.B.On, "and ends it"); Same(a.Held.Count, 5, "the others are given back");
-            Choose(a, 4, Keys.F5); Same(a.KeysB() + " " + a.start.Key, "F5: E Q None None F5", "another key"); Is(a.M.Own.Contains(Keys.F5) && !a.M.Own.Contains(Keys.F10), "a macro never records it"); Choose(a, 4, Keys.F6); Is(a.Note.Contains("F6 is already the key for Alchemy"), "never one key for two things: " + a.Note); Choose(a, 0, Keys.F5); Is(a.Note.Contains("F5 is already the key for Boss"), "the other way around: " + a.Note); a.After(10);
+            Choose(a, 4, Keys.F5); Same(a.KeysB() + " " + a.start.Key, "F5: E Q None None F5", "another key"); Is(a.M.Own.Contains(Keys.F5) && !a.M.Own.Contains(Keys.F10), "a macro never records it"); a.After(10);
 
             a.Go(App.Fight); a.Turn(App.Skills); Action<int, Keys> set = (n, k) => { a.skills[n].PerformClick(); a.Press(k); };
             a.skills[2].PerformClick(); Is(a.skills[2].Waiting && !a.skills[0].Waiting && !a.chips[2].Waiting, "a click waits for a key"); Same(a.Note, "Press the new key for Skill 3. Esc leaves it empty.", "says what to do"); Is(a.skills[2].AccessibleName.Contains("Skill 3"), "to a screen reader too: " + a.skills[2].AccessibleName);
@@ -982,13 +983,48 @@ static class WindowTest
 
     // ---- The settings page and Performance Mode
 
+    /// <summary>The page with the tips: reached from the settings, one page for the app and one for each part, and everything can be read.</summary>
+    static void TipsPage()
+    {
+        foreach (int mode in new[] { App.Cultivate, App.Refine, App.Mimic, App.Fight }) using (Hidden a = OpenMacro("Farm Loop"))
+        {
+            a.Go(mode); a.gear.PerformClick(); Is(a.hints.Visible && !a.Tips, "Tips is on the page of the settings"); a.hints.PerformClick(); Is(a.Tips && a.Setup && a.guide.Visible && !a.hints.Visible && !a.calm.Visible && a.back.Visible, "it opens the tips");
+            Same(a.Topic, mode + 1, "for the part that was open"); Control[] all = a.Controls.Cast<Control>().Where(c => c.Visible).ToArray();
+            foreach (Control c in all) { Is(a.ClientRectangle.Contains(c.Bounds), "is inside the window: " + c.AccessibleName); foreach (Control d in all) if (c != d) Is(!c.Bounds.IntersectsWith(d.Bounds), c.AccessibleName + " does not touch " + d.AccessibleName); }
+            for (int n = 0; n < a.topics.Length; n++) { a.topics[n].PerformClick(); Is(a.Topic == n && a.topics[n].AccessibleName.Contains("open"), "page " + n); foreach (Tip t in Tip.All[n]) Is(a.guide.AccessibilityObject.Value.Contains(t.Text), "is on it: " + t.Head); a.guide.Still = true; a.guide.Roll(99999); Same(a.guide.At, a.guide.Limit, "down to its end"); a.guide.Roll(-99999); Same(a.guide.At, 0f, "and up again"); Is(a.guide.Limit < a.guide.Height * .35, "not much below: " + a.guide.Limit); }
+            a.back.PerformClick(); Is(a.Setup && !a.Tips && a.calm.Visible && !a.guide.Visible, "Back goes to the settings"); a.hints.PerformClick(); PostMessage(a.back.Handle, 0x100, (IntPtr)27, (IntPtr)1); Application.DoEvents(); Is(a.Setup && !a.Tips, "so does Escape"); a.hints.PerformClick(); a.gear.PerformClick(); Is(!a.Setup && !a.Tips && a.start.Visible && a.mode == mode, "the gear closes everything");
+            a.gear.PerformClick(); Is(!a.Tips, "the settings open without them"); a.hints.PerformClick(); Hit(a, Keys.F6); Is(!a.Tips && !a.Setup && a.mode == App.Refine && a.P.On, "a hotkey works"); a.Close();
+        }
+        // Short enough to be read, and the page on GitHub says the same.
+        string page = System.IO.File.ReadAllText(System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "..", "README.md")).Replace("**", ""); foreach (Tip t in Tip.All.SelectMany(x => x)) { Is(t.Head.Length <= 42 && t.Text.Length <= 150, "short: " + t.Head); Is(page.Contains(t.Head) && page.Contains(t.Text), "is on GitHub: " + t.Head); }
+        Same(Tip.All.Length, Tip.Pages.Length, "a page for each");
+    }
+    /// <summary>Alchemy, the macros and the boss can share one key. Then it works for the part that is open, and it always stops what runs.</summary>
+    static void SharedKey()
+    {
+        using (Hidden a = OpenMacro("Farm Loop"))
+        {
+            a.Go(App.Refine); Choose(a, 0, Keys.F3); Choose(a, 3, Keys.F3); Choose(a, 4, Keys.F3); Same(string.Join(" ", a.Hot0().Select(HotKey.Name)), "F3 F7 F8 F3 F3", "one key for three parts"); Is(a.Note.Contains("F3") && a.Note.Contains("open"), "says how it works: " + a.Note);
+            Same(a.Held.Count(h => h.Value == Keys.F3) + " " + a.Held.Count + " " + a.chips.Any(c => c.Taken), "1 3 False", "Windows gives it once"); a.After(10); Hit(a, Keys.F3); a.After(1);
+            Choose(a, 2, Keys.F3); Is(a.Note.Contains("F3 is already the key for Play Macro"), "not twice in one part: " + a.Note); Choose(a, 1, Keys.F3); Is(a.Note.Contains("F3 is already the key for Alchemy"), "nor here: " + a.Note); a.After(10); if (a.P.On) a.start.PerformClick(); Asked(a);
+            Func<string> on = () => (a.P.On ? "alchemy " : "") + (a.M.Now.Mode == MacroMode.Playing ? "macro " : "") + (a.B.On ? "boss " : "") + a.mode;
+            a.Go(App.Refine); Hit(a, Keys.F3); a.After(.1); Same(on(), "alchemy " + App.Refine, "alchemy is open: only alchemy"); Hit(a, Keys.F3); a.After(.1); Same(on(), "" + App.Refine, "and off");
+            a.Go(App.Mimic); Hit(a, Keys.F3); a.After(.1); Same(on(), "macro " + App.Mimic, "the macros are open: only the macro"); Hit(a, Keys.F3); a.After(.1); Same(on(), "" + App.Mimic, "and off");
+            a.Go(App.Fight); Hit(a, Keys.F3); a.After(.1); Same(on(), "boss " + App.Fight, "the boss is open: only the boss"); a.Go(App.Refine); Hit(a, Keys.F3); a.After(.1); Same(on(), "" + App.Fight, "from another part it stops what runs, and starts nothing");
+            a.Go(App.Cultivate); Hit(a, Keys.F3); a.After(.1); Same(on(), "" + App.Cultivate, "cultivation has no key: nothing starts and nothing opens"); Is(a.Note.Contains("F3"), "it says why: " + a.Note); a.After(10);
+            a.Go(App.Cultivate); Hit(a, Keys.F8); a.After(.1); Is(a.M.Now.Mode == MacroMode.Recording && a.mode == App.Mimic, "a key of its own works from everywhere"); Hit(a, Keys.F3); a.After(.1); Is(a.M.Now.Mode == MacroMode.Idle && !a.P.On && !a.B.On, "the shared one ends the recording");
+            Choose(a, 0, Keys.F6); Same(a.Held.Count(h => h.Value == Keys.F3), 1, "the others keep it"); a.After(10); a.Go(App.Fight); Hit(a, Keys.F3); a.After(.1); Is(a.B.On, "and it still works"); Hit(a, Keys.F3); Choose(a, 0, Keys.F3); a.Close();
+        }
+        using (Hidden a = Open(1, file)) { Same(string.Join(" ", a.Hot0().Select(HotKey.Name)), "F3 F7 F8 F3 F3", "it survives"); Same(a.Held.Count(h => h.Value == Keys.F3), 1, "once again"); a.Close(); Same(a.Held.Count, 0, "all are given back"); }
+        Hidden.Taken.Add(Keys.F3); using (Hidden a = Open(1, file)) { a.Go(App.Fight); Is(a.chips[0].Taken && a.chips[4].Taken && a.Note.Contains("F3 is used by another program"), "taken for all: " + a.Note); a.Gear(true); a.Tick(); Is(a.Note.StartsWith("F3 is used"), "said once: " + a.Note); a.Close(); } Hidden.Taken.Clear();
+    }
     static void Settings0()
     {
         foreach (int mode in new[] { App.Cultivate, App.Refine, App.Mimic, App.Fight }) using (Hidden a = OpenMacro("Farm Loop"))
         {
             a.Go(mode); a.gear.PerformClick(); Is(a.Setup, "the gear opens the settings");
             Control[] all = a.Controls.Cast<Control>().Where(c => c.Visible).ToArray(); string names = string.Join(", ", new Control[] { a.back, a.calm, a.chips[0], a.chips[1], a.chips[2], a.chips[3], a.chips[4], a.minutes, a.often, a.record, a.gear }.Where(c => !all.Contains(c)).Select(c => c.AccessibleName));
-            Same(names, "", "everything of the page is there"); Same(all.Count(c => !(c is Info)), 19, "and nothing of the pages below: " + string.Join(", ", all.Select(c => c.AccessibleName)));
+            Same(names, "", "everything of the page is there"); Same(all.Count(c => !(c is Info)), 20, "and nothing of the pages below: " + string.Join(", ", all.Select(c => c.AccessibleName)));
             foreach (Control c in all) { Is(a.ClientRectangle.Contains(c.Bounds), "is inside the window: " + c.AccessibleName); foreach (Control d in all) if (c != d) Is(!c.Bounds.IntersectsWith(d.Bounds), c.AccessibleName + " does not touch " + d.AccessibleName); }
             HashSet<Control> seen = new HashSet<Control>(); Control at = a.back; for (int n = 0; n < 200; n++) { if (at.Visible && !(at is Info) && at != a.title) seen.Add(at); at = a.GetNextControl(at, true) ?? a.GetNextControl(null, true); } Same(seen.Count, all.Count(c => !(c is Info)), "the keyboard reaches everything in the settings");
             a.back.PerformClick(); Is(!a.Setup && a.start.Visible && a.modes[2].Visible && !a.calm.Visible && a.mode == mode, "Back closes them, and the page before is there again");
@@ -2294,6 +2330,7 @@ static class WindowTest
         of("boss-stopped", a => { fight(a, BossStage.Look, null); a.After(.1); a.B.StopItself("No Boss Summon Tickets are left."); });
         of("boss-skills", a => { fight(a, BossStage.Fight, null); a.Turn(App.Skills); }); of("boss-discord", a => { a.link.Text = Link1; fight(a, BossStage.Won, s => { s.Health = -1; s.Kills = 5; s.Last = TimeSpan.FromSeconds(104); s.Text = "Han Bi-Ryeong is defeated."; }); a.Turn(App.Discord); }); of("boss-still", a => fight(a, BossStage.Check, s => { s.Key = '.'; s.Far = .4; s.Text = "Skill check: do not move."; })); of("boss-hard", a => { a.Go(App.Fight); a.burns.Checked = true; a.most.Number = 50; a.grades.Go(-1); }); of("boss-no-link", a => { a.Go(App.Fight); a.Turn(App.Discord); a.every.Number = 50; }); of("boss-done", a => { fight(a, BossStage.Look, null); a.After(.1); a.B.See.Tickets = 5; a.B.StopItself("Done: 5 tickets used."); a.B.See.Finished = true; }); of("boss-key", a => { a.Go(App.Fight); a.Turn(App.Skills); a.skills[2].PerformClick(); });
         of("settings", a => { a.Go(App.Cultivate); a.Gear(true); });
+        for (int i = 0; i < Tip.Pages.Length; i++) { int page = i; of("tips" + page, a => { a.Go(App.Cultivate); a.Gear(true); a.hints.PerformClick(); a.topics[page].PerformClick(); }); }
         of("small-boss", a => { fight(a, BossStage.Fight, null); a.Shrink(true); }); of("small-watch", a => { train(a, body); a.Shrink(true); }); of("small-qi", a => { train(a, qi); a.Shrink(true); for (int i = 0; i < 900; i++) a.After(.033); }); of("small-ring", a => { Play(a); Status s = Some(Step.Ring); s.Closing = .4; a.P.See = s; a.Shrink(true); }); of("small-macro", a => { a.M.With("Farm Loop"); a.Go(App.Mimic); a.start.PerformClick(); a.M.See = Turn(3, 10, 9000); a.Shrink(true); }); of("small-idle", a => { a.Go(App.Cultivate); a.Shrink(true); });
     }
     /// <summary>One moment of a fight, with made-up numbers.</summary>

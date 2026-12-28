@@ -142,9 +142,12 @@ public class Settings
         catch (Exception) { /* Not there yet, or it cannot be read. */ }
         if (Hot[0] == Hot[1]) { Hot[0] = Keys.F6; Hot[1] = Keys.F7; }
         // The keys that the user chose for alchemy stay, and a macro or the boss gets another one than usual.
-        for (int n = 2; n < Hot.Length; n++) if (Hot.Take(n).Where((k, i) => i < 2 || saved[i]).Contains(Hot[n])) saved[n] = false;
+        // Two parts share a key only when the user chose that for both, and one part never has the same key twice.
+        for (int n = 2; n < Hot.Length; n++) if (Hot.Take(n).Where((k, i) => Part(i) == Part(n) ? saved[i] : i < 2 && !saved[i]).Contains(Hot[n])) saved[n] = false;
         for (int n = 2; n < Hot.Length; n++) if (!saved[n]) { Keys[] others = Hot.Where((k, i) => i != n && (i < n || saved[i])).ToArray(); Hot[n] = new[] { n == 2 ? Keys.F8 : n == 3 ? Keys.F9 : Keys.F10, Keys.F10, n == 4 ? Keys.F9 : Keys.F7, n == 4 ? Keys.F8 : Keys.F7, Keys.F7, Keys.F6, Keys.F5 }.First(k => !others.Contains(k)); }
     }
+    /// <summary>The part that a hotkey belongs to: alchemy, macro or boss.</summary>
+    public static int Part(int hot) { return hot < 2 ? 0 : hot < 4 ? 1 : 2; }
     static int Number(string[] all, string line, int least, int most, int usual)
     {
         string s = all.FirstOrDefault(a => a.StartsWith(line)); int n;
@@ -458,9 +461,9 @@ public partial class App : Form, ILively, IGround
         Explain(themes, "Theme", "How the app looks. It works the same in each one.\nThe moon is red while you train Physique and silver while you train Qi. It gets darker while no gain comes, and the brush stroke gets shorter.");
         Hint(check, "Shows for 15 seconds what it sees. It presses nothing.");
         Explain(game, game.Text, "You start each brew. It plays the rings and the fire."); Explain(repeat, repeat.Text, "Refines again until the herbs run out.");
-        Explain(chips[0], "Alchemy", "Starts and stops alchemy. It works in every window.\nTo change the key, click it, then press the new one."); Explain(chips[1], "Check View", "Shows for 15 seconds what alchemy sees. It presses nothing.\nIt works in every window. To change the key, click it, then press the new one.");
-        Explain(chips[2], "Record Macro", "Starts and stops recording a macro. It works in every window.\nTo change the key, click it, then press the new one."); Explain(chips[3], "Play Macro", "Plays the chosen macro, and stops it. It works in every window.\nTo change the key, click it, then press the new one.");
-        Explain(chips[4], "Boss", "Starts and stops the fight. It works in every window.\nTo change the key, click it, then press the new one.");
+        Explain(chips[0], "Alchemy", "Starts and stops alchemy. It works in every window.\nTo change the key, click it, then press the new one. Alchemy, Macro and Boss can share a key: then it works for the one that is open."); Explain(chips[1], "Check View", "Shows for 15 seconds what alchemy sees. It presses nothing.\nIt works in every window. To change the key, click it, then press the new one.");
+        Explain(chips[2], "Record Macro", "Starts and stops recording a macro. It works in every window.\nTo change the key, click it, then press the new one. Alchemy, Macro and Boss can share a key: then it works for the one that is open."); Explain(chips[3], "Play Macro", "Plays the chosen macro, and stops it. It works in every window.\nTo change the key, click it, then press the new one. Alchemy, Macro and Boss can share a key: then it works for the one that is open.");
+        Explain(chips[4], "Boss", "Starts and stops the fight. It works in every window.\nTo change the key, click it, then press the new one. Alchemy, Macro and Boss can share a key: then it works for the one that is open.");
         Explain(link, "Webhook", "The channel that gets the messages.\nIn Discord: Server Settings, Integrations, Webhooks, New Webhook, Copy Webhook URL. Then paste it here.\nKeep it secret: whoever has it can write in that channel.");
         Explain(seconds, "Alert After", "So long without a gain, then the alert goes out. To change it, press Stop first.");
         Explain(minutes, "Anti AFK Clicks Every", "How often Anti AFK right-clicks in the game. Roblox closes it after 20 minutes without any input.");
@@ -514,7 +517,7 @@ public partial class App : Form, ILively, IGround
             chips[n].LostFocus += (s, e) => { if (waiting == n) Ask(-1); };
             chips[n].Pressed = Press;
         }
-        HearBoss0();
+        HearBoss0(); HearTips();
         for (int i = 0; i < tabs.Length; i++) { int n = i; tabs[n].Click += (s, e) => Turn(n); }
         repeat.CheckedChanged += (s, e) => { player.Repeat = settings.Repeat = repeat.Checked; Save(); Tick(); };
         seconds.Moved += () => { settings.Seconds = seconds.Number; Tick(); };
@@ -537,7 +540,7 @@ public partial class App : Form, ILively, IGround
         stats.CheckedChanged += (s, e) => { settings.Stats = stats.Checked; Regular(); testNote = ""; Save(); Tick(); };
         web.Click += (s, e) => Visit(); maker.Click += (s, e) => CopyName(); Hint(web, "Opens the page of the app in your browser."); Hint(maker, "Copies the username " + MakerId + ".");
         shape.Click += (s, e) => Shrink(!Mini); wheel.Click += (s, e) => Go((mode + 1) % modes.Length);
-        gear.Click += (s, e) => Gear(!Setup); back.Click += (s, e) => Gear(false);
+        gear.Click += (s, e) => Gear(!Setup); back.Click += (s, e) => Backward();
         calm.CheckedChanged += (s, e) => { settings.Performance = calm.Checked; if (Still) Clear(); Perform(); Save(); Tick(); };
         themes.Picked += Paint0;
         pin.Click += (s, e) => Pin();
@@ -562,7 +565,7 @@ public partial class App : Form, ILively, IGround
     void Gear0(bool on)
     {
         Leave1(); if (waiting >= 0) Quiet();
-        ActiveControl = null; Setup = gear.Lit = on; gear.Invalidate();
+        ActiveControl = null; Tips = false; Setup = gear.Lit = on; gear.Invalidate();
         ShowPage(); Invalidate(); ActiveControl = on ? (Control)back : start; Tick();
     }
     /// <summary>The user chose another theme. The old one fades away over it.</summary>
@@ -586,7 +589,7 @@ public partial class App : Form, ILively, IGround
     }
     protected override bool ProcessCmdKey(ref Message m, Keys key)
     {
-        if (key == Keys.Escape && Setup) { Gear(false); return true; }
+        if (key == Keys.Escape && Setup) { Backward(); return true; }
         if (key == Keys.Escape && Mini) { Shrink(false); return true; }
         return base.ProcessCmdKey(ref m, key);
     }
@@ -594,7 +597,7 @@ public partial class App : Form, ILively, IGround
     void DecideSetup(double t)
     {
         Note = ""; noteBad = false;
-        if (taken.Contains(true)) { Note = string.Join(" and ", keys.Where((k, i) => taken[i]).Select(HotKey.Name)) + (taken.Count(b => b) == 1 ? " is" : " are") + " used by another program. Choose another key."; noteBad = true; }
+        if (taken.Contains(true)) { Note = string.Join(" and ", keys.Where((k, i) => taken[i]).Distinct().Select(HotKey.Name)) + (keys.Where((k, i) => taken[i]).Distinct().Count() == 1 ? " is" : " are") + " used by another program. Choose another key."; noteBad = true; }
         if (saveTold != "") { Note = saveTold; noteBad = true; }
         if (t < lostAt + 8) { Note = "The browser could not be opened. The page is " + Home.Substring(8); noteBad = true; }
         SayMore(t);
@@ -654,9 +657,10 @@ public partial class App : Form, ILively, IGround
     void ShowPage()
     {
         field = !Linked; if (!field) before = "";
-        foreach (Control c in rows) c.Visible = Setup;
+        foreach (Control c in rows) c.Visible = Setup && (!Tips || c == back);
+        hints.Visible = Setup && !Tips; guide.Visible = Tips; foreach (Control c in topics) c.Visible = Tips;
         bool full = !Setup && !Mini;
-        foreach (Info i in Infos) if (i.Parent == this) i.Visible = Setup ? rows.Contains(i.Of) : full && pages[page].Contains(i.Of) && (i.Of == link || Here(i.Of));
+        foreach (Info i in Infos) if (i.Parent == this) i.Visible = Setup ? !Tips && rows.Contains(i.Of) : full && pages[page].Contains(i.Of) && (i.Of == link || Here(i.Of));
         foreach (Control c in modes) c.Visible = full;
         foreach (Control c in new Control[] { gear, pin, hide }) c.Visible = !Mini;
         // In the small window Record is on the left of Start, and Tab goes from left to right.
@@ -738,6 +742,7 @@ public partial class App : Form, ILively, IGround
         // It works without Discord, but nobody should wait for a message that never comes.
         if (!alarm && Big != "PAUSED" && Note.Length < 60 && AlertGoal == "") Note += "\n" + (settings.Link == "" ? "There is no webhook link, so no alert is sent." : "Alerts are switched off, so no alert is sent.");
         if (testNote != "" && page != Discord) { Note = testNote; noteBad = testBad; }
+        if (t < keyUntil) { Note = keyNote; noteBad = keyBad; }
     }
     internal string[] WatchFacts()
     {
@@ -1121,18 +1126,19 @@ public partial class App : Form, ILively, IGround
         if (waiting < 0 || code == Keys.ControlKey || code == Keys.ShiftKey || code == Keys.Menu || code == Keys.LWin || code == Keys.RWin) return;
         if (waiting >= Hots) { PressSkill(k); return; }
         int[] runs = spareFor; Spare(new int[0]);         // one of these may be the new key
-        int n = waiting, id = ++lastId, other = Array.IndexOf(keys, k); string stays = " " + HotKey.Name(keys[n]) + " stays.";
+        int n = waiting, id = ++lastId, other = Enumerable.Range(0, Hots).Where(i => i != n && keys[i] == k && Settings.Part(i) == Settings.Part(n)).DefaultIfEmpty(-1).First(), share = Enumerable.Range(0, Hots).Where(i => i != n && keys[i] == k && !taken[i]).DefaultIfEmpty(-1).First(); string stays = " " + HotKey.Name(keys[n]) + " stays.";
         waiting = -1; keyBad = false;
-        string no = HotKey.Refuse(k) ?? (other >= 0 && other != n ? HotKey.Name(k) + " is already the key for " + KeyWords[other] + "." : null);
+        string no = HotKey.Refuse(k) ?? (other >= 0 ? HotKey.Name(k) + " is already the key for " + KeyWords[other] + "." : null);
         if (code == Keys.Escape || k == keys[n] && !taken[n]) keyNote = stays.Trim();
         else if (no != null) { keyNote = no + stays; keyBad = true; }
-        else if (!TakeKey(id, k)) { keyNote = HotKey.Name(k) + " is used by another program." + stays; keyBad = true; Put("Error", keyNote, LogKind.Error); }
+        else if (share < 0 && !TakeKey(id, k)) { keyNote = HotKey.Name(k) + " is used by another program." + stays; keyBad = true; Put("Error", keyNote, LogKind.Error); }
         else
         {
             // The new key is safe, so the old one can go.
-            if (!taken[n]) DropKey(ids[n]);
-            ids[n] = id; keys[n] = k; taken[n] = false; fresh = n; macro.Own = keys.ToArray();
-            keyNote = HotKey.Name(k) + " is now the key for " + KeyWords[n] + ".";
+            if (!taken[n] && ids.Count(i => i == ids[n]) == 1) DropKey(ids[n]);
+            keys[n] = k; for (int i = 0; i < Hots; i++) if (keys[i] == k) { ids[i] = share < 0 ? id : ids[share]; taken[i] = false; }
+            fresh = n; macro.Own = keys.ToArray();
+            keyNote = HotKey.Name(k) + (keys.Count(q => q == k) == 1 ? " is now the key for " + KeyWords[n] + "." : " is now a key for " + KeyWords[n] + " too. It works for the part that is open.");
             if (!Save()) { said = ""; keyBad = true; keyNote += " It could not be saved, so it is gone after closing."; }
         }
         Spare(runs);
@@ -1238,7 +1244,7 @@ public partial class App : Form, ILively, IGround
         if (mode == Cultivate && page == Sums && !Setup && !Mini) week.Set(watcher.Days);
         if (seconds.Enabled == watcher.On) seconds.Enabled = !watcher.On;
         foreach (TabButton b in tabs) b.Glow = accent;
-        trial.Glow = change.Glow = pin.Glow = gear.Glow = back.Glow = shape.Glow = accent;
+        trial.Glow = change.Glow = pin.Glow = gear.Glow = back.Glow = hints.Glow = shape.Glow = accent;
         if (copy.Enabled != story.Lines.Count > 0) copy.Enabled = story.Lines.Count > 0;
         alerts.Glow = cards.Glow = stats.Glow = herbs.Glow = claim.Glow = daily.Glow = pause.Glow = feed.Glow = afk.Glow = seconds.Glow = accent;
         foreach (Option o in wishes.Concat(needs)) { o.Glow = accent; o.Quiet = !feed.Checked; }
@@ -1387,12 +1393,24 @@ public partial class App : Form, ILively, IGround
         try { int round = 2; DwmSetWindowAttribute(Handle, 33, ref round, 4); } catch (Exception) { }
         Edge();
         macro.Own = keys.ToArray();
-        for (int n = 0; n < Hots; n++) if (taken[n] = !TakeKey(ids[n] = ++lastId, keys[n])) Put("Error", HotKey.Name(keys[n]) + " is used by another program.", LogKind.Error);
+        for (int n = 0; n < Hots; n++)
+        {
+            int first = Array.IndexOf(keys, keys[n]); if (first < n) { ids[n] = ids[first]; taken[n] = taken[first]; continue; }
+            if (taken[n] = !TakeKey(ids[n] = ++lastId, keys[n])) Put("Error", HotKey.Name(keys[n]) + " is used by another program.", LogKind.Error);
+        }
         ShowKeys();
     }
     /// <summary>On Windows 11 the thin line follows the round corners, but only when Windows draws it. The large window keeps the usual one.</summary>
     void Edge() { if (IsHandleCreated) try { int color = Mini ? ColorTranslator.ToWin32(Ink.Line) : -1; DwmSetWindowAttribute(Handle, 34, ref color, 4); } catch (Exception) { } }
-    protected override void OnHandleDestroyed(EventArgs e) { Spare(new int[0]); for (int n = 0; n < Hots; n++) if (!taken[n]) DropKey(ids[n]); base.OnHandleDestroyed(e); }
+    protected override void OnHandleDestroyed(EventArgs e) { Spare(new int[0]); foreach (int id in ids.Where((i, n) => !taken[n]).Distinct().ToArray()) DropKey(id); base.OnHandleDestroyed(e); }
+    /// <summary>What this key does now. A key that belongs to more than one part ends what runs, or else it works for the part that is open. -1: nothing.</summary>
+    int Whose(int n)
+    {
+        int[] all = Enumerable.Range(0, Hots).Where(i => keys[i] == keys[n]).ToArray(); if (all.Length < 2) return n;
+        int runs = macro.Now.Mode != MacroMode.Idle ? 1 : player.On ? 0 : boss.On ? 2 : -1;
+        foreach (int part in new[] { runs, mode - 1 }) foreach (int i in all) if (Settings.Part(i) == part) return part != 1 || part != runs ? i : macro.Now.Mode == MacroMode.Recording ? 2 : 3;
+        keyNote = HotKey.Name(keys[n]) + " works for " + string.Join(" and ", all.Select(i => new[] { "Alchemy", "Macro", "Boss" }[Settings.Part(i)])) + ". Open one of them first."; keyBad = false; keyUntil = Seconds() + 6; Tick(); return -1;
+    }
     /// <summary>A hotkey in every program. 0x4000: only once while it is held down.</summary>
     internal virtual bool TakeKey(int id, Keys key)
     {
@@ -1412,8 +1430,9 @@ public partial class App : Form, ILively, IGround
                 foreach (int i in spareFor) if (n < 0 && (keys[i] & Keys.KeyCode) == (more & Keys.KeyCode)) n = i;
             }
             // While a chip waits, a hotkey is only a key. And the press that chose a key does not count as its first use.
-            if (n < 0 || waiting < 0 && fresh == n) return;
+            if (n < 0 || waiting < 0 && fresh >= 0 && keys[fresh] == keys[n]) return;
             if (waiting >= 0) { Press(keys[n]); return; }
+            n = Whose(n); if (n < 0) return;
             Go(n < 2 ? Refine : n < 4 ? Mimic : Fight);                  // each key shows what it belongs to
             if (n == 0) StartStop(); else if (n == 1) Check(); else if (n == 2) Tape(); else if (n == 3) PlayStop(); else BossStop();
             return;
@@ -1436,7 +1455,7 @@ public partial class App : Form, ILively, IGround
         base.OnMouseDown(e);
     }
     /// <summary>The wheel turns the log or the list of the macros, wherever the mouse is on its page.</summary>
-    protected override void OnMouseWheel(MouseEventArgs e) { if (Setup || Mini) { base.OnMouseWheel(e); return; } if (page == Logbook) story.Wheel(e.Delta); if (page == Shelf) { Leave1(); shelf.Wheel(e.Delta); } base.OnMouseWheel(e); }
+    protected override void OnMouseWheel(MouseEventArgs e) { if (Tips) { guide.Wheel(e.Delta); return; } if (Setup || Mini) { base.OnMouseWheel(e); return; } if (page == Logbook) story.Wheel(e.Delta); if (page == Shelf) { Leave1(); shelf.Wheel(e.Delta); } base.OnMouseWheel(e); }
     protected override void OnFormClosed(FormClosedEventArgs e) { Leave0(); base.OnFormClosed(e); }
     protected override void Dispose(bool all)
     {

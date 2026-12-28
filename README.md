@@ -2,13 +2,13 @@
 
 <img src="docs/banner.png" alt="Dao Protector" width="100%">
 
-**Stands guard while you play Tale of Cultivation: it watches your training, plays the alchemy minigame, and repeats what you record.**
+**Stands guard while you play Tale of Cultivation: it watches your training, plays the alchemy minigame, fights a boss, and repeats what you record.**
 
 ![Windows](https://img.shields.io/badge/Windows-11-C8402C?style=flat-square&labelColor=0A0808)
 ![C#](https://img.shields.io/badge/C%23-.NET%20Framework%204-D9A441?style=flat-square&labelColor=0A0808)
 ![Dependencies](https://img.shields.io/badge/dependencies-none-F2E8D8?style=flat-square&labelColor=0A0808)
 
-[**Download 1.1.0**](https://github.com/1alipede/Dao-Protector/releases/latest) · [**Try 1.3.0 Beta**](https://github.com/1alipede/Dao-Protector/releases/tag/v1.3.0-beta) · [Quick Start](#quick-start) · [Themes](#themes) · [Cultivation](#cultivation) · [Alchemy](#alchemy) · [Macro](#macro) · [Boss](#boss) · [Working Together](#working-together) · [Discord](#discord) · [Frame Rate and Ping](#frame-rate-and-ping) · [Privacy](#privacy-and-safety) · [Fonts](#fonts) · [Build](#build-from-source)
+[**Download 1.4.0**](https://github.com/1alipede/Dao-Protector/releases/latest) · [Quick Start](#quick-start) · [Themes](#themes) · [Cultivation](#cultivation) · [Alchemy](#alchemy) · [Macro](#macro) · [Boss](#boss) · [Tips](#tips-and-fixes) · [Working Together](#working-together) · [Discord](#discord) · [Frame Rate and Ping](#frame-rate-and-ping) · [Privacy](#privacy-and-safety) · [Fonts](#fonts) · [Build](#build-from-source)
 
 <img src="docs/preview.webp" alt="The window in each of its six themes" width="352">
 
@@ -22,9 +22,9 @@ A **Dao Protector** (护道者) is the one who stands guard while someone else c
 > Roblox or the game may not allow macros or automatic clicking. Check the rules first. You use this at your own risk.
 
 > [!IMPORTANT]
-> **1.3.0 is a beta, and this page describes it.** Alchemy still needs work: on the fast rings of high grades, a ring can come out Good instead of Perfect. Make a cheap pill first, and keep good herbs for later.
+> **Alchemy still needs work.** On the fast rings of high grades, a ring can come out Good instead of Perfect. Make a cheap pill first, and keep good herbs for later.
 >
-> Only the beta has the themes, Claim Rewards, Totals, Pause, Status Card, Auto Pills, Herb Timer, Back to Training and the small **i** signs. For the regular version, take [1.1.0](https://github.com/1alipede/Dao-Protector/releases/latest).
+> **Bosses:** made for Han Bi-Ryeong, the Dawn Sky. With other bosses the app uses your skills and keeps the lock, but it does not know their skill checks or the way to their tickets.
 
 ## Features
 
@@ -69,7 +69,8 @@ A **Dao Protector** (护道者) is the one who stands guard while someone else c
 
 | | |
 |---|---|
-| **Fight** | Presses your skills again and again, and keeps the camera locked on the boss |
+| **Enter** | Goes in at the gate, on the difficulty you choose |
+| **Fight** | Presses your skills again and again, keeps the camera locked on the boss, and clicks **Skip** |
 | **Skill checks** | Presses the key that the game asks for, once or many times |
 | **Tickets** | Can call the next boss with your Boss Summon Tickets, at most as many as you allow |
 | **Boss Cards** | A Discord card after every so many bosses, with your tickets and your pity |
@@ -84,17 +85,19 @@ A **Dao Protector** (护道者) is the one who stands guard while someone else c
 | **Six themes** | Each with its own scene, letters, colors, buttons and icon |
 | **Living icon** | Shows on the taskbar whether everything runs |
 | **Stay on top** | Pins the window above all others |
+| **Tips** | What to do for each part, and what helps when something does not work |
 
 ## Quick Start
 
 > [!IMPORTANT]
 > Close Cultivation Watcher and Cauldron Keeper first. If one of them runs next to this app, you get double alerts and double key presses.
 
-1. Download [**1.1.0**](https://github.com/1alipede/Dao-Protector/releases/latest) or [**1.3.0 Beta**](https://github.com/1alipede/Dao-Protector/releases/tag/v1.3.0-beta) and put it in a folder of its own. There is nothing to install.
+1. Download [**Dao Protector 1.4.0**](https://github.com/1alipede/Dao-Protector/releases/latest) and put it in a folder of its own. There is nothing to install.
 2. For messages on your phone, [create a webhook](#create-a-webhook) in Discord and paste its link into **Webhook** on the **Discord** page. To be pinged, also enter [your Discord ID](#get-your-discord-id) into **ID to Ping**.
 3. **To watch your training:** start Roblox and begin to train. Choose **Cultivation** at the top of the app and press **Start**.
 4. **To brew:** go to the cauldron. Choose **Alchemy** at the top of the app, then **Minigame Only** or **Repeat**. Press **F6** or **Start**, then start the brew in the game. Press **F6** again to stop.
 5. **To record a macro:** choose **Macro** at the top of the app and press **F8**. Do in Roblox what you want to repeat, and press **F8** again. **F9** plays it.
+6. **To fight a boss:** go to the gate of Han Bi-Ryeong, or into the arena. Choose **Boss** at the top of the app and press **F10**. See [Boss](#boss).
 
 > [!TIP]
 > Make one cheap pill first. That shows you whether the app works on your PC. Better pills have faster rings and are harder to time. See [Frame Rate and Ping](#frame-rate-and-ping).
@@ -118,14 +121,14 @@ Open the gear and click one of the six small signs at **Theme**. The window fade
 
 Each theme tells the same in its own way. For Cultivation it is warm for Physique and cold for Qi. After a gain it is full, and it drains until the alert goes out.
 
-| Theme | For Cultivation | For Alchemy | For Macro |
-|---|---|---|---|
-| **Moon** | The moon wanes, and goes dark when you stopped | A golden moon, with the closing ring and the fire in it | A black sun, whose edge fills with light |
-| **Ink** | A circle of ink that gets shorter | The closing ring and the fire, painted | The circle is painted again as the rounds go on |
-| **Blade** | A sword slides back into its scabbard | A blade in the forge | A sword, and a second one that follows it |
-| **Incense** | A stick of incense burns down | A cauldron with a tall flame | A hanging coil burns once in each round |
-| **Talisman** | A paper talisman burns up from below | Red papers, with the closing ring and the fire | One white paper for each round |
-| **Lilies** | Spider lilies drop their petals one by one | One golden lily, with the closing ring and the fire | Lilies open over dark water, round by round |
+| Theme | For Cultivation | For Alchemy | For Macro | For Boss |
+|---|---|---|---|---|
+| **Moon** | The moon wanes, and goes dark when you stopped | A golden moon, with the closing ring and the fire in it | A black sun, whose edge fills with light | A dark giant before a violet moon. The moon wanes with its life |
+| **Ink** | A circle of ink that gets shorter | The closing ring and the fire, painted | The circle is painted again as the rounds go on | A horned circle of ink. It gets shorter with its life |
+| **Blade** | A sword slides back into its scabbard | A blade in the forge | A sword, and a second one that follows it | A great dark sword against yours. It cracks and goes out |
+| **Incense** | A stick of incense burns down | A cauldron with a tall flame | A hanging coil burns once in each round | A demon of smoke, thinner with less life |
+| **Talisman** | A paper talisman burns up from below | Red papers, with the closing ring and the fire | One white paper for each round | A demon mask on a seal that burns up |
+| **Lilies** | Spider lilies drop their petals one by one | One golden lily, with the closing ring and the fire | Lilies open over dark water, round by round | A dark swordsman among black lilies that lose their petals |
 
 | <img src="src/theme/icon-moon-256.png" width="72" alt="Icon of Moon"> | <img src="src/theme/icon-ink-256.png" width="72" alt="Icon of Ink"> | <img src="src/theme/icon-blade-256.png" width="72" alt="Icon of Blade"> | <img src="src/theme/icon-incense-256.png" width="72" alt="Icon of Incense"> | <img src="src/theme/icon-talisman-256.png" width="72" alt="Icon of Talisman"> | <img src="src/theme/icon-lilies-256.png" width="72" alt="Icon of Lilies"> |
 |:---:|:---:|:---:|:---:|:---:|:---:|
@@ -153,7 +156,7 @@ The gear next to the pin opens the settings:
 - **Status Card Every** sets the time between two status cards.
 - **Pause For** sets how long a pause lasts.
 - **Log** switches the log of alchemy and the boss on or off.
-- **Keys** holds the hotkeys of all parts. **Change** next to a key lets you choose another one.
+- **Keys** holds the hotkeys of all parts. **Change** next to a key lets you choose another one. Alchemy, Macro and Boss can also share one key: then it works only for the part that is open, and it always stops what runs.
 - **About** shows the version, opens this page on GitHub, and copies my Discord username.
 
 ## Cultivation
@@ -391,6 +394,10 @@ A macro repeats what you did in Roblox: the same keys and clicks, with the same 
 
 ## Boss
 
+<img src="docs/boss.png" alt="A boss fight in all six themes" width="100%">
+
+<sub>Example numbers.</sub>
+
 Go to the gate of a boss in the game, choose **Boss** at the top of the app and press **F10** or **Start**. The large word shows how much life the boss has, and during a skill check the key. Press **F10** again to stop.
 
 - **Difficulty** is chosen at the gate, before the app goes in. The game keeps it, also for tickets. Inside of the arena it cannot be changed. **As in the Game** leaves it alone.
@@ -399,6 +406,105 @@ Go to the gate of a boss in the game, choose **Boss** at the top of the app and 
 - **Skills** holds up to four keys that are pressed again and again during a fight, at first **E** and **Q**. Click one, then press a letter or a number. **Backspace** leaves its place empty. W, A, S, D, Space and F cannot be chosen, because the game needs them.
 - **Boss Cards**, on the **Discord** page, sends a card after every so many bosses and one more at the end. It holds the bosses you defeated, the tickets, the time and the pity from the Bestiary. **Card Every** sets how many bosses lie between two cards, from 1 to 50.
 - **Reset** sets the kills and the skill checks in the window back to zero.
+- **The window moves aside.** When it lies on the middle of the game, it slides to the edge at **Start**, because the camera has to turn there.
+- **One skill check says "Don't move".** The app presses nothing then.
+
+<img src="docs/bosscard.png" alt="The Discord card about five bosses" width="440">
+
+<sub>Example numbers.</sub>
+
+It was tried in the real game with Han Bi-Ryeong only.
+
+## Tips and Fixes
+
+The same tips are in the app: open the gear and press **Tips**.
+
+### Tips for the Whole App
+
+**Use it right**
+
+- **Rest the mouse on the small i.** It tells what each function does.
+- **Keep Roblox open, not minimized.** While you train it may lie behind other windows. The app cannot see a minimized game.
+- **Use UI Scale 100% in the game.** From 80% to 120% works too, but 100% is the safest.
+
+**If something does not work**
+
+| What happens | What helps |
+|---|---|
+| **The app reads nothing** | Windows needs English for that. Add it under Settings > Time & language > Language. |
+| **Everything comes twice** | Close Cultivation Watcher and Cauldron Keeper. This app does their work. |
+| **No message in Discord** | Press Send a Test on a Discord page. If it fails, copy the webhook link again. |
+| **A key does nothing** | Another program may use it, so choose another one. A key that parts share works only for the part that is open. |
+| **The PC gets slow** | Turn on Performance Mode in the settings. |
+
+### Tips for Cultivation
+
+**Use it right**
+
+- **Zoom in.** You should be able to read the gains yourself. From far away the app misses many.
+- **Keep Qi and Physique in your toolbar.** When your training stops, Anti AFK presses the one that you trained last.
+- **Leave the mouse alone.** Pills, herbs, rewards and cards begin only while you do not play. They stop when you move the mouse.
+- **Press Pause when you want to play.** Walking pauses it too. After that it goes back to your training if Anti AFK is on.
+
+**If something does not work**
+
+| What happens | What helps |
+|---|---|
+| **Alerts while you train** | Zoom in and close the menus of the game, or choose a longer time at Alert After. |
+| **Auto Pills takes nothing** | Read what stands beside its switch. It needs Supreme pills in your Medicine Pouch, and under Wait for Boosts only boosts that you really get. |
+| **The boosts cannot be read** | The game has a button for its list only while you have more than five. |
+
+### Tips for Alchemy
+
+**Use it right**
+
+- **Press Start first, then begin the pill.** Keep Roblox in front until the pill is done. A ring that closes while you are in another window is a Miss.
+- **Make a cheap pill first.** The app learns your timing from the first rings, and keeps it until you close it.
+- **Keep the game at an even 60 FPS.** Close heavy programs. A freeze right before a ring closes can cost it.
+- **Keep the circle free.** No other window may lie on the rings, the fire bar or the result.
+
+**If something does not work**
+
+| What happens | What helps |
+|---|---|
+| **It does not see the brew** | Press Check View while the minigame is open, and use UI Scale 100%. |
+| **Rings come out Good** | That is normal for the first ones and for high grades. Even frames and a stable connection help. |
+| **Repeat stops by itself** | You are out of herbs, or your inventory is full. |
+
+### Tips for Macro
+
+**Use it right**
+
+- **Start from the same place.** Use the same camera, zoom and window size as in the recording. A macro does not see the game.
+- **Take your time while you record.** Wait a moment after each click, so that a menu that opens slowly does no harm.
+- **Play it once before you repeat it.** Then you see at once whether it hits everything.
+- **Type no password while you record.** Everything that you type in Roblox is recorded, also in its chat.
+
+**If something does not work**
+
+| What happens | What helps |
+|---|---|
+| **It clicks beside the button** | Make the game as large as it was, or record again. |
+| **It only waits** | Roblox must be in front, and nothing may cover the place of the next click. |
+| **Clicks are missing** | Some touchpads cannot be recorded. Use a mouse. |
+
+### Tips for Boss
+
+**Use it right**
+
+- **Start at the gate or in the arena.** It goes in by itself. The way to the ticket is known only for Han Bi-Ryeong.
+- **Choose your skills.** Put the keys of your attacks on the page Skills. They are pressed all the time.
+- **Take a difficulty that you can win.** The app attacks and plays the skill checks, but it does not dodge.
+- **Look at Tickets at Most.** It burns real Boss Summon Tickets, but never more than that after each Start.
+- **Hands off while it fights.** It needs your mouse and keys. Keep Roblox in front, and do not leave the chat open for typing.
+
+**If something does not work**
+
+| What happens | What helps |
+|---|---|
+| **It cannot find the ticket** | Nothing may cover the middle of the game. Or walk to the ticket yourself and press Start. |
+| **The pity could not be read** | Do not touch the mouse while the Bestiary is open, and use UI Scale 100%. |
+| **Another boss** | The app uses your skills, the lock and Skip there, but it does not know its skill checks. |
 
 ## Working Together
 

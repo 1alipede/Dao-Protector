@@ -172,6 +172,14 @@ def macro():
     save(beside([rounded(shot(0, n).resize((660, 1107), Image.LANCZOS), 16) for n in ("macro", "settings")], 2, 24), "macro.png", optimize=True)
 
 
+def boss():
+    save(beside([rounded(shot(n, "boss-fight").resize((400, 671), Image.LANCZOS), 10) for n in range(len(LOOKS))], 6, 16), "boss.png", optimize=True)
+
+
+def bosscard():
+    page("bosscard.png", [("AFTER FIVE BOSSES", "card-boss", "2:36 PM")], 1)
+
+
 def small():
     save(beside([rounded(shot(t, n), 12) for t, n in ((0, "small-watch"), (2, "small-ring"), (4, "small-macro"))], 1, 16), "small.png", optimize=True)
 
@@ -343,6 +351,6 @@ def pills():
 
 
 if __name__ == "__main__":
-    every = {"banner": banner, "preview": preview, "themes": themes, "log": log, "pages": pages, "pillpage": pillpage, "macro": macro, "small": small, "alerts": alerts, "cards": cards, "pills": pills}
+    every = {"banner": banner, "preview": preview, "themes": themes, "log": log, "pages": pages, "pillpage": pillpage, "macro": macro, "small": small, "boss": boss, "bosscard": bosscard, "alerts": alerts, "cards": cards, "pills": pills}
     for name in sys.argv[1:] or every:
         every[name]()

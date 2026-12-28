@@ -73,7 +73,7 @@ public partial class App
         picker.Bounds = Area(22, 540 + D, 396, 36); rounds.Bounds = Area(22, 608 + D, 190, 36); speed.Bounds = Area(228, 608 + D, 190, 36);
         Named(true); Letters(title, 13.5f * k);
         shelf.Bounds = Area(22, 532 + D, 396, 104); rename.Bounds = Area(22, 643 + D, 96, 26); remove.Bounds = Area(322, 643 + D, 96, 26);
-        LayBoss();
+        LayBoss(); LayTips();
         Signs();
         start.Bounds = Area(Ink.Look.Start); check.Bounds = trial.Bounds = rec.Bounds = pause.Bounds = reset.Bounds = Area(Ink.Look.Second);
     }
@@ -134,7 +134,7 @@ public partial class App
     Bitmap Ground()
     {
         if (sky == "") sky = Sky;
-        string which = (Mini ? "bar" : Setup ? "setup" : mode.ToString()) + (Setup ? "" : sky); Bitmap b; if (grounds.TryGetValue(which, out b)) return b;
+        string which = (Mini ? "bar" : Tips ? "tips" : Setup ? "setup" : mode.ToString()) + (Setup ? "" : sky); Bitmap b; if (grounds.TryGetValue(which, out b)) return b;
         if (grounds.Count > 5) Clean();
         b = Canvas.New(ClientSize.Width, ClientSize.Height); Look l = Ink.Look;
         using (Graphics g = Graphics.FromImage(b))
@@ -154,7 +154,8 @@ public partial class App
     static readonly string[] Heads = { "General", "Cultivation", "Keys", "About" };
     void SetupGround(Graphics g)
     {
-        using (Font f = Ink.Font(20)) Ink.Spaced(g, "Settings", f, Ink.Text, W / 2, Ink.Middle(f, 61), 0, .5f);
+        using (Font f = Ink.Font(20)) Ink.Spaced(g, Tips ? "Tips" : "Settings", f, Ink.Text, W / 2, Ink.Middle(f, 61), 0, .5f);
+        if (Tips) return;
         Color[] of = { Ink.Dim, Ink.Cult, Ink.Dim, Ink.Dim };
         for (int n = 0; n < FirstRows.Length; n++) using (Font f = Ink.Font(12.5f)) Ink.Spaced(g, Heads[n], f, of[n], 22, Ink.Middle(f, Rows[FirstRows[n]] - 30), 0, 0);
         using (Font f = Ink.Font(12)) Ink.Spaced(g, Release, f, Ink.Dim, W - 22, Ink.Middle(f, Rows[11] - 30), 0, 1);
@@ -176,7 +177,7 @@ public partial class App
         g.CompositingMode = CompositingMode.SourceOver;
         Ink.Smooth(g); g.ScaleTransform(k, k);
         if (Mini) { BarText(g); return; }
-        if (Setup) { if (clip.IntersectsWith(SayArea)) DrawNote(g, new RectangleF(22, 678, 396, 40)); return; }
+        if (Setup) { if (!Tips && clip.IntersectsWith(SayArea)) DrawNote(g, new RectangleF(22, 678, 396, 40)); return; }
         bool moved = clip.IntersectsWith(RingArea), apart = !RingArea.Contains(WordArea);
         if (moved || apart && clip.IntersectsWith(WordArea))
         {

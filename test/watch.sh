@@ -3,7 +3,7 @@ cd "$(dirname "$0")/.." || exit 1
 d=$(mktemp -d test/watch.XXXXXX) || exit 1
 # A pretend game that is still open keeps its file. It closes by itself.
 trap 'for n in $(seq 60); do rm -rf "$d" 2>/dev/null; [ -e "$d" ] || break; sleep 1; done' EXIT
-powershell -NoProfile -ExecutionPolicy Bypass -File build.ps1 -Main WatchTest -Out "$d/WatchTest.exe" -Add test/WatchTest.cs -Skip "${SKIP:-Window.cs,Window.Boss.cs,Window.Draw.cs,Window.Small.cs,Main.cs}" || exit 1
+powershell -NoProfile -ExecutionPolicy Bypass -File build.ps1 -Main WatchTest -Out "$d/WatchTest.exe" -Add test/WatchTest.cs -Skip "${SKIP:-Window.cs,Window.Boss.cs,Window.Tips.cs,Window.Draw.cs,Window.Small.cs,Main.cs}" || exit 1
 # Of those that need the whole processor, no more at once than it has cores, less two.
 most=$(($(nproc) - 2)); [ $most -ge 3 ] || most=3
 bad=0; pids=(); first=(); parts=(links alchemy lost opens brews minimized whole late refused broken returns rests prizes sweeps stays leaves cards feeds plans "" visit water snow toolbar trips trips100 trips65 trips80 trips130 covered80 covered100 covered130 sent tidy tidypouch gardens pauses studies pouch pouchstops pouchmany pouchempty pouchweak pouchsure pouchfog pouchfoglower pouchother pouchlower pouchsleep pouchboosts pouchfortune pouchblind1 pouchblind2 pouchblind3 pouchblind4 pouchblind5 pouchblind6 pouchblind7 pouchblind8 pouch100 pouch65 pouch80 pouch110 pouch125 pouch130 pouch150 scale60 scale70 scale80 scale90 scale110 scale120); [ $# = 0 ] || parts=("$@")
