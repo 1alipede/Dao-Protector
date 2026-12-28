@@ -168,7 +168,7 @@ public partial class App
         else if (s.Stage == BossStage.Walk) Say("WALKING", "TO THE TICKET", s.Text);
         else if (s.Stage == BossStage.Summon) Say("CALLING", "TICKET " + Math.Min(before0 + 1, boss.Wishes.Most) + " OF " + boss.Wishes.Most, s.Text);
         else if (s.Stage == BossStage.Scene) Say("WATCHING", "A SCENE OF THE GAME", s.Text);
-        else if (s.Stage == BossStage.Check) Say(s.Key == 0 ? "CHECK" : s.Key.ToString(), s.Key == '?' ? "TRYING F AND E" : s.Mash ? "SPAM IT" : "PRESS IT", s.Text);
+        else if (s.Stage == BossStage.Check) Say(s.Key == 0 ? "CHECK" : s.Key == '.' ? "..." : s.Key.ToString(), s.Key == '.' ? "DO NOT MOVE" : s.Key == '?' ? "TRYING F AND E" : s.Mash ? "SPAM IT" : "PRESS IT", s.Text);
         else if (s.Stage == BossStage.Fight) Say(s.Health < 0 ? "FIGHTING" : Life(s.Health), FoeName + (s.Grade == "" ? "" : ", " + s.Grade), s.Text);
         else if (s.Stage == BossStage.Won) Say("WON", s.Last > TimeSpan.Zero ? "IN " + Clock(s.Last) : "THE BOSS IS DEFEATED", s.Text);
         else Say("WAITING", "FOR THE BOSS", s.Text);

@@ -41,11 +41,6 @@ class Scene
     public double Health = -1; public bool Locked;
     /// <summary>A skill check: its key, if the key is pressed many times, and how far it is. 0 it just came, 1 it is full or closed.</summary>
     public char Key; public bool Mash; public double Far;
-    /// <summary>The same moment as if a macro ran, for a theme that has no scene of its own for the boss. A fight is a round that is over when the boss has no life left.</summary>
-    public Scene AsMacro()
-    {
-        Scene s = (Scene)MemberwiseClone(); s.Mode = 2; s.Act = Act == Act.Fight || Act == Act.Check ? Act.Play : Act == Act.Summon ? Act.Seek : Act; s.Swept = Act == Act.Check ? Far : Health < 0 ? 0 : 1 - Health; s.Round = s.Rounds = s.Macros = 1; s.Chosen = 0; return s;
-    }
     /// <summary>The words: one large, one small, and sometimes a third. `Color`: the color of the large one. `Alarm`: the small one is part of an alarm.</summary>
     public string Big = "", Small = "", Third = ""; public Color Color; public bool Alarm;
     /// <summary>The color of what goes on.</summary>
