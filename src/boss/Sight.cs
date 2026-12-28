@@ -123,7 +123,7 @@ namespace Bosses
         /// <summary>How sure the last letter was: the likeness of the best sign, and how far the next one was behind.</summary>
         public double Like, Lead;
         /// <summary>The letter in a part of a picture of ink (0 to 1), or '?' when it is not sure.</summary>
-        public char Read(float[] v, int w, int x0, int y0, int x1, int y1, double cut = .2, double like = .72, double lead = .04)
+        public char Read(float[] v, int w, int x0, int y0, int x1, int y1, double cut = .2, double like = .72, double lead = .025)
         {
             Like = Lead = 0; double wide, high;
             if (!Fit(v, w, x0, y0, x1, y1, ink, out wide, out high, cut)) return '?';
@@ -193,7 +193,7 @@ namespace Bosses
             if (s.Scene && s.Check == null) s.Skip = SkipWord(); else skipWait = skipTry = 0;
             circle = 0;
             if (!s.Bar && !s.Scene) Prompt(s);
-            s.Lock = Ring();
+            if (s.Bar || s.Scene) s.Lock = Ring(); else lastRing = null;        // without a fight there is nothing to lock on
             return s;
         }
 
@@ -613,22 +613,30 @@ namespace Bosses
             s.TicketKey = top < 120 ? '?' : letters.Read(ink, size, 0, 0, size, size, .12, .68, .025);
             // The same prompt has the same letter. While the camera moves one look can misread it: most votes count.
             if (s.TicketKey != '?') votes[s.TicketKey]++;
-            int first = 0, sum = 0; char key = '?'; for (int i = 0; i < votes.Length; i++) { sum += votes[i]; if (votes[i] > first) { first = votes[i]; key = (char)i; } }
-            s.TicketKey = first >= 2 && first >= .6 * sum ? key : '?';
+            int first = 0, cast = 0; char key = '?'; for (int i = 0; i < votes.Length; i++) { cast += votes[i]; if (votes[i] > first) { first = votes[i]; key = (char)i; } }
+            s.TicketKey = first >= 2 && first >= .6 * cast ? key : '?';
             // The line below turns gold from the left.
-            int from = (int)(l + 8 * v + .5), to = (int)(r - 9 * v), last = from - 1;
+            int from = (int)(l + 8 * v + .5), to = (int)(r - 9 * v), sum = 0, best = 0, end = from - 1, count = 0, gold = 0;
             for (int x = from; x <= to; x++)
             {
-                bool gold = false;
-                for (double y = 29.6; y <= 32.1 && !gold; y += .7 / v)
-                {
-                    int c = Px(x, t + y * v); if (R(c) - B(c) < 42 || R(c) < 130 || R(c) > 215) continue;
-                    gold = Min(Px(x, t + y * v + 1)) >= 175 || Min(Px(x, t + y * v + 1.5 * v)) >= 175;        // below it is cream: it is not the edge of the box
-                }
-                if (gold) last = x; else if (x - last > 3 * v) break;
+                // Some points can be spoiled: it ends where most points before are gold and most after it are not.
+                if (Golden(x, t, v)) { count++; sum++; } else sum--;
+                if (sum > best) { best = sum; end = x; gold = count; }
             }
-            s.TicketFull = Part((last + 1.0 - from) / (to + 1 - from));
+            // The gold edge of the circle touches the line near its start.
+            if (gold < .7 * (end + 1 - from)) end = from - 1;
+            s.TicketFull = Part((end + 1.0 - from) / (to + 1 - from));
             return true;
+        }
+        /// <summary>Is the line gold here? Below it is cream: it is not the edge of the box.</summary>
+        bool Golden(int x, double t, double v)
+        {
+            for (double y = 29.6; y <= 32.1; y += .7 / v)
+            {
+                int c = Px(x, t + y * v); if (R(c) - B(c) < 42 || R(c) < 130 || R(c) > 215) continue;
+                if (Min(Px(x, t + y * v + 1)) >= 170 || Min(Px(x, t + y * v + Math.Max(1, 1.5 * v))) >= 170 || Min(Px(x, t + y * v + Math.Max(2, 2 * v))) >= 170) return true;
+            }
+            return false;
         }
         /// <summary>Do the words say that a ticket is burned? They are read once. After that it is enough that they look the same.</summary>
         bool Words(double x0, double y0, double x1, double y1, double times)
@@ -647,7 +655,7 @@ namespace Bosses
             for (int i = 0; i < now.Length; i++) { now[i] *= norm; like += now[i] * sign[i]; }
             if (signed && like >= .62) { Array.Copy(now, sign, now.Length); return true; }       // it may turn and grow a little from look to look
             if (ticketWait > 0) return false;
-            ticketWait = ticketTry < 4 ? 2 : 6;                 // reading takes long: not in every picture
+            ticketWait = ticketTry < 4 ? 2 : ticketTry < 12 ? 6 : 20;                 // reading takes long: not in every picture
             // Small letters are read in one size and not in another: both lines in two sizes, then only the second one in two.
             int way = ticketTry++ % 4; Mask m = Large(x0, way < 2 ? y0 : y0 + .47 * (y1 - y0), x1, y1, times * (way == 1 ? 1 : way == 3 ? 1.54 : .77));
             for (int i = 0; i < m.W * m.H; i++) m.On[i] = (byte)(255 * Part((m.On[i] - 110) / 110.0));     // black on white
