@@ -139,7 +139,9 @@ namespace Bosses
         void Play(Seen s, double t)
         {
             Check c = s.Check; Pace = .02; seen = t; walker.Forget();
-            if (c.Key != key || c.Mash != mash || c.Far < far - .5) { key = c.Key; mash = c.Mash; since = t; pressed = -99; far = c.Far; farAt = t; speed = 0; Checks++; Log(LogKind.Info, key == '?' ? "Skill check: a letter that I cannot read." : "Skill check: " + (mash ? "spam " : "press ") + key + "."); }
+            // A letter can be unread at first, and the ring of a mash comes and goes for a look.
+            if (key != 0 && c.Key != '?' && key == '?') key = c.Key; if (key != 0 && c.Mash) mash = true;
+            if (key == 0 || c.Key != '?' && c.Key != key || !mash && c.Far < far - .5) { key = c.Key; mash = c.Mash; since = t; pressed = -99; far = c.Far; farAt = t; speed = 0; Checks++; Log(LogKind.Info, key == '?' ? "Skill check: a letter that I cannot read." : "Skill check: " + (mash ? "spam " : "press ") + key + "."); }
             if (c.Far > far + .004) { double v = (c.Far - far) / Math.Max(.001, t - farAt); speed = speed == 0 ? v : speed * .6 + v * .4; far = c.Far; farAt = t; }
             Keys k = key == '?' ? turn ? Keys.F : Keys.E : KeyOf(key); bool any = AnyPress(name), now = false;
             if (mash) now = t - pressed >= MashEvery;

@@ -20,7 +20,7 @@ class Dummy : ISight
     public double Life = 1, Hit = .02, From; public string Named = "Han Bi-Ryeong, the Dawn Sky", Rank = "Nightmare";
     public bool Locked, Hidden; public Check Open; public double Lasts = 1.2; public int Solved, Missed, Names, Burnt, Left = 5; public readonly List<string> Log = new List<string>();
     /// <summary>In parts of the way from the flower to the gate, which lies at the right.</summary>
-    public double X, Y; public bool Down, Lost; public double Reach = .3; int done, wheel, turned; public bool Early = true, CanSkip; public int Skips;
+    public double X, Y; public bool Down, Lost; public double Reach = .3; int done, wheel, turned; public bool Early = true, CanSkip, Flicker; public int Skips; int looks;
     public Dummy() { S.Game = new Box { X = 0, Y = 23, W = 1920, H = 1017 }; F = new Fighter(S, (g, p) => { p.Size(1920, 1017); return S.InFront; }, this, k => (int)k) { Wishes = () => W, Log = (k, t) => Log.Add(t) }; From = S.T; }
     public void Is(string what) { What = what; From = S.T; }
     public void Ask(char key, bool mash, double lasts) { Open = new Check { Key = key, Mash = mash }; Lasts = lasts; Is("check"); }
@@ -63,7 +63,7 @@ class Dummy : ISight
         Live(); Seen s = new Seen();
         if (What == "scene") { s.Scene = true; if (CanSkip) s.Skip = new Point(1846, 890); }
         if (What == "fight") { s.Bar = true; s.Health = Math.Max(0, Life); if (Locked && !Hidden) s.Lock = new Point(900, 400); }
-        if (What == "check") { s.Scene = true; s.Check = new Check { Key = Open.Key, Mash = Open.Mash, Far = Open.Mash ? fill : Math.Min(1, (S.T - From) / Lasts) }; }
+        if (What == "check") { s.Scene = true; int k = looks++; s.Check = new Check { Key = Flicker && k % 4 < 2 ? '?' : Open.Key, Mash = Open.Mash && !(Flicker && k % 5 == 0), Far = Open.Mash ? fill : Math.Min(1, (S.T - From) / Lasts) }; }
         if (What == "prompt" && Near) { s.Ticket = new Point(900, 450); s.TicketKey = 'E'; if (S.Down.Any(d => d.Code == 'E')) s.TicketFull = Math.Min(1, (S.T - S.All.Last(b => b.A.Do == Do.Down).T) / 1.3); }
         return s;
     }
@@ -112,6 +112,7 @@ static class Tests
         foreach (char k in "FEQR") { Dummy d = new Dummy(); d.Hit = 0; d.Is("fight"); d.Run(1); d.Ask(k, false, 1.2); d.Run(1.5); Same(d.Solved + "/" + d.Missed, "1/0", "timed " + k); Same(d.F.Checks, 1, "one check"); }
         foreach (char k in "EF") { Dummy d = new Dummy(); d.Hit = 0; d.Is("fight"); d.Run(1); d.Ask(k, true, 2.3); d.Run(2.4, () => d.Solved > 0); Same(d.Solved + "/" + d.Missed, "1/0", "mash " + k); }
         foreach (char k in "EF") { Dummy d = new Dummy { Real = k }; d.Hit = 0; d.Is("fight"); d.Run(1); d.Ask('?', false, 1.2); d.Run(1.3); Same(d.Solved + "/" + d.Missed, "1/0", "a letter that cannot be read, really " + k); d.F.Close(); }
+        { Dummy d = new Dummy { Flicker = true }; d.Hit = 0; d.Is("fight"); d.Run(1); d.Ask('E', true, 2.6); d.Run(2.7, () => d.Solved > 0); Same(d.Solved + "/" + d.F.Checks, "1/1", "a mash that is not always seen as one, with a letter that is not always read"); }
         // Other bosses want the right moment.
         foreach (double lasts in new[] { .7, 1.2, 2.0 }) { Dummy d = new Dummy { Early = false, Named = "Dan Mu-Gyeol, the Ninth Bell" }; d.Hit = 0; d.Is("fight"); d.Run(1); d.Ask('F', false, lasts); d.Run(lasts + .4); Same(d.Solved + "/" + d.Missed, "1/0", "the right moment after " + lasts); }
         // A check can come in any scene, also in the first one and right one after the other.
