@@ -8,13 +8,14 @@ using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
 /// <summary>What goes on in the open mode. Off: nothing. Seek: it looks for something. Run: gains come. Pause: it waits for the user or for alchemy. Stop: something is wrong.
-/// Ring and Fire: the two games of a brew. Pill: a new one is there. Play and Tape: a macro is played or recorded. Done: all rounds are over.</summary>
-public enum Act { Off, Seek, Run, Pause, Stop, Ring, Fire, Pill, Play, Tape, Done }
+/// Ring and Fire: the two games of a brew. Pill: a new one is there. Play and Tape: a macro is played or recorded. Done: all rounds are over, or the boss is defeated.
+/// Summon: it burns a ticket to call the boss. Fight: the boss is there. Check: the game asks for a key in the middle of that.</summary>
+public enum Act { Off, Seek, Run, Pause, Stop, Ring, Fire, Pill, Play, Tape, Done, Summon, Fight, Check }
 
 /// <summary>All that a theme has to know to draw the window. The window fills it before each picture.</summary>
 class Scene
 {
-    /// <summary>`Mode`: 0 cultivation, 1 alchemy, 2 macros. `K`: the scale. `Still`: Performance Mode, nothing moves.</summary>
+    /// <summary>`Mode`: 0 cultivation, 1 alchemy, 2 macros, 3 the boss. `K`: the scale. `Still`: Performance Mode, nothing moves.</summary>
     public int Mode; public float K = 1; public bool Still, Setup, Mini; public Act Act;
     /// <summary>Qi is trained and not Physique.</summary>
     public bool Cold;
@@ -24,7 +25,7 @@ class Scene
     public int Wait = 60;
     /// <summary>Seconds, for everything that moves by itself. It stands still in Performance Mode.</summary>
     public double Turn;
-    /// <summary>1 right after a gain, a graded ring or a round, and 0 a second later.</summary>
+    /// <summary>1 right after a gain, a graded ring, a round, a skill check or a kill, and 0 a second later.</summary>
     public double Flash;
     /// <summary>A ring was just graded, and how: P for Perfect, G for Good, M for Miss.</summary>
     public bool Graded; public char Grade;
@@ -36,6 +37,15 @@ class Scene
     public double Swept; public int Round, Rounds; public long Ms;
     /// <summary>How many macros there are, and which one is chosen, from 0. -1: none.</summary>
     public int Macros, Chosen = -1;
+    /// <summary>The boss: how much life it has, 1 to 0, or -1 when nobody knows. It follows softly. `Locked`: the view is locked on it.</summary>
+    public double Health = -1; public bool Locked;
+    /// <summary>A skill check: its key, if the key is pressed many times, and how far it is. 0 it just came, 1 it is full or closed.</summary>
+    public char Key; public bool Mash; public double Far;
+    /// <summary>The same moment as if a macro ran, for a theme that has no scene of its own for the boss. A fight is a round that is over when the boss has no life left.</summary>
+    public Scene AsMacro()
+    {
+        Scene s = (Scene)MemberwiseClone(); s.Mode = 2; s.Act = Act == Act.Fight || Act == Act.Check ? Act.Play : Act == Act.Summon ? Act.Seek : Act; s.Swept = Act == Act.Check ? Far : Health < 0 ? 0 : 1 - Health; s.Round = s.Rounds = s.Macros = 1; s.Chosen = 0; return s;
+    }
     /// <summary>The words: one large, one small, and sometimes a third. `Color`: the color of the large one. `Alarm`: the small one is part of an alarm.</summary>
     public string Big = "", Small = "", Third = ""; public Color Color; public bool Alarm;
     /// <summary>The color of what goes on.</summary>
@@ -87,7 +97,7 @@ abstract class Look
     /// <summary>The name of the app.</summary>
     public string Title = "DAO PROTECTOR"; public float TitleX = 22, TitleSize = 12, TitleGap = 3;
     /// <summary>The names of the modes. `ModeSide`: 0 the name begins at the left edge of its place, .5 it is in the middle, 1 it ends at the right edge.</summary>
-    public RectangleF[] Modes = { new RectangleF(22, 46, 120, 40), new RectangleF(160, 46, 120, 40), new RectangleF(298, 46, 120, 40) }; public float[] ModeSide = { 0, .5f, 1 }; public float ModeSize = 14.6f;
+    public RectangleF[] Modes = { new RectangleF(22, 46, 130, 40), new RectangleF(159, 46, 118, 40), new RectangleF(281, 46, 68, 40), new RectangleF(350, 46, 68, 40) }; public float[] ModeSide = { 0, 0, 0, 1 }; public float ModeSize = 14.6f;
     /// <summary>How high a mode is at 100 %, which gives its scale.</summary>
     public float ModeHigh = 40;
     /// <summary>What moves. It is drawn anew for each picture, so it is not larger than it has to be.</summary>
@@ -116,7 +126,7 @@ abstract class Look
     /// <summary>What moves, on the ground inside of `Stage`. This is drawn many times a second, so it has to be quick: `c.Put` for pictures costs nearly nothing, large shapes with soft edges cost much.</summary>
     public abstract void Move(Canvas c, Scene s);
     /// <summary>So many milliseconds until the next picture, or 0 when nothing moves and a change of `Scene` is enough. 33 for the games, 90 for something slow.</summary>
-    public virtual int Pace(Scene s) { return s.Act == Act.Ring || s.Act == Act.Fire || s.Act == Act.Seek || s.Act == Act.Play || s.Act == Act.Tape || s.Flash > 0 ? 33 : 0; }
+    public virtual int Pace(Scene s) { return s.Act == Act.Ring || s.Act == Act.Fire || s.Act == Act.Seek || s.Act == Act.Play || s.Act == Act.Tape || s.Act == Act.Summon || s.Act == Act.Fight || s.Act == Act.Check || s.Flash > 0 ? 33 : 0; }
     /// <summary>The words, after `Move`. They are kept as a picture as long as they stay the same.</summary>
     public virtual void Say(Canvas c, Scene s) { Say(c, s, "", s.Color == Ink.Text ? Ink.Mix(Ink.Text, Color.White, .4) : s.Color, s.Alarm ? Ink.Bad : Ink.Mix(Ink.Text, Ink.Dim, .35), Words.Width); }
     /// <summary>The picture of the small window, in 48 by 48, on a ground of Ink.Back.</summary>

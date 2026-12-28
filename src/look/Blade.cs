@@ -15,7 +15,7 @@ class BladeLook : Look
     public BladeLook() : base("Blade")
     {
         Small = "font-blade.ttf"; Large = "font-blade-large.ttf"; Size = 1.1f; LargeSize = 1.1f; Corner = 3; Knob = 42;
-        Edge = 22; TitleSize = 13; TitleGap = 2.6f; Modes = new[] { new RectangleF(22, 46, 94, 40), new RectangleF(120, 46, 80, 40), new RectangleF(204, 46, 70, 40) }; ModeSide = new float[3]; ModeSize = 15.4f;
+        Edge = 22; TitleSize = 13; TitleGap = 2.6f; Modes = new[] { new RectangleF(22, 46, 94, 40), new RectangleF(120, 46, 80, 40), new RectangleF(204, 46, 70, 40), new RectangleF(274, 46, 60, 40) }; ModeSide = new float[4]; ModeSize = 15.4f;
         Stage = new RectangleF(0, 88, 440, 320); Words = new RectangleF(22, 110, 394, 102); WordSide = 0; WordSize = 57;
         Note = new RectangleF(97, 415, 321, 52); NoteSide = 1; NoteSize = 16.4f; TabSize = 14.6f;
         Facts = new[] { Step(22, 419, 88), Step(180, 357, 130), Step(328, 295, 110) };
@@ -25,11 +25,11 @@ class BladeLook : Look
 
     public override void Colors()
     {
-        Ink.Back = Hex(0x0b0d11); Ink.Panel = Hex(0x171c21); Ink.Line = Hex(0x343f47); Ink.Text = Hex(0xe4eaee); Ink.Dim = Hex(0x8c99a3); Ink.Jade = Hex(0xf0964e); Ink.Violet = Hex(0xb9c4d4);
+        Ink.Back = Hex(0x0b0d11); Ink.Panel = Hex(0x171c21); Ink.Line = Hex(0x343f47); Ink.Text = Hex(0xe4eaee); Ink.Dim = Hex(0x8c99a3); Ink.Jade = Hex(0xf0964e); Ink.Violet = Hex(0xb9c4d4); Ink.Foe = Hex(0xb8a4f2);
         Ink.Qi = Hex(0x5fb4c8); Ink.Physique = Hex(0xb4bfc7); Ink.Gold = Hex(0xf2a763); Ink.Good = Hex(0x8fc7a2); Ink.Bad = Hex(0xff7d63); Ink.Warn = Hex(0xe39a6a); Ink.Paper = Ink.Mix(Ink.Back, Ink.Text, .035);
     }
     public override Color Cult(bool cold) { return Hex(cold ? 0x8fd3e2 : 0xdfe6ea); }
-    public override Color Deep(int mode) { return Hex(mode == 2 ? 0xb7c2d0 : mode == 1 ? 0xe58a45 : Ink.Cold ? 0x8fd3e2 : 0xdfe6ea); }
+    public override Color Deep(int mode) { return Hex(mode == 3 ? 0xa793e6 : mode == 2 ? 0xb7c2d0 : mode == 1 ? 0xe58a45 : Ink.Cold ? 0x8fd3e2 : 0xdfe6ea); }
     /// <summary>To stop a recording.</summary>
     public override Color Tape { get { return Hex(0xc8452f); } }
     public override Color Rest { get { return Hex(0xc3ccd2); } }
@@ -50,7 +50,7 @@ class BladeLook : Look
     static Tone Make(int high, int low, int deep, int ground, int drop) { return new Tone { High = Hex(high), Low = Hex(low), Deep = Hex(deep), Ground = Hex(ground), Drop = Hex(drop) }; }
     public override string Sky(Scene s)
     {
-        if (s.Mode == 0) return s.Act == Act.Off ? "idle" : s.Act == Act.Pause ? "rest" : s.Act == Act.Stop ? "alarm" : s.Cold ? "qi" : "steel";
+        if (s.Mode == 3) s = s.AsMacro(); if (s.Mode == 0) return s.Act == Act.Off ? "idle" : s.Act == Act.Pause ? "rest" : s.Act == Act.Stop ? "alarm" : s.Cold ? "qi" : "steel";
         if (s.Mode == 1) return s.Act == Act.Off || s.Act == Act.Stop ? "cold" : s.Act == Act.Fire ? "forge fire" : s.Act == Act.Pill ? "forge pill" : "forge";
         return s.Act == Act.Off || s.Act == Act.Stop ? "echo idle" : "echo";
     }
@@ -60,7 +60,7 @@ class BladeLook : Look
 
     public override void Ground(Graphics g, Scene s)
     {
-        string sky = Sky(s); float cy = Middle(s.Mode); Air(g, s, Of(sky), cy);
+        if (s.Mode == 3) s = s.AsMacro(); string sky = Sky(s); float cy = Middle(s.Mode); Air(g, s, Of(sky), cy);
         if (s.Mode == 1) { Forge(g, s, sky); return; }
         if (s.Mode == 2)
         {
@@ -255,11 +255,11 @@ class BladeLook : Look
         double past = s.Turn - h.At; if (s.Still || h.Mode != s.Mode || past < 0 || past > .6) { h.One = one; h.Two = two; } else { double part = 1 - Math.Exp(-9 * past); h.One += (one - h.One) * part; h.Two += (two - h.Two) * part; } h.At = s.Turn; h.Mode = s.Mode;
     }
     public override void Drop() { base.Drop(); large.Mode = little.Mode = -1; }
-    public override int Pace(Scene s) { return s.Act == Act.Off ? 0 : s.Act == Act.Ring || s.Act == Act.Fire ? 33 : s.Mini && s.Act != Act.Seek && s.Act != Act.Stop && s.Flash <= 0 ? 100 : s.Act == Act.Pause ? 90 : 50; }
+    public override int Pace(Scene s) { if (s.Mode == 3) s = s.AsMacro(); return s.Act == Act.Off ? 0 : s.Act == Act.Ring || s.Act == Act.Fire ? 33 : s.Mini && s.Act != Act.Seek && s.Act != Act.Stop && s.Flash <= 0 ? 100 : s.Act == Act.Pause ? 90 : 50; }
 
     public override void Move(Canvas c, Scene s)
     {
-        string sky = Sky(s); Tone air = Of(sky); float cy = Middle(s.Mode); Follow(large, s); if (s.Mode == 1) { Brew(c, s, sky); return; }
+        if (s.Mode == 3) s = s.AsMacro(); string sky = Sky(s); Tone air = Of(sky); float cy = Middle(s.Mode); Follow(large, s); if (s.Mode == 1) { Brew(c, s, sky); return; }
         if (s.Act == Act.Off) return; double m = 100 - Way * large.One; bool slim = sky == "qi";
         if (s.Mode == 2)
         {
@@ -340,7 +340,7 @@ class BladeLook : Look
     }
     public override void Tiny(Canvas c, Scene s)
     {
-        Graphics g = c.G; string sky = Sky(s); bool idle = s.Act == Act.Off; Follow(little, s); GraphicsState was = g.Save(); g.TranslateTransform(22, 25); g.RotateTransform(-48);
+        if (s.Mode == 3) s = s.AsMacro(); Graphics g = c.G; string sky = Sky(s); bool idle = s.Act == Act.Off; Follow(little, s); GraphicsState was = g.Save(); g.TranslateTransform(22, 25); g.RotateTransform(-48);
         if (s.Mode == 1)
         {
             using (LinearGradientBrush b = new LinearGradientBrush(new RectangleF(-31, -5, 62, 10), Color.Black, Color.Black, 0f) { InterpolationColors = new ColorBlend { Colors = sky == "cold" ? new[] { Hex(0x2f2f30), Hex(0x6b6965), Hex(0x4b4947) } : s.Act == Act.Fire ? new[] { Hex(0x59636b), Hex(0x7b868e), Hex(0x9a4326) } : new[] { Hex(0x6b2417), Hex(0xffa045), Hex(0xd4501f) }, Positions = new[] { 0, .6f, 1 } } }) g.FillPolygon(b, new[] { new PointF(-27, -4), new PointF(19, -4), new PointF(28, .5f), new PointF(19, 4), new PointF(-27, 4) });

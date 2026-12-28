@@ -25,16 +25,16 @@ static class Ink
     public static Look Look { get { return Looks[Theme]; } }
     /// <summary>Qi is trained, and not Physique. Most themes have another color then.</summary>
     public static bool Cold;
-    /// <summary>`Cult`, `Jade` and `Violet` are the colors of cultivation, alchemy and the macros. `Qi` and `Physique` are what is trained. `Paper` is the ground of a field, which Windows can only fill with one color.</summary>
-    public static Color Back, Panel, Paper, Line, Text, Dim, Jade, Violet, Qi, Physique, Gold, Good, Bad, Warn;
+    /// <summary>`Cult`, `Jade`, `Violet` and `Foe` are the colors of cultivation, alchemy, the macros and the boss. `Qi` and `Physique` are what is trained. `Paper` is the ground of a field, which Windows can only fill with one color.</summary>
+    public static Color Back, Panel, Paper, Line, Text, Dim, Jade, Violet, Foe, Qi, Physique, Gold, Good, Bad, Warn;
     public static Color Cult { get { return Look.Cult(Cold); } }
     static Ink() { Use(0); }
     static Color Hex(int c) { return Color.FromArgb(255, c >> 16 & 255, c >> 8 & 255, c & 255); }
     public static void Use(int theme) { Drop(); Theme = theme; Look.Colors(); }
     /// <summary>Another size of the window, or another theme.</summary>
     public static void Drop() { Art.Drop(); foreach (Look l in Looks) l.Drop(); }
-    /// <summary>The color of a mode: cultivation, alchemy, macros.</summary>
-    public static Color Own(int mode) { return mode == 0 ? Cult : mode == 1 ? Jade : Violet; }
+    /// <summary>The color of a mode: cultivation, alchemy, macros, boss.</summary>
+    public static Color Own(int mode) { return mode == 0 ? Cult : mode == 1 ? Jade : mode == 2 ? Violet : Foe; }
     /// <summary>The color of a full button of this mode.</summary>
     public static Color Deep(int mode) { return Look.Deep(mode); }
     /// <summary>Letters that can be read on this color.</summary>
@@ -482,7 +482,7 @@ class TabButton : GlowButton
 /// <summary>What the light of a mode says.</summary>
 enum Light { Off, On, Look }
 
-/// <summary>One of the three large tabs at the top. Its sign also shows what the mode does while another one is open. Always 40 high, times the scale.</summary>
+/// <summary>One of the four large tabs at the top. Its sign also shows what the mode does while another one is open. Always 40 high, times the scale.</summary>
 class ModeTab : GlowButton
 {
     readonly int side;
@@ -490,7 +490,7 @@ class ModeTab : GlowButton
     Light light;
     public Light Light { get { return light; } }
     internal bool Bright { get { return bright; } }
-    /// <summary>`side`: which of the three signs.</summary>
+    /// <summary>`side`: which of the four signs.</summary>
     public ModeTab(int side) { this.side = side; AccessibleRole = AccessibleRole.PageTab; }
     /// <summary>`words`: what the mode does now, for a screen reader. `bright`: the light beats, and this is the bright half.</summary>
     public void Set(bool lit, Light light, bool bright, string words)

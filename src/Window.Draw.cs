@@ -51,7 +51,7 @@ public partial class App
     {
         ClientSize = new Size(P(W), P(High));
         gear.Bounds = Area(244, 6, 34, 32); pin.Bounds = Area(282, 6, 34, 32); shape.Bounds = Area(320, 6, 34, 32); hide.Bounds = Area(358, 6, 34, 32); close.Bounds = Area(396, 6, 34, 32);
-        for (int n = 0; n < 3; n++) modes[n].Bounds = Area(Ink.Look.Modes[n]);
+        for (int n = 0; n < modes.Length; n++) modes[n].Bounds = Area(Ink.Look.Modes[n]);
         PlaceMode();
         // Two columns on every page: 22 to 212, and 228 to 418.
         game.Bounds = Area(22, 530 + D, 396, 52); repeat.Bounds = Area(22, 590 + D, 396, 52);
@@ -122,6 +122,7 @@ public partial class App
         s.Swept = Swept; s.Round = doing.Round; s.Rounds = doing.Rounds; s.Ms = doing.Milliseconds; s.Macros = saved.Length; s.Chosen = Chosen == null ? -1 : Array.FindIndex(saved, m => m.Name == Chosen.Name);
         if (mode == Cultivate) { s.Act = !watcher.On ? Act.Off : w == null ? Act.Seek : watcher.PausedUntil != null ? Act.Pause : w.Alarm ? Act.Stop : w.Held ? Act.Pause : Act.Run; s.Flash = watcher.On ? Flash(gainAt, 1.1) : 0; }
         else if (mode == Refine) { s.Act = face == Face.Idle ? Act.Off : face == Face.Stopped || face == Face.NoEnglish ? Act.Stop : face == Face.Ring ? Act.Ring : face == Face.Fire ? Act.Fire : face == Face.Result || Small == "NEW PILL" ? Act.Pill : Act.Seek; s.Flash = Flash(gradeAt, 1.2); }
+        else if (mode == Fight) SeeBoss(s);
         else { s.Act = doing.Mode == MacroMode.Idle ? done ? Act.Done : Broken ? Act.Stop : Act.Off : doing.Waiting ? Act.Seek : doing.Mode == MacroMode.Recording ? Act.Tape : Act.Play; s.Flash = Flash(roundAt, 1.1); }
         s.Big = Big; s.Small = Small; s.Third = Third; s.Color = BigColor; s.Alarm = mode == Cultivate && s.Act == Act.Stop; s.Mood = Mood; return s;
     }
@@ -204,6 +205,7 @@ public partial class App
     {
         if (mode == Cultivate) return level.ToString("0.000") + "|" + (state == null ? "" : state.View + " " + state.Kind + state.Alarm + state.Held) + watcher.On + watcher.PausedUntil;
         if (mode == Refine) return face + now.Closing.ToString("0.00") + " " + now.Ball.ToString("0.00") + " " + now.ZoneTop.ToString("0.00") + " " + now.ZoneBottom.ToString("0.00") + Graded;
+        if (mode == Fight) return BossNow();
         return "" + doing.Mode + doing.Waiting + done + Broken + saved.Length + (Chosen == null ? "" : Chosen.Name) + (doing.Mode == MacroMode.Recording ? doing.Milliseconds / 1000 : (int)(Swept * 180));
     }
     /// <summary>1 right after something happened, and 0 after so many seconds.</summary>
@@ -216,6 +218,7 @@ public partial class App
             State s = state;
             if (mode == Cultivate) return !watcher.On ? Ink.Dim : s == null ? Ink.Cult : s.Alarm ? (s.View == View.Minimized ? Ink.Gold : Ink.Bad) : s.Held ? Ink.Jade : Ink.Cult;
             if (mode == Mimic) return Broken || doing.Mode != MacroMode.Idle && doing.Waiting ? Ink.Warn : doing.Mode == MacroMode.Idle && !done ? Ink.Dim : Ink.Violet;
+            if (mode == Fight) return BossMood;
             return face == Face.Idle ? Ink.Dim : face == Face.Ring || face == Face.Result ? Ink.Gold : face == Face.Stopped || face == Face.NoEnglish || face == Face.Waiting ? Ink.Warn : Ink.Jade;
         }
     }
@@ -228,6 +231,7 @@ public partial class App
         {
             if (mode == Cultivate) return !watcher.On ? Ink.Dim : state != null && state.Alarm ? Mood : Ink.Text;
             if (mode == Mimic) return Broken ? Mood : doing.Mode == MacroMode.Idle && !done ? Ink.Dim : Ink.Text;
+            if (mode == Fight) return BossBig;
             return Small == "NEW PILL" ? Ink.Gold : Graded ? Of(grade) : face == Face.Idle ? Ink.Dim : face == Face.Stopped || face == Face.NoEnglish ? Mood : Ink.Text;
         }
     }
@@ -263,7 +267,7 @@ public partial class App
         return best;
     }
 
-    static readonly string[][] FactNames = { new[] { "Session", "With a gain", "Alerts" }, new[] { "Brews", "Perfect rings", "Fire in the jade" }, new[] { "Length", "Inputs", "Total time" } };
+    static readonly string[][] FactNames = { new[] { "Session", "With a gain", "Alerts" }, new[] { "Brews", "Perfect rings", "Fire in the jade" }, new[] { "Length", "Inputs", "Total time" }, new[] { "Kills", "Skill checks", "Tickets" } };
     void Fact(Graphics g, int n)
     {
         string value = Facts()[n], name = mode == Mimic && n == 2 && doing.Mode == MacroMode.Playing ? "Time left" : FactNames[mode][n]; Color c = value == "–" ? Ink.Dim : mode == Cultivate && n == 2 && value != "0" ? Ink.Bad : Ink.Text;

@@ -86,7 +86,7 @@ public class Settings
     public const int MostRounds = 100, LeastSpeed = 50, MostSpeed = 300;
     /// <summary>The hotkeys: Start / Stop and Check View of alchemy, then Record and Play of the macros.</summary>
     public readonly Keys[] Hot = { Keys.F6, Keys.F7, Keys.F8, Keys.F9 };
-    static readonly string[] Lines = { "start key ", "check key ", "record key ", "play key " }, ModeLines = { "mode cultivation", "mode alchemy", "mode macro" };
+    static readonly string[] Lines = { "start key ", "check key ", "record key ", "play key " }, ModeLines = { "mode cultivation", "mode alchemy", "mode macro", "mode boss" };
     const string MacroLine = "macro name ", RoundsLine = "macro rounds ", SpeedLine = "macro speed ", LinkLine = "discord link ", PingLine = "discord id ", SecondsLine = "alert after ", MinutesLine = "click every ", StatsLine = "status card ", OftenLine = StatsLine + "every ", PillsLine = "auto pills ", HerbsLine = "herb timer ", RewardsLine = "claim rewards ", BreakLine = "pause for ", DailyLine = "daily card ", ThemeLine = "theme ";
     readonly string file;
     public Settings(string file)
@@ -190,7 +190,7 @@ class OpenMacro
     public void Forget() { away.Forget(); }
 }
 
-/// <summary>The window. It only shows what the watcher, the player and the macros say, and turns them on and off. This part holds what happens, Window.Draw.cs how it looks.</summary>
+/// <summary>The window. It only shows what the watcher, the player, the macros and the fighter say, and turns them on and off. This part holds what happens, Window.Draw.cs how it looks, and Window.Boss.cs what belongs to the boss.</summary>
 public partial class App : Form, ILively, IGround
 {
     enum Face { Idle, Stopped, NoEnglish, Waiting, Watching, Ring, Fire, Skip, Result }
@@ -199,9 +199,9 @@ public partial class App : Form, ILively, IGround
     internal const int High = 738;
     const int CheckSeconds = 15;
     static readonly string[] KeyWords = { "Start / Stop", "Check View", "Record", "Play" };
-    /// <summary>The three modes, and the pages: Cultivation has Watch, Pills, Cards and Discord, Alchemy has Play, Pills, Log and Discord, and Macro has Play and Macros.</summary>
-    internal const int Cultivate = 0, Refine = 1, Mimic = 2, Play = 0, Pills = 1, Discord = 2, Watching = 3, Logbook = 4, Replay = 5, Shelf = 6, Messages = 7, Feeding = 8, Sums = 9;
-    static readonly int[][] PagesOf = { new[] { Watching, Feeding, Messages, Sums, Discord }, new[] { Play, Pills, Logbook, Discord }, new[] { Replay, Shelf } };
+    /// <summary>The four modes, and the pages: Cultivation has Watch, Pills, Cards and Discord, Alchemy has Play, Pills, Log and Discord, Macro has Play and Macros, and Boss has Fight and Skills.</summary>
+    internal const int Cultivate = 0, Refine = 1, Mimic = 2, Fight = 3, Play = 0, Pills = 1, Discord = 2, Watching = 3, Logbook = 4, Replay = 5, Shelf = 6, Messages = 7, Feeding = 8, Sums = 9, Arena = 10, Skills = 11;
+    static readonly int[][] PagesOf = { new[] { Watching, Feeding, Messages, Sums, Discord }, new[] { Play, Pills, Logbook, Discord }, new[] { Replay, Shelf }, new[] { Arena, Skills } };
 
     readonly IPlayer player;
     readonly IWatcher watcher;
@@ -209,11 +209,11 @@ public partial class App : Form, ILively, IGround
     readonly Settings settings;
     /// <summary>The mode that is shown, and the open page of each one.</summary>
     internal int mode;
-    readonly int[] open = { Watching, Play, Replay };
+    readonly int[] open = { Watching, Play, Replay, Arena };
     internal int page { get { return open[mode]; } }
 
-    internal readonly ModeTab[] modes = { new ModeTab(0) { Text = "Cultivation" }, new ModeTab(1) { Text = "Alchemy" }, new ModeTab(2) { Text = "Macro" } };
-    internal readonly TabButton[] tabs = { new TabButton { Text = "Play" }, new TabButton { Text = "Pills" }, new TabButton { Text = "Discord" }, new TabButton { Text = "Watch" }, new TabButton { Text = "Log" }, new TabButton { Text = "Play" }, new TabButton { Text = "Macros" }, new TabButton { Text = "Auto" }, new TabButton { Text = "Pills" }, new TabButton { Text = "Totals" } };
+    internal readonly ModeTab[] modes = { new ModeTab(0) { Text = "Cultivation" }, new ModeTab(1) { Text = "Alchemy" }, new ModeTab(2) { Text = "Macro" }, new ModeTab(3) { Text = "Boss" } };
+    internal readonly TabButton[] tabs = { new TabButton { Text = "Play" }, new TabButton { Text = "Pills" }, new TabButton { Text = "Discord" }, new TabButton { Text = "Watch" }, new TabButton { Text = "Log" }, new TabButton { Text = "Play" }, new TabButton { Text = "Macros" }, new TabButton { Text = "Auto" }, new TabButton { Text = "Pills" }, new TabButton { Text = "Totals" }, new TabButton { Text = "Fight" }, new TabButton { Text = "Skills" } };
     internal readonly GlowButton start = new GlowButton { Text = "Start", AccessibleName = "Start", Strong = true }, check = new GlowButton { Text = "Check View", AccessibleName = "Check View" },
         trial = new GlowButton { Text = "Send a Test" }, rec = new GlowButton { Text = "Record", AccessibleName = "Record" };
     internal readonly Choice game = new Choice { Text = "Minigame Only", About = "Plays the rings and the fire of each brew", AccessibleName = "Minigame Only: you start each brew" }, repeat = new Choice { Text = "Repeat", About = "Also starts the next brew by itself", AccessibleName = "Repeat: refines again until the herbs run out" };
@@ -388,20 +388,20 @@ public partial class App : Form, ILively, IGround
     static TextBox Field(string name, int most) { return new TextBox { UseSystemPasswordChar = most > 100, AccessibleName = name, BorderStyle = BorderStyle.None, MaxLength = most }; }
 
     /// <summary>`file`, `scale` and `sender` are only for the test.</summary>
-    public App(IPlayer player, IWatcher watcher, IMacro macro, string file = null, float scale = 0, Func<string, string, string, Answer> sender = null)
+    public App(IPlayer player, IWatcher watcher, IMacro macro, IBoss boss, string file = null, float scale = 0, Func<string, string, string, Answer> sender = null)
     {
         this.sender = sender ?? Webhook.Send; courier = new Courier(this.sender);
         pages = new[] { new Control[] { game, repeat }, new Control[0], new Control[] { link, change, ping, alerts, cards }, new Control[] { lamps, seconds, afk }, new Control[] { story, copy },
-            new Control[] { picker, rounds, speed }, new Control[] { shelf, rename, remove }, new Control[] { claim, herbs, stats }, new Control[] { feed }.Concat(wishes).Concat(needs).ToArray(), new Control[] { week, daily } };
+            new Control[] { picker, rounds, speed }, new Control[] { shelf, rename, remove }, new Control[] { claim, herbs, stats }, new Control[] { feed }.Concat(wishes).Concat(needs).ToArray(), new Control[] { week, daily }, new Control[0], new Control[0] };
         rows = new Control[] { back, calm, themes, minutes, often, pauseFor, chips[0], chips[1], record, chips[2], chips[3], web, maker };
-        this.player = player; this.watcher = watcher; this.macro = macro;
+        this.player = player; this.watcher = watcher; this.macro = macro; this.boss = boss;
         settings = new Settings(file ?? Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "settings.txt"));
         keys = settings.Hot; mode = settings.Mode;
         Stopwatch w = Stopwatch.StartNew(); Seconds = () => w.Elapsed.TotalSeconds;
         Text = "Dao Protector"; AutoScaleMode = AutoScaleMode.None; FormBorderStyle = FormBorderStyle.None; StartPosition = FormStartPosition.CenterScreen;
         DoubleBuffered = true; Ink.Use(settings.Theme);
         using (Stream s = typeof(App).Assembly.GetManifestResourceStream("icon.ico")) if (s != null) Icon = new Icon(s);
-        Controls.AddRange(new Control[] { wheel, start, check, trial, rec, pause, modes[0], modes[1], modes[2], tabs[3], tabs[8], tabs[0], tabs[1], tabs[4], tabs[7], tabs[9], tabs[2], tabs[5], tabs[6] });
+        Controls.AddRange(new Control[] { wheel, start, check, trial, rec, pause, modes[0], modes[1], modes[2], modes[3], tabs[3], tabs[8], tabs[0], tabs[1], tabs[4], tabs[7], tabs[9], tabs[2], tabs[5], tabs[6], tabs[10], tabs[11] });
         title.Visible = false; shelf.Controls.Add(title);
         foreach (Control[] all in pages) Controls.AddRange(all);
         Controls.AddRange(rows); Controls.AddRange(new Control[] { gear, pin, shape, hide, close });
@@ -413,11 +413,11 @@ public partial class App : Form, ILively, IGround
         link.Text = settings.Link; ping.Text = settings.Ping; alerts.Checked = settings.Alerts; cards.Checked = settings.Cards; record.Checked = settings.Log;
         calm.Checked = settings.Performance; Perform(); themes.Set(settings.Theme);
         rounds.Number = settings.Rounds == 0 ? Settings.MostRounds + 1 : settings.Rounds; speed.Number = settings.Speed;
-        // The game comes to the front for the click too, and a macro must not take that for the user.
-        macro.Visited = () => watcher.Visiting;
+        // The game comes to the front for the click too, and a macro or a fight must not take that for the user.
+        macro.Visited = boss.Visited = () => watcher.Visiting;
         // Both are asked from the thread of the watcher.
-        watcher.Alchemy = () => player.On;
-        watcher.Brewing = () => (player.On || player.LookOnly) && brew.Look(player.Now, Seconds()) || hold.Look(macro.Now, Seconds());
+        watcher.Alchemy = () => player.On || boss.On;
+        watcher.Brewing = () => (player.On || player.LookOnly) && brew.Look(player.Now, Seconds()) || hold.Look(macro.Now, Seconds()) || arena.Look(boss.On, boss.Now, Seconds());
         watcher.Keep(Path.GetDirectoryName(Path.GetFullPath(file ?? Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "settings.txt"))));
         Reach(); Awake(); Prefer(); Feed(); Garden(); Regular(); Record(); watcher.Claim(settings.Rewards); watcher.Daily(settings.Daily); watcher.PauseFor = settings.Break;
         TopMost = pin.Lit = settings.OnTop; Cultivation.Mouse.Pinned = () => settings.OnTop; PinWords();
@@ -453,7 +453,7 @@ public partial class App : Form, ILively, IGround
         Explain(rounds, "Repeat", "How often it plays. At the right end it plays until you stop it.\nThe arrow keys change it one by one."); Explain(speed, "Speed", "1x is as fast as you recorded it.");
         // The signs are new here. Without ShowPage those of all pages would be there at first.
         Signs(); ShowPage(); Hint(rename, "Gives the chosen macro another name."); Hint(remove, "Deletes the chosen macro. It asks once more.");
-        start.Click += (s, e) => { if (mode == Refine) StartStop(); else if (mode == Mimic) PlayStop(); else Watch(!watcher.On); };
+        start.Click += (s, e) => { if (mode == Refine) StartStop(); else if (mode == Mimic) PlayStop(); else if (mode == Fight) BossStop(); else Watch(!watcher.On); };
         rec.Click += (s, e) => Tape();
         picker.Moved += way => { int n = Array.IndexOf(saved, Chosen); if (n >= 0) Choose(saved[(n + way + saved.Length) % saved.Length].Name); };
         picker.Click += (s, e) => Turn(Shelf);
@@ -502,7 +502,7 @@ public partial class App : Form, ILively, IGround
         herbs.CheckedChanged += (s, e) => { settings.Herbs = herbs.Checked; Garden(); testNote = ""; Save(); Tick(); };
         stats.CheckedChanged += (s, e) => { settings.Stats = stats.Checked; Regular(); testNote = ""; Save(); Tick(); };
         web.Click += (s, e) => Visit(); maker.Click += (s, e) => CopyName(); Hint(web, "Opens the page of the app in your browser."); Hint(maker, "Copies the username " + MakerId + ".");
-        shape.Click += (s, e) => Shrink(!Mini); wheel.Click += (s, e) => Go((mode + 1) % 3);
+        shape.Click += (s, e) => Shrink(!Mini); wheel.Click += (s, e) => Go((mode + 1) % modes.Length);
         gear.Click += (s, e) => Gear(!Setup); back.Click += (s, e) => Gear(false);
         calm.CheckedChanged += (s, e) => { settings.Performance = calm.Checked; if (Still) Clear(); Perform(); Save(); Tick(); };
         themes.Picked += Paint0;
@@ -539,7 +539,7 @@ public partial class App : Form, ILively, IGround
     void Dress()
     {
         BackColor = Ink.Back; foreach (Control c in Controls) Dress(c); foreach (TextBox b in new[] { link, ping, title }) { b.BackColor = Ink.Paper; b.ForeColor = Ink.Text; } change.BackColor = Ink.Paper;
-        for (int n = 0; n < 3; n++) modes[n].Glow = Ink.Own(n); check.Glow = record.Glow = chips[0].Glow = chips[1].Glow = copy.Glow = Ink.Jade; calm.Glow = Ink.Mix(Ink.Dim, Ink.Text, .5);
+        for (int n = 0; n < modes.Length; n++) modes[n].Glow = Ink.Own(n); check.Glow = record.Glow = chips[0].Glow = chips[1].Glow = copy.Glow = Ink.Jade; calm.Glow = Ink.Mix(Ink.Dim, Ink.Text, .5);
         minutes.Glow = often.Glow = pauseFor.Glow = Ink.Cult; rec.Glow = chips[2].Glow = chips[3].Glow = rounds.Glow = speed.Glow = picker.Glow = rename.Glow = remove.Glow = shelf.Glow = Ink.Violet;
         web.Glow = Ink.Mix(Ink.Dim, Ink.Text, .7); maker.Glow = Color.FromArgb(139, 148, 236); foreach (Entry l in story.Lines) l.Rows = null;
     }
@@ -594,7 +594,7 @@ public partial class App : Form, ILively, IGround
     void ShowMode()
     {
         SuspendLayout();
-        Hint(start, mode == Mimic ? "Plays the macro while Roblox is in front, and waits while it is not." : mode == Refine ? "While it is on, it moves the mouse and presses Space in the game." : "It only looks at the game. Only Anti AFK ever clicks in it.");
+        Hint(start, mode == Fight ? "Fights the boss while Roblox is in front: it presses your skills and plays the skill checks." : mode == Mimic ? "Plays the macro while Roblox is in front, and waits while it is not." : mode == Refine ? "While it is on, it moves the mouse and presses Space in the game." : "It only looks at the game. Only Anti AFK ever clicks in it.");
         Hint(shape, Mini ? "Makes the window large again. Esc does the same." : "Shrinks the window to a small bar"); shape.AccessibleName = Mini ? "Large Window" : "Small Window"; shape.Kind = Mini ? 5 : 4;
         Hint(trial, mode == Refine ? "Sends a small pill card to Discord." : "Sends a test alert with a picture of the game."); trial.AccessibleName = mode == Refine ? "Send a Test Card" : "Send a Test Alert";
         ShowPage();
@@ -688,7 +688,7 @@ public partial class App : Form, ILively, IGround
         else if (s == null) Say("LINKING", "FINDING THE GAME", "Looking for the game...");
         else if (watcher.PausedUntil != null) Say("PAUSED", Clock(watcher.PausedUntil.Value - Today()) + " LEFT", (s.Paused && s.Text.StartsWith("You are walking") ? "You are walking. " : "") + "No alert goes out and nothing is pressed.");
         else if (s.Alarm) { Say(s.View == View.Closed ? "NO GAME" : s.View == View.Minimized ? "NO VIEW" : "STOPPED", "FOR " + Long(quiet), s.Text); noteBad = true; }
-        else if (s.Held) Say("PAUSED", "DURING ALCHEMY", s.Text);
+        else if (s.Held) Say("PAUSED", boss.On ? "DURING THE FIGHT" : "DURING ALCHEMY", boss.On ? "Paused while the boss is on." : s.Text);
         else
         {
             Say(s.Gain != null ? s.Gain.Split(' ')[0] : s.Seen || s.Kind != null ? "TRAINING" : "WAITING", s.Kind != null ? s.Kind.ToUpperInvariant() : s.Seen ? "GAIN SEEN" : "FOR A GAIN", s.Text);
@@ -757,7 +757,8 @@ public partial class App : Form, ILively, IGround
         // The watcher goes on, because an alert too much is better than none.
         try { player.On = player.LookOnly = wasOn = false; byUser = true; } catch (Exception) { }
         try { halted = true; macro.Stop(); } catch (Exception) { }
-        said = "Something went wrong, so it stopped: " + e.Message; answer = said; Tell("Something went wrong: " + e.Message, true); Put("Error", "Something went wrong: " + e.Message, LogKind.Error);
+        try { boss.On = false; } catch (Exception) { }
+        bossSaid = said = "Something went wrong, so it stopped: " + e.Message; answer = said; Tell("Something went wrong: " + e.Message, true); Put("Error", "Something went wrong: " + e.Message, LogKind.Error);
         Tick();
     }
 
@@ -766,7 +767,7 @@ public partial class App : Form, ILively, IGround
     bool Save()
     {
         try { settings.Save(); saveTold = ""; return true; }
-        catch (Exception e) { string text = "Could not save your choice: " + e.Message; if (text != saveTold) Put("Error", saveTold = text, LogKind.Error); if (mode == Refine) said = text; else if (mode == Mimic) Aside(text); else Tell(text, true); return false; }
+        catch (Exception e) { string text = "Could not save your choice: " + e.Message; if (text != saveTold) Put("Error", saveTold = text, LogKind.Error); if (mode == Refine) said = text; else if (mode == Mimic || mode == Fight) Aside(text); else Tell(text, true); return false; }
     }
 
     // ---- Macros
@@ -774,11 +775,11 @@ public partial class App : Form, ILively, IGround
     bool Busy { get { return macro.Now.Mode != MacroMode.Idle; } }
     /// <summary>Says for a few seconds why something does not happen.</summary>
     void Aside(string text) { aside = text; asideMode = mode; asideUntil = Seconds == null ? 0 : Seconds() + 7; }
-    /// <summary>A macro runs, so alchemy may not. Both would press keys at the same time.</summary>
+    /// <summary>A macro or a fight runs, so alchemy may not. Both would press keys at the same time.</summary>
     bool Occupied()
     {
-        MacroMode m = macro.Now.Mode; if (m == MacroMode.Idle) return false;
-        Quiet(); Aside("A macro is " + (m == MacroMode.Playing ? "playing" : "being recorded") + ". Stop it first, then start alchemy."); Tick();
+        MacroMode m = macro.Now.Mode; if (m == MacroMode.Idle && !boss.On) return false;
+        Quiet(); Aside(boss.On ? "The boss is on. Stop it first, then start alchemy." : "A macro is " + (m == MacroMode.Playing ? "playing" : "being recorded") + ". Stop it first, then start alchemy."); Tick();
         return true;
     }
     /// <summary>The other way around, and the rest that has to be ready before a macro starts.</summary>
@@ -786,6 +787,7 @@ public partial class App : Form, ILively, IGround
     {
         Quiet(); Leave1(); aside = "";
         if (player.On) { Aside("Alchemy is running. Stop it first, then " + then + "."); Tick(); return false; }
+        if (boss.On) { Aside("The boss is on. Stop it first, then " + then + "."); Tick(); return false; }
         if (player.LookOnly) End();
         return true;
     }
@@ -1145,22 +1147,22 @@ public partial class App : Form, ILively, IGround
         Follow(on, look, t);
         Report(on, t);
         Learn(t);
-        Mind(t, past);
+        Mind(t, past); MindBoss(t, past);
         wasInFront |= (on || look) && now.GameInFront;
         Decide(on, look, t);
-        if (mode == Cultivate) DecideWatch(watch, t); else if (mode == Mimic) DecideMacro(t);
+        if (mode == Cultivate) DecideWatch(watch, t); else if (mode == Mimic) DecideMacro(t); else if (mode == Fight) DecideBoss(t);
         if (Setup) DecideSetup(t);
         if (Mini) DecideLine(t);
 
         bool stuck = face == Face.Stopped || face == Face.NoEnglish, alarm = watch && state != null && state.Alarm;
-        bool runs = doing.Mode != MacroMode.Idle, live = mode == Refine ? on || look || t - gradeAt < 1.2 : mode == Mimic ? runs || t - roundAt < 1 : watch;
+        bool runs = doing.Mode != MacroMode.Idle, live = mode == Refine ? on || look || t - gradeAt < 1.2 : mode == Mimic ? runs || t - roundAt < 1 : mode == Fight ? boss.On || t - struckAt < 1.1 : watch;
         Spin(past, live && !(mode == Refine && stuck));
-        Show(t, live, emblem.Tick(past, Ink.Look.Name, alarm || stuck || Broken ? IconMood.Look : watch || on || look || runs ? IconMood.Runs : IconMood.Rest, Still),
-            alarm ? Light.Look : watch ? Light.On : Light.Off, stuck ? Light.Look : on || look ? Light.On : Light.Off, Broken ? Light.Look : runs ? Light.On : Light.Off);
+        Show(t, live, emblem.Tick(past, Ink.Look.Name, alarm || stuck || Broken || Downed ? IconMood.Look : watch || on || look || runs || boss.On ? IconMood.Runs : IconMood.Rest, Still),
+            new[] { alarm ? Light.Look : watch ? Light.On : Light.Off, stuck ? Light.Look : on || look ? Light.On : Light.Off, Broken ? Light.Look : runs ? Light.On : Light.Off, Downed ? Light.Look : boss.On ? Light.On : Light.Off });
     }
 
     /// <summary>Brings the news to the window, the buttons and the taskbar. Only what changed is drawn, and nothing while nobody can see it.</summary>
-    void Show(double t, bool live, bool sign, Light eye, Light pot, Light hand)
+    void Show(double t, bool live, bool sign, Light[] lights)
     {
         bool hidden = WindowState == FormWindowState.Minimized, active = Active;
         if (sign)
@@ -1171,7 +1173,7 @@ public partial class App : Form, ILively, IGround
         }
         bool top = !hidden && (active || (Mini ? Seen(12, 44) : Seen(100, (int)Math.Max(340, Ink.Look.Stage.Bottom - 42)))), low = top || !hidden && !Mini && Seen(16, High - 16);
 
-        bool on = mode == Refine ? player.On : mode == Mimic ? doing.Mode == MacroMode.Playing : watcher.On, tape = doing.Mode == MacroMode.Recording, idle = doing.Mode == MacroMode.Idle, strong = mode != Mimic || on || idle && saved.Length > 0; string words = on ? "Stop" : "Start";
+        bool on = mode == Refine ? player.On : mode == Mimic ? doing.Mode == MacroMode.Playing : mode == Fight ? boss.On : watcher.On, tape = doing.Mode == MacroMode.Recording, idle = doing.Mode == MacroMode.Idle, strong = mode != Mimic || on || idle && saved.Length > 0; string words = on ? "Stop" : "Start";
         // What is trained colors the moon. With the sky the light changes everywhere, so all of it fades over.
         bool cold = state != null ? state.Kind == null ? Ink.Cold : state.Kind == "Qi" : Ink.Cold; string other = null; if (cold != Ink.Cold || (other = Sky) != sky) Blend(() => { Ink.Cold = cold; sky = Sky; Dress(); Invalidate(true); });
         Color accent = Ink.Own(mode);
@@ -1181,7 +1183,7 @@ public partial class App : Form, ILively, IGround
         foreach (GlowButton b in new[] { start, check, rec }) { string name = (b == rec && tape ? "Stop Recording" : b.Text) + (b.Key == "" ? "" : ", " + b.Key); if (b.AccessibleName != name) b.AccessibleName = name; }
         foreach (GlowButton b in new[] { start, rec }) Say1(b, Mini ? b.AccessibleName : b.AccessibleDescription);
         Say1(this, Mini ? Note : "");
-        start.Glow = on ? Ink.Bad : accent; start.Fill = on || mode != Cultivate && (mode == Mimic || face != Face.Idle) ? mode == Cultivate && state != null && state.Alarm ? Color.FromArgb(184, 44, 34) : Ink.Deep(mode) : Ink.Look.Rest; rec.Fill = tape ? Ink.Look.Tape : Ink.Deep(2); pause.Fill = Ink.Deep(0); check.Fill = Ink.Deep(1);
+        start.Glow = on ? Ink.Bad : accent; start.Fill = on || mode != Cultivate && (mode == Mimic || mode == Fight || face != Face.Idle) ? mode == Cultivate && state != null && state.Alarm ? Color.FromArgb(184, 44, 34) : Ink.Deep(mode) : Ink.Look.Rest; rec.Fill = tape ? Ink.Look.Tape : Ink.Deep(2); pause.Fill = Ink.Deep(0); check.Fill = Ink.Deep(1);
         if (start.Strong != strong) { start.Soft(); start.Strong = strong; start.Invalidate(); }
         bool can = mode != Mimic || !tape; if (start.Enabled != can) start.Enabled = can;
         ShowMacro(tape, idle);
@@ -1207,9 +1209,7 @@ public partial class App : Form, ILively, IGround
         if (low)
         {
             bool bright = Still || t % 1 < .5;
-            modes[0].Set(mode == 0, eye, eye != Light.Look || bright, eye == Light.Look ? "needs a look" : eye == Light.On ? "running" : "off");
-            modes[1].Set(mode == 1, pot, pot != Light.Look || bright, pot == Light.Look ? "needs a look" : pot == Light.On ? "running" : "off");
-            modes[2].Set(mode == 2, hand, hand != Light.Look || bright, hand == Light.Look ? "needs a look" : hand == Light.On ? "running" : "off");
+            for (int n = 0; n < modes.Length; n++) modes[n].Set(mode == n, lights[n], lights[n] != Light.Look || bright, lights[n] == Light.Look ? "needs a look" : lights[n] == Light.On ? "running" : "off");
             Countdown();
             if (Setup) New(1, "settings" + Note + noteBad, SayArea);
         }
@@ -1223,7 +1223,7 @@ public partial class App : Form, ILively, IGround
         }
         // What stopped by itself waits for the user, maybe for hours, so nothing moves then. The clock of Windows ticks in steps of 16, and 30 fits into two of them.
         int pace = Still || Setup || mode != Cultivate && scene.Act == Act.Stop && See().Act == Act.Stop ? 0 : Ink.Look.Pace(See()); if (pace > 0 && pace < 34) pace = 30; if (!Still && !Setup && pace == 0 && mode == Cultivate && Math.Abs(level - aim) > .004) pace = 33; bool moves = top && pace > 0;
-        if (Mini) { moves = ShowBar(top, pace > 0 && pace < 90, new[] { eye, pot, hand }); pace = 66; }
+        if (Mini) { moves = ShowBar(top, pace > 0 && pace < 90, lights); pace = 66; }
         else if (top && !Setup && (New(0, mode + Big + "|" + Small + "|" + Third + (Still || pace == 0 ? Now0() : ""), RingArea) || moves)) { Invalidate(RingArea); }
         if (top && !Setup && !Mini) New(2, mode + Big + "|" + Small + "|" + Third + BigColor.ToArgb(), WordArea);
 
@@ -1311,7 +1311,7 @@ public partial class App : Form, ILively, IGround
     void Say(string big, string small, string note) { Big = big; Small = small; Note = note; }
     bool InJade { get { return now.Ball >= now.ZoneTop && now.Ball <= now.ZoneBottom; } }
     static string Share(int part, int rest) { return part + rest == 0 ? "–" : 100 * part / (part + rest) + "%"; }
-    internal string[] Facts() { return mode == Cultivate ? WatchFacts() : mode == Mimic ? MacroFacts() : new[] { now.Brews.ToString(), Share(now.Perfect, now.Good + now.Miss), Share(now.FireIn, now.FireOut) }; }
+    internal string[] Facts() { return mode == Cultivate ? WatchFacts() : mode == Mimic ? MacroFacts() : mode == Fight ? BossFacts() : new[] { now.Brews.ToString(), Share(now.Perfect, now.Good + now.Miss), Share(now.FireIn, now.FireOut) }; }
 
     // ---- The window itself: no Windows frame, but it moves, minimizes and has a shadow like any other.
 
@@ -1411,6 +1411,7 @@ public partial class App : Form, ILively, IGround
         watcher.Dispose();                               // first, so that the end of alchemy tells it nothing
         // A recording is saved, and a macro lets go of its keys. Whatever happens there, the player ends too.
         try { macro.Stop(); macro.Dispose(); } catch (Exception) { }
+        try { boss.Dispose(); } catch (Exception) { }
         player.Dispose();
         now = player.Now;                                // with the pill that it was still reading
         if (!run) Report(false, Seconds());

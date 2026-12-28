@@ -153,6 +153,23 @@ class Echo : IMacro
     public Echo With(params string[] names) { foreach (string n in names) Kept.Add(new MacroInfo { Name = n, Milliseconds = 24000 + 9000 * Kept.Count, Inputs = 57 + 31 * Kept.Count }); return this; }
 }
 
+/// <summary>Stands in for the part that fights a boss. It never presses anything.</summary>
+class Foe : IBoss
+{
+    bool on;
+    public BossStatus See = new BossStatus();
+    public int Starts, Cleared, Disposed;
+    public bool On { get { return on; } set { if (value && !on) { Starts++; See = new BossStatus { On = true, GameInFront = true, Stage = BossStage.Look, Text = "Waiting for a boss.", Kills = See.Kills, Checks = See.Checks }; } else if (!value && on) See = new BossStatus { Kills = See.Kills, Checks = See.Checks, Tickets = See.Tickets }; on = value; } }
+    public BossWishes Wishes { get; set; }
+    public BossStatus Now { get { return See; } }
+    public Action<LogKind, string> Log { get; set; }
+    public Func<bool> Visited { get; set; }
+    public void ClearCounts() { Cleared++; See.Kills = See.Checks = 0; }
+    public void StopItself(string why) { on = false; See = new BossStatus { StoppedWhy = why, GameInFront = true, Kills = See.Kills, Checks = See.Checks, Tickets = See.Tickets }; }
+    public void Dispose() { Disposed++; on = false; }
+    public Foe() { Wishes = new BossWishes(); }
+}
+
 /// <summary>The real window, but off the screen, without real hotkeys, and Windows can never give it the focus.</summary>
 class Hidden : App
 {
@@ -179,12 +196,13 @@ class Hidden : App
     public readonly Gaze G;
     public readonly Fake F;
     public readonly Echo M;
+    public readonly Foe B;
     /// <summary>Where the app itself has put the window.</summary>
     public readonly Rectangle Born;
     public static readonly DateTime Day = new DateTime(2026, 1, 5, 12, 0, 0);
-    public Hidden(Pretend p, Gaze gaze, Echo m, Fake f, string file, float scale) : base(p, gaze, m, file, scale, f.Send)
+    public Hidden(Pretend p, Gaze gaze, Echo m, Foe b, Fake f, string file, float scale) : base(p, gaze, m, b, file, scale, f.Send)
     {
-        Born = Bounds; P = p; G = gaze; M = m; F = f; Desk = Wide; Today = () => Day.AddSeconds(Time); gaze.Clock = () => Day.AddSeconds(Time); StartPosition = FormStartPosition.Manual; Location = Ghost ? Point.Empty : Far; if (Ghost) Opacity = 0;
+        Born = Bounds; P = p; G = gaze; M = m; B = b; F = f; Desk = Wide; Today = () => Day.AddSeconds(Time); gaze.Clock = () => Day.AddSeconds(Time); StartPosition = FormStartPosition.Manual; Location = Ghost ? Point.Empty : Far; if (Ghost) Opacity = 0;
         Seconds = () => Time; ToClipboard = text => Copied = text; Browse = url => Opened += url;
     }
     protected override CreateParams CreateParams { get { CreateParams p = base.CreateParams; p.ExStyle |= 0x8040000; if (Ghost) { p.ExStyle |= 0x80020; p.Style |= 0x8000000; } return p; } }
@@ -270,7 +288,7 @@ static class WindowTest
     {
         // F8 and F9 belong to the macros at first. Here they are free, so that the tests of the other keys can choose them.
         if (settings == null) { settings = file; Write(usual ? "" : "record key F3\r\nplay key F4"); }
-        Hidden a = new Hidden(new Pretend(), new Gaze(), macros ?? new Echo(), new Fake(), settings, scale);
+        Hidden a = new Hidden(new Pretend(), new Gaze(), macros ?? new Echo(), new Foe(), new Fake(), settings, scale);
         a.Show(); if (theme0 != 0) a.Dye(theme0); Application.DoEvents(); a.Tick(); Look();
         return a;
     }
@@ -1277,7 +1295,7 @@ static class WindowTest
         using (Hidden a = Open(1, file)) { Same(Ink.Theme, 1, "the next start has it"); a.Close(); }
         foreach (string s in new[] { "theme", "theme gold", "" }) using (Hidden a = OpenWatch(1, s)) { Same(Ink.Theme, 0, "a strange line: " + s); a.Close(); }
         // Windows can ask for the first picture before the first look at the game.
-        foreach (string s in new[] { "", "theme ink" }) { File.WriteAllText(file, s); using (Hidden a = new Hidden(new Pretend(), new Gaze(), new Echo(), new Fake(), file, 1)) { int before = errors; a.Show(); using (Bitmap b = Shot0(a)) Same(errors, before, "drawn before the first look: " + s); a.Close(); } }
+        foreach (string s in new[] { "", "theme ink" }) { File.WriteAllText(file, s); using (Hidden a = new Hidden(new Pretend(), new Gaze(), new Echo(), new Foe(), new Fake(), file, 1)) { int before = errors; a.Show(); using (Bitmap b = Shot0(a)) Same(errors, before, "drawn before the first look: " + s); a.Close(); } }
         // The moon has the color of what is trained, and keeps it until something else is trained.
         using (Hidden a = OpenWatch())
         {
@@ -2062,9 +2080,16 @@ static class WindowTest
         of("ring", a => { Play(a); Status s = Some(Step.Ring); s.Closing = .4; a.P.See = s; }); of("fire", a => { Play(a); Fire(a, .45); }); of("tally", a => { Play(a); Give(a, P(910), P(1000), P(640), P(910), P(875), P(910)); a.Turn(App.Pills); });
         of("log", a => { Tale(a, false); a.Turn(App.Logbook); }); of("alchemy-idle", a => { a.link.Text = Link1; a.Turn(App.Discord); }); of("alchemy-stopped", a => { Play(a); a.P.See = new Status { On = false, StoppedWhy = "Refine again is grey: the herbs are used up." }; a.P.On = false; });
         of("macro", a => { a.M.With("Farm Loop", "Boss Rotation", "Daily Quests"); a.Go(App.Mimic); a.rounds.Number = 10; a.Tick(); a.start.PerformClick(); a.M.See = Turn(3, 10, 9000); }); of("macros", a => { a.M.With("Alchemy Walk", "Boss Rotation", "Daily Quests", "Farm Loop", "Night Run"); a.Go(App.Mimic); a.Turn(App.Shelf); }); of("record", a => { a.Go(App.Mimic); a.rec.PerformClick(); a.M.See = new MacroStatus { Mode = MacroMode.Recording, Milliseconds = 23000, Inputs = 41 }; });
+        Action<Hidden, BossStage, Action<BossStatus>> fight = (a, stage, more) => { a.Go(App.Fight); a.start.PerformClick(); a.B.Wishes = new BossWishes { Tickets = true }; BossStatus s = Foe0(stage); if (more != null) more(s); a.B.See = s; };
+        of("boss-idle", a => a.Go(App.Fight)); of("boss-fight", a => fight(a, BossStage.Fight, null)); of("boss-low", a => fight(a, BossStage.Fight, s => { s.Health = .12; s.Fight = TimeSpan.FromSeconds(97); }));
+        of("boss-check", a => fight(a, BossStage.Check, s => { s.Key = 'F'; s.Far = .6; s.Text = "Skill check: press F."; })); of("boss-mash", a => fight(a, BossStage.Check, s => { s.Key = 'E'; s.Mash = true; s.Far = .55; s.Text = "Skill check: press E many times."; }));
+        of("boss-summon", a => fight(a, BossStage.Summon, s => { s.Health = -1; s.Locked = false; s.Name = s.Grade = ""; s.Text = "Burning a Boss Summon Ticket."; })); of("boss-won", a => fight(a, BossStage.Won, s => { s.Health = -1; s.Locked = false; s.Kills = 2; s.Last = TimeSpan.FromSeconds(104); s.Text = "Han Bi-Ryeong is defeated."; }));
+        of("boss-stopped", a => { fight(a, BossStage.Look, null); a.After(.1); a.B.StopItself("No Boss Summon Tickets are left."); });
         of("settings", a => { a.Go(App.Cultivate); a.Gear(true); });
-        of("small-watch", a => { train(a, body); a.Shrink(true); }); of("small-qi", a => { train(a, qi); a.Shrink(true); for (int i = 0; i < 900; i++) a.After(.033); }); of("small-ring", a => { Play(a); Status s = Some(Step.Ring); s.Closing = .4; a.P.See = s; a.Shrink(true); }); of("small-macro", a => { a.M.With("Farm Loop"); a.Go(App.Mimic); a.start.PerformClick(); a.M.See = Turn(3, 10, 9000); a.Shrink(true); }); of("small-idle", a => { a.Go(App.Cultivate); a.Shrink(true); });
+        of("small-boss", a => { fight(a, BossStage.Fight, null); a.Shrink(true); }); of("small-watch", a => { train(a, body); a.Shrink(true); }); of("small-qi", a => { train(a, qi); a.Shrink(true); for (int i = 0; i < 900; i++) a.After(.033); }); of("small-ring", a => { Play(a); Status s = Some(Step.Ring); s.Closing = .4; a.P.See = s; a.Shrink(true); }); of("small-macro", a => { a.M.With("Farm Loop"); a.Go(App.Mimic); a.start.PerformClick(); a.M.See = Turn(3, 10, 9000); a.Shrink(true); }); of("small-idle", a => { a.Go(App.Cultivate); a.Shrink(true); });
     }
+    /// <summary>One moment of a fight, with made-up numbers.</summary>
+    static BossStatus Foe0(BossStage stage) { return new BossStatus { On = true, GameInFront = true, Locked = true, Stage = stage, Text = "Fighting Han Bi-Ryeong.", Name = "Han Bi-Ryeong, the Dawn Sky", Grade = "Nightmare", Health = .62, Kills = 1, Checks = 7, Tickets = 1, Fight = TimeSpan.FromSeconds(41) }; }
     /// <summary>What is new, and nothing else: WindowTest.exe only Peek</summary>
     static void Peek()
     {

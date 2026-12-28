@@ -16,7 +16,7 @@ class IncenseLook : Look
     public IncenseLook() : base("Incense")
     {
         Small = "font-incense.ttf"; Large = "font-incense-large.ttf"; Size = 1.13f; LargeSize = 1.2f; Corner = 13; Knob = 38; TitleSize = 11.6f; TitleGap = 3;
-        Modes = new[] { new RectangleF(22, 46, 104, 40), new RectangleF(128, 46, 84, 40), new RectangleF(214, 46, 78, 40) }; ModeSide = new float[3]; ModeSize = 14.6f;
+        Modes = new[] { new RectangleF(22, 46, 104, 40), new RectangleF(128, 46, 84, 40), new RectangleF(214, 46, 68, 40), new RectangleF(285, 46, 46, 40) }; ModeSide = new float[4]; ModeSize = 14.6f;
         Stage = new RectangleF(284, 44, 156, 433); Words = new RectangleF(21, 118, 258, 116); WordSide = 0; WordSize = 56;
         Note = new RectangleF(22, 254, 254, 84); NoteSide = 0; NoteSize = 17; Tabs = 491; TabSize = 14;
         Facts = new[] { Spot.Below(22, 384, 0, 80), Spot.Below(105, 384, 0, 82), Spot.Below(196, 384, 0, 86) };
@@ -25,18 +25,18 @@ class IncenseLook : Look
 
     public override void Colors()
     {
-        Ink.Back = Hex(0x252321); Ink.Panel = Hex(0x302d2a); Ink.Line = Hex(0x5a554f); Ink.Text = Hex(0xf1ece4); Ink.Dim = Hex(0xaaa299); Ink.Jade = Hex(0xe9b65e); Ink.Violet = Hex(0xe6dfd3);
+        Ink.Back = Hex(0x252321); Ink.Panel = Hex(0x302d2a); Ink.Line = Hex(0x5a554f); Ink.Text = Hex(0xf1ece4); Ink.Dim = Hex(0xaaa299); Ink.Jade = Hex(0xe9b65e); Ink.Violet = Hex(0xe6dfd3); Ink.Foe = Hex(0xc9a5dc);
         Ink.Qi = Hex(0x93b7c4); Ink.Physique = Hex(0xe07434); Ink.Gold = Hex(0xe9b65e); Ink.Good = Hex(0xa9c08a); Ink.Bad = Hex(0xff7a55); Ink.Warn = Hex(0xffa05c); Ink.Paper = Hex(0x1d1b1a);
     }
     public override Color Cult(bool cold) { return Hex(cold ? 0x9cc6d6 : 0xff8a3d); }
-    public override Color Deep(int mode) { return Hex(mode == 2 ? 0xdcd5c9 : mode == 1 ? 0x9a6a1e : Ink.Cold ? 0x3f6f80 : 0xc4571f); }
+    public override Color Deep(int mode) { return Hex(mode == 3 ? 0x77508f : mode == 2 ? 0xdcd5c9 : mode == 1 ? 0x9a6a1e : Ink.Cold ? 0x3f6f80 : 0xc4571f); }
     public override Color Rest { get { return Hex(0x6d665f); } }
 
     // ---- What does not move
 
     public override string Sky(Scene s)
     {
-        if (s.Act == Act.Off) return "idle"; if (s.Mode == 2) return "macro"; if (s.Mode == 1) return s.Act == Act.Stop ? "idle" : "gold";
+        if (s.Mode == 3) s = s.AsMacro(); if (s.Act == Act.Off) return "idle"; if (s.Mode == 2) return "macro"; if (s.Mode == 1) return s.Act == Act.Stop ? "idle" : "gold";
         return s.Act == Act.Stop ? "stop" : s.Act == Act.Pause ? "pause" : s.Cold ? "qi" : "warm";
     }
     /// <summary>The light, from the top to the bottom.</summary>
@@ -82,7 +82,7 @@ class IncenseLook : Look
     /// <summary>The smoke drifts slowly. A gain and an alarm are a little quicker, the games as quick as they need it.</summary>
     public override int Pace(Scene s)
     {
-        if (s.Act == Act.Off) return 0; if (s.Act == Act.Ring || s.Act == Act.Fire) return 33; if (s.Act == Act.Stop) return s.Mode == 0 ? 60 : 100; return s.Flash > 0 || s.Act == Act.Seek ? 50 : 100;
+        if (s.Mode == 3) s = s.AsMacro(); if (s.Act == Act.Off) return 0; if (s.Act == Act.Ring || s.Act == Act.Fire) return 33; if (s.Act == Act.Stop) return s.Mode == 0 ? 60 : 100; return s.Flash > 0 || s.Act == Act.Seek ? 50 : 100;
     }
     static int P(float n, Scene s) { return (int)Math.Round(n * s.K); }
     static double Clamp(double n) { return Math.Max(0, Math.Min(1, n)); }
@@ -99,7 +99,7 @@ class IncenseLook : Look
 
     public override void Move(Canvas c, Scene s)
     {
-        smoke.Begin(s.K); if (s.Mode == 0) Stick(c, s); else if (s.Mode == 1) Pot(c, s); else Hang(c, s);
+        if (s.Mode == 3) s = s.AsMacro(); smoke.Begin(s.K); if (s.Mode == 0) Stick(c, s); else if (s.Mode == 1) Pot(c, s); else Hang(c, s);
     }
     void Show(Canvas c, Color thin, Color thick, double strong) { c.Put(smoke.Colored(thin, thick, strong), c.P(Stage.X), c.P(Stage.Y)); }
     /// <summary>Smoke that rises from this place and spreads out. `wide`: also the two veils beside the first one.</summary>
@@ -266,7 +266,7 @@ class IncenseLook : Look
 
     public override void Tiny(Canvas c, Scene s)
     {
-        Graphics g = c.G; const float C = 24;
+        if (s.Mode == 3) s = s.AsMacro(); Graphics g = c.G; const float C = 24;
         if (s.Mode == 0)
         {
             bool stop = s.Act == Act.Stop, off = s.Act == Act.Off, seek = s.Act == Act.Seek; float y = off || seek ? 13 : (float)(36 - 23 * Clamp(s.Level));

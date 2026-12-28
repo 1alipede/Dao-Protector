@@ -14,7 +14,7 @@ class LiliesLook : Look
     public LiliesLook() : base("Lilies")
     {
         Small = "font-lilies.ttf"; Large = "font-lilies-large.ttf"; Corner = 8; Knob = 38; TitleSize = 12.4f; TitleGap = 2.6f;
-        Modes = new[] { new RectangleF(22, 46, 120, 40), new RectangleF(160, 46, 120, 40), new RectangleF(312, 46, 120, 40) }; ModeSize = 15.6f;
+        Modes = new[] { new RectangleF(22, 46, 130, 40), new RectangleF(160, 46, 116, 40), new RectangleF(281, 46, 66, 40), new RectangleF(385, 46, 48, 40) }; ModeSide = new float[4]; ModeSize = 15.6f;
         Words = new RectangleF(22, 92, 212, 100); WordSide = 0; WordSize = 50; Note = new RectangleF(250, 102, 168, 80); NoteSide = 1; NoteSize = 15.5f;
         Facts = new[] { Spot.Below(22, 211, 0), Spot.Below(220, 211, .5f), Spot.Below(418, 211, 1) }; Tabs = 288; TabSize = 14.2f; Page = 308;
         Start = new RectangleF(22, 464, 190, 46); Second = new RectangleF(228, 464, 190, 46); Stage = new RectangleF(0, Top, 440, High);
@@ -44,11 +44,11 @@ class LiliesLook : Look
 
     public override void Colors()
     {
-        Ink.Back = Hex(0x120e1b); Ink.Panel = Hex(0x1d1629); Ink.Line = Hex(0x3f3253); Ink.Text = Hex(0xf0e6f4); Ink.Dim = Hex(0xaa9cbd); Ink.Jade = Hex(0xf6bb52); Ink.Violet = Hex(0xd7a4f5);
+        Ink.Back = Hex(0x120e1b); Ink.Panel = Hex(0x1d1629); Ink.Line = Hex(0x3f3253); Ink.Text = Hex(0xf0e6f4); Ink.Dim = Hex(0xaa9cbd); Ink.Jade = Hex(0xf6bb52); Ink.Violet = Hex(0xd7a4f5); Ink.Foe = Hex(0x84e0b8);
         Ink.Qi = Hex(0xa9c4f5); Ink.Physique = Hex(0xf0466a); Ink.Gold = Hex(0xf6bb52); Ink.Good = Hex(0x9ed3a6); Ink.Bad = Hex(0xff6b88); Ink.Warn = Hex(0xffa98c); Ink.Paper = Hex(0x100e1c);
     }
     public override Color Cult(bool cold) { return Hex(cold ? 0xa8c4ff : 0xff5c7c); }
-    public override Color Deep(int mode) { return Hex(mode == 2 ? 0x77399f : mode == 1 ? 0x9a5f12 : Ink.Cold ? 0x3f62ab : 0xb81c42); }
+    public override Color Deep(int mode) { return Hex(mode == 3 ? 0x1f7a5c : mode == 2 ? 0x77399f : mode == 1 ? 0x9a5f12 : Ink.Cold ? 0x3f62ab : 0xb81c42); }
     public override Color Rest { get { return Hex(0x594a6d); } }
 
     // ---- The flowers. They are drawn once for each step and size, and then only copied.
@@ -208,7 +208,7 @@ class LiliesLook : Look
     static bool Tape(Scene s) { return s.Act == Act.Tape || s.Act == Act.Seek && s.Round < 1; }
     public override string Sky(Scene s)
     {
-        Act a = s.Act; if (s.Mode == 0) return a == Act.Off ? "dark" : Own(s).Name + (a == Act.Stop ? " stop" : a == Act.Pause ? " pause" : a == Act.Seek ? " seek" : "");
+        if (s.Mode == 3) s = s.AsMacro(); Act a = s.Act; if (s.Mode == 0) return a == Act.Off ? "dark" : Own(s).Name + (a == Act.Stop ? " stop" : a == Act.Pause ? " pause" : a == Act.Seek ? " seek" : "");
         if (s.Mode == 1) return a == Act.Off ? "closed" : a == Act.Stop ? "closed stop" : a == Act.Fire ? "gold fire" : a == Act.Ring || a == Act.Pill && !New0(s) ? "gold ring" : a == Act.Pill ? "gold pill" : "gold seek";
         return "water " + (Tape(s) ? "tape" : a == Act.Stop ? "stop" : a == Act.Play || a == Act.Seek ? "row" : a == Act.Done ? "done" : "off");
     }
@@ -237,7 +237,7 @@ class LiliesLook : Look
     static readonly float[][] low = { new[] { 36f, 694, 38 }, new[] { 110f, 684, 40 }, new[] { 184f, 698, 38 }, new[] { 258f, 688, 40 }, new[] { 332f, 698, 38 }, new[] { 404f, 684, 40 } };
     public override void Ground(Graphics g, Scene s)
     {
-        string sky = Sky(s); Hue p = Now(s); Night(g, p, 738); Action<Bitmap, float, float> put = (b, x, y) => Art.Put(g, b, P(x, s), P(y, s));
+        if (s.Mode == 3) s = s.AsMacro(); string sky = Sky(s); Hue p = Now(s); Night(g, p, 738); Action<Bitmap, float, float> put = (b, x, y) => Art.Put(g, b, P(x, s), P(y, s));
         if (s.Mode == 0) { Far(g, s, p, 606, 21, .32f, s.Act == Act.Stop ? 0 : 7, s.Act == Act.Off || s.Act == Act.Seek ? 0 : 1); return; }
         if (s.Mode == 1)
         {
@@ -270,10 +270,10 @@ class LiliesLook : Look
 
     public override int Pace(Scene s)
     {
-        if (s.Act == Act.Off || s.Act == Act.Done && s.Flash <= 0) return 0; if (Opens(s) || s.Act == Act.Ring || s.Act == Act.Fire) return 33; if (s.Act == Act.Stop) return s.Mode == 0 ? 50 : 100;
+        if (s.Mode == 3) s = s.AsMacro(); if (s.Act == Act.Off || s.Act == Act.Done && s.Flash <= 0) return 0; if (Opens(s) || s.Act == Act.Ring || s.Act == Act.Fire) return 33; if (s.Act == Act.Stop) return s.Mode == 0 ? 50 : 100;
         return s.Act == Act.Seek ? 50 : s.Act == Act.Play || s.Act == Act.Tape ? 66 : s.Mode == 1 ? s.Flash > 0 ? 50 : 90 : s.Act == Act.Run && s.Level < .93 ? 60 : 100;
     }
-    public override void Move(Canvas c, Scene s) { double now = s.Act == Act.Off || s.Act == Act.Done ? 0 : s.Turn; if (s.Mode == 0) Bed(c, s, now); else if (s.Mode == 1) Brew(c, s, now); else Pond(c, s, now); }
+    public override void Move(Canvas c, Scene s) { if (s.Mode == 3) s = s.AsMacro(); double now = s.Act == Act.Off || s.Act == Act.Done ? 0 : s.Turn; if (s.Mode == 0) Bed(c, s, now); else if (s.Mode == 1) Brew(c, s, now); else Pond(c, s, now); }
 
     /// <summary>Small lights that rise slowly.</summary>
     static void Motes(Canvas c, Scene s, double now, Color color, int n, float from, float to)
@@ -432,11 +432,11 @@ class LiliesLook : Look
 
     public override void Bar(Graphics g, Scene s)
     {
-        Hue p = Now(s); Night(g, p, 68); if (s.Mode != 2) return; using (LinearGradientBrush b = new LinearGradientBrush(new RectangleF(-1, 0, 92, 1), night, Ink.Fade(night, 0), 0f)) g.FillRectangle(b, 0, 42, 90, 14); using (LinearGradientBrush b = new LinearGradientBrush(new RectangleF(-1, 0, 92, 1), p.Band, Ink.Fade(p.Band, 0), 0f)) g.FillRectangle(b, 0, 41.5f, 90, 1);
+        if (s.Mode == 3) s = s.AsMacro(); Hue p = Now(s); Night(g, p, 68); if (s.Mode != 2) return; using (LinearGradientBrush b = new LinearGradientBrush(new RectangleF(-1, 0, 92, 1), night, Ink.Fade(night, 0), 0f)) g.FillRectangle(b, 0, 42, 90, 14); using (LinearGradientBrush b = new LinearGradientBrush(new RectangleF(-1, 0, 92, 1), p.Band, Ink.Fade(p.Band, 0), 0f)) g.FillRectangle(b, 0, 41.5f, 90, 1);
     }
     public override void Tiny(Canvas c, Scene s)
     {
-        string sky = Sky(s); Hue p = Now(s); Graphics g = c.G; const float C = 24; double now = s.Act == Act.Off ? 0 : s.Turn; if (s.Act == Act.Stop) c.Put(Glow(s, 48, 48, Hex(0xe02a54)), 0, 0, s.Still ? .7 : .2 + .8 * s.Beat(s.Mode == 0 ? 5 : 1.6)); else if (s.Flash > 0) c.Put(Glow(s, 48, 48, s.Graded ? Grade(s) : p.Pet[3]), 0, 0, .6 * s.Flash);
+        if (s.Mode == 3) s = s.AsMacro(); string sky = Sky(s); Hue p = Now(s); Graphics g = c.G; const float C = 24; double now = s.Act == Act.Off ? 0 : s.Turn; if (s.Act == Act.Stop) c.Put(Glow(s, 48, 48, Hex(0xe02a54)), 0, 0, s.Still ? .7 : .2 + .8 * s.Beat(s.Mode == 0 ? 5 : 1.6)); else if (s.Flash > 0) c.Put(Glow(s, 48, 48, s.Graded ? Grade(s) : p.Pet[3]), 0, 0, .6 * s.Flash);
         if (s.Mode != 1)
         {
             bool water = s.Mode == 2, buds = s.Act == Act.Off || s.Act == Act.Seek; float r = water ? 14.5f : 15.5f, y = water ? 23 : 26, down = (water ? 38 : 48) - y, half = Wide(r) / 2; int x = c.P(C - half), top = c.P(y - half); Hue own = s.Act == Act.Pause ? p.To("pale", p.Sky[2], .4) : p; Bitmap one, two; double way; string low = "small" + own.Name;
@@ -483,10 +483,10 @@ class LiliesLook : Look
     {
         float m = y + 2.6f * k; using (GraphicsPath p = new GraphicsPath()) using (SolidBrush b = new SolidBrush(c)) { p.AddBezier(x, m, x + wide * .25f, m - 2.6f * k, x + wide * .75f, m - 2.6f * k, x + wide, m - .6f * k); p.AddBezier(x + wide, m - .6f * k, x + wide * .75f, m - .5f * k, x + wide * .25f, m, x, m + 1.5f * k); p.CloseFigure(); g.FillPath(b, p); }
     }
-    /// <summary>The first name begins at the left edge, the second one is in the middle, the third one ends at the right edge.</summary>
+    /// <summary>The names reach from edge to edge, with the same room between them. The lamp stands behind each one.</summary>
     public override void Mode(Graphics g, int mode, string name, RectangleF r, float k, bool lit, bool over, int state, Color own, Color lamp)
     {
-        float wide, x; using (Font f = Ink.Font(ModeSize * k)) { wide = Ink.Wide(g, name, f, 0); x = (r.Width - (mode == 2 ? 14 * k : 0) - wide) * mode / 2f; Ink.Spaced(g, name, f, lit || over ? Ink.Text : Ink.Dim, x, Ink.Middle(f, 17 * k), 0, 0); }
+        float wide, x; using (Font f = Ink.Font(ModeSize * k)) { wide = Ink.Wide(g, name, f, 0); x = 0; Ink.Spaced(g, name, f, lit || over ? Ink.Text : Ink.Dim, x, Ink.Middle(f, 17 * k), 0, 0); }
         if (lit) Under(g, x, wide, 28.5f * k, k, own, true); if (state > 0) Lamp(g, x + wide + 8 * k, 17.5f * k, k, lamp);
     }
     /// <summary>It is filled, so that the letters of Windows stand on the same color.</summary>
