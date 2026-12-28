@@ -125,6 +125,9 @@ public class BossWishes
     public bool Tickets; public int Most = 5;
     /// <summary>After so many kills it reads the pity in the Bestiary, and a card is due. 1 to 99.</summary>
     public bool Cards; public int CardEvery = 5;
+    /// <summary>One of Difficulties, which it chooses at the gate of the arena. "": the one that is chosen in the game. The game keeps the choice, also for tickets.</summary>
+    public string Difficulty = "";
+    public static readonly string[] Difficulties = { "Easy", "Normal", "Hard", "Extreme", "Nightmare", "Heaven-Defying" };
 }
 
 /// <summary>One line of the Bestiary: a drop that comes for sure after so many kills. Never changes after it was made.</summary>
@@ -159,6 +162,10 @@ public class BossStatus
     public int Reports;
     /// <summary>What the Bestiary said last, never null. Empty when it was not read, or when nothing there has a pity.</summary>
     public Pity[] Pity = new Pity[0];
+    /// <summary>The Bestiary was read before this card. False: it was not, or it could not be read.</summary>
+    public bool PityRead;
+    /// <summary>It stopped by itself because all is done, and not because something is wrong.</summary>
+    public bool Finished;
     /// <summary>How long it runs, without the time that Roblox was not in front.</summary>
     public TimeSpan Runs;
 }

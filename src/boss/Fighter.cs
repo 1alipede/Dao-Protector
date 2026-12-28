@@ -64,20 +64,20 @@ namespace Bosses
         /// <summary>One look and what follows from it.</summary>
         public void Next()
         {
-            double t = stage.Clock(); Box g; BossWishes w = Wishes();
+            double t = stage.Clock(); Box g; BossWishes w = Wishes(); if (front && t - ran < 5) runs += t - ran; ran = t;
             if (!stage.Front(out g) || !grab(g, pic))
             {
-                fingers.LetGo(); walker.Forget(); Pace = .2; asked = -99;
+                front = false; fingers.LetGo(); walker.Forget(); Pace = .2; asked = -99;
                 Tell(BossStage.Look, stage.Open() ? "Waiting until Roblox is in front." : "Open Roblox first.", null, false); return;
             }
-            Seen s = sight.Look(pic); Pace = .066;
+            front = true; Seen s = sight.Look(pic); Pace = .066;
             if (s.Check != null) { misses = 0; Play(s, t); return; }
             // A check flickers for a look or two when something flies over it.
             if (key != 0 && ++misses < 3) { Pace = .03; return; }
             key = '\0';
-            if (s.Skip == null) skips = 0; else if (++skips >= 2 && t - lastSkip > SkipEvery && Skip(g, s.Skip.Value)) { lastSkip = t; Log(LogKind.Info, "Skipped a scene."); }
+            if (s.Skip == null) skips = 0; else if (++skips >= 2 && t - lastSkip > SkipEvery && Click(g, s.Skip.Value)) { lastSkip = t; Log(LogKind.Info, "Skipped a scene."); }
             if (s.Bar) { Fight(s, g, t, w); return; }
-            if (s.Scene) { seen = t; if (called > 0) called = t; Tell(BossStage.Scene, fighting ? "The boss makes a move." : "Waiting for the boss to begin.", s, true); return; }
+            if (s.Scene) { seen = t; if (called > 0) called = t; if (!fighting && Enter(g, t, w, true)) return; over = Math.Max(over, t - PromptAfter / 2); Tell(BossStage.Scene, fighting ? "The boss makes a move." : "Waiting for the boss to begin.", s, true); return; }
             if (fighting)
             {
                 if (t - seen < Over) { Tell(BossStage.Fight, "Fighting" + Short(" ") + ".", s, true); return; }
@@ -119,11 +119,13 @@ namespace Bosses
             int x, y; bool there = false; if (!stage.Cursor(out x, out y) || !stage.Free(x, y)) { x = g.X + g.W / 2; y = g.Y + g.H * 2 / 5; there = true; if (!stage.Free(x, y)) return false; }
             Act a = new Act { Do = Do.Press, Code = 2, X = x, Y = y }; if (!fingers.Make(a, there)) return false; stage.Rest(TapLong, true); fingers.LetGo(a, false); return true;
         }
-        /// <summary>A left click on the word Skip. The mouse goes back to where it was.</summary>
-        bool Skip(Box g, Point at)
+        /// <summary>A left click at this place of the game. The mouse goes back to where it was.</summary>
+        bool Click(Box g, Point at)
         {
             int x, y; bool had = stage.Cursor(out x, out y); Act to = new Act { Do = Do.Move, X = g.X + at.X, Y = g.Y + at.Y }, a = new Act { Do = Do.Press, X = to.X, Y = to.Y };
-            if (!stage.Free(to.X, to.Y) || !fingers.Make(to, false)) return false; stage.Rest(.06, false);
+            if (!stage.Free(to.X, to.Y) || !fingers.Make(to, false)) return false;
+            // Small real moves, so that Roblox sees the mouse on the button.
+            stage.Rest(.03, false); foreach (int n in new[] { 1, -1 }) { fingers.Make(new Act { Do = Do.Turn, X = n }, false); stage.Rest(.03, false); } stage.Rest(.08, false);
             bool done = fingers.Make(a, true); if (done) { stage.Rest(TapLong, true); fingers.LetGo(a, false); stage.Rest(.03, false); }
             if (had) fingers.Make(new Act { Do = Do.Move, X = x, Y = y }, false); return done;
         }
@@ -158,8 +160,10 @@ namespace Bosses
                 if (t - called < ComeMost) { Tell(BossStage.Summon, "The boss is coming.", s, true); return; }
                 called = -99; Why = "A ticket was burnt, but no boss came."; return;
             }
+            if (s.Ticket == null && Enter(g, t, w, false)) return;
+            if (w.Cards && Kills - carded >= Math.Max(1, w.CardEvery) && t - over > 2.5) { Card(true); return; }
             if (!w.Tickets) { walker.Forget(); Tell(BossStage.Look, "Waiting for a boss.", s, true); Pace = .2; return; }
-            if (Tickets >= Math.Max(1, w.Most)) { Why = "Done: " + Tickets + (Tickets == 1 ? " ticket" : " tickets") + " used."; return; }
+            if (Tickets >= Math.Max(1, w.Most)) { if (w.Cards && Kills > carded) { if (t - over > 2.5) Card(true); return; } Finished = true; Why = "Done: " + Tickets + (Tickets == 1 ? " ticket" : " tickets") + " used."; return; }
             if (s.Ticket != null && s.TicketKey != 0)
             {
                 walker.Back(); walks = 0;
@@ -176,9 +180,46 @@ namespace Bosses
             walks++; walker.Back(); walker.Forget();
         }
 
+        /// <summary>A card is due. `read`: with a look into the Bestiary first.</summary>
+        void Card(bool read)
+        {
+            if (read && Bestiary != null)
+            {
+                Tell(BossStage.Look, "Reading the pity in the Bestiary.", null, true); walker.Back(); pityRead = false;
+                try { Pity[] p = Bestiary(name); if (p != null) { pity = p; pityRead = true; } } catch (Exception e) { Log(LogKind.Error, "The Bestiary could not be read: " + e.Message); }
+                Log(pityRead ? LogKind.Info : LogKind.Miss, pityRead ? "Read the pity: " + (pity.Length == 0 ? "nothing has one." : string.Join(", ", pity.Select(x => x.Drop + " " + x.Now + "/" + x.Most)) + ".") : "The pity could not be read.");
+            }
+            carded = Kills; Reports++; Tell(BossStage.Look, "Waiting for a boss.", null, true);
+        }
+        /// <summary>Opens the Bestiary at this boss, reads the pity and closes it again. Null: it did not work.</summary>
+        public Func<string, Pity[]> Bestiary;
+        public int Reports; public bool Finished; internal int carded; bool front, pityRead; double ran = -99, runs; Pity[] pity = new Pity[0];
+
+        /// <summary>At the gate of an arena: opens its window, chooses the difficulty and goes in. False when there is no gate. `scene`: the bars of the game are gone, as behind that window.</summary>
+        bool Enter(Box g, double t, BossWishes w, bool scene)
+        {
+            if (Gates == null) return false;
+            if (t - gated < 1.2) return atGate; gated = t; Gate d = Gates(pic); atGate = d.Open || d.Prompt; if (!atGate) { enters = 0; return false; }
+            walker.Forget(); Tell(BossStage.Look, "Going in at the gate.", null, true);
+            if (++enters > 12) { Why = "I cannot get through the gate. Go in, then press Start."; return true; }
+            if (!d.Open)
+            {
+                int code = scan(Keys.E); Act a = new Act { Do = Do.Down, Code = code }; if (!fingers.Make(a, false)) return true;
+                try { stage.Rest(1.1, false); } finally { fingers.LetGo(a, false); } gated = stage.Clock() - .4; return true;
+            }
+            int want = Array.IndexOf(BossWishes.Difficulties, w.Difficulty);
+            if (want >= 0 && d.Chosen != w.Difficulty) { if (d.Rows[want] != null) Click(g, d.Rows[want].Value); gated = stage.Clock() - .5; return true; }
+            if (d.Go != null && Click(g, d.Go.Value)) { Log(LogKind.Info, "Going in" + (d.Chosen == "" ? "." : " on " + d.Chosen + ".")); over = gated = stage.Clock(); }
+            return true;
+        }
+        /// <summary>Reads the gate, or null when it should not look for one.</summary>
+        public Func<Pic, Gate> Gates;
+        double gated = -99; bool atGate; int enters;
+
         void Summon(Seen s, Box g, double t)
         {
-            asked = -99; Keys k = KeyOf(s.TicketKey); int code = scan(k); if (code == 0) return;
+            asked = -99; Keys k = s.TicketKey == '?' ? Keys.E : KeyOf(s.TicketKey);      // the letter there is tiny, and the game uses E for all such prompts
+             int code = scan(k); if (code == 0) return;
             if (tries >= SummonTries) { Why = "The ticket could not be used. Do you have one left?"; return; }
             tries++; Log(LogKind.Info, "Calling the boss with a ticket."); Tell(BossStage.Summon, "Calling the boss with a ticket.", s, true);
             Act a = new Act { Do = Do.Down, Code = code }; bool gone = false; double full = 0; int none = 0;
@@ -199,7 +240,7 @@ namespace Bosses
 
         void Tell(BossStage stageNow, string text, Seen s, bool front)
         {
-            BossStatus n = new BossStatus { On = true, GameInFront = front, Stage = stageNow, Text = text, Name = name, Grade = grade, Kills = Kills, Checks = Checks, Tickets = Tickets, Last = last };
+            BossStatus n = new BossStatus { On = true, GameInFront = front, Stage = stageNow, Text = text, Name = name, Grade = grade, Kills = Kills, Checks = Checks, Tickets = Tickets, Last = last, Reports = Reports, Pity = pity, PityRead = pityRead, Finished = Finished, Runs = TimeSpan.FromSeconds(runs) };
             if (fighting) { n.Health = health; n.Fight = TimeSpan.FromSeconds(Math.Max(0, stage.Clock() - began)); n.Locked = stage.Clock() - lastLock < Unlocked; }
             if (stageNow == BossStage.Check) { n.Key = key; n.Mash = mash; n.Far = far; }
             Now = n;

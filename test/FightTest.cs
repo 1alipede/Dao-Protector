@@ -124,6 +124,33 @@ static class Tests
         d.Run(1); d.Is("scene"); d.Run(3); Same(d.Skips, 2, "also in the middle of a fight"); Is(d.S.Wrong.Count == 0 && d.S.Down.Count == 0, "clean");
         d = new Dummy(); d.Is("scene"); d.Run(4); Same(d.Skips, 0, "no click without the word"); d = new Dummy { CanSkip = true }; d.S.Covered = (x, y) => true; d.Is("scene"); d.Run(3); Same(d.Skips, 0, "no click into another window");
     }
+    static Line L(string text, int x, int y, int w = 120) { return new Line { Text = text, X = x, Y = y, W = w, H = 22 }; }
+    static List<Line> Gated(string chosen, bool back)
+    {
+        List<Line> l = new List<Line> { L("Han Bi-Ryeong, the Dawn Sky", 782, 270, 356), L("Choose a difficulty. His health is the same for everyone: your stats decide.", 690, 310, 540), L(chosen, 963, 352), L("You are ready: about a minute", 963, 445, 220), L(back ? "Fight him on " + chosen : "Go in (" + chosen + ")", 1071, 732, 226) };
+        for (int n = 0; n < 6; n++) { l.Add(L(BossWishes.Difficulties[n], 539, 360 + 73 * n)); l.Add(L("You are ready", 539, 385 + 73 * n)); } return l;
+    }
+    static void AtGate()
+    {
+        Gate g = Gate.Read(Gated("Nightmare", true), 1920, 1017); Is(g.Open && g.Chosen == "Nightmare" && g.Go.Value.X > 1100 && g.Rows.All(r => r != null), "the window"); Is(Gate.Read(Gated("Heaven-Defying", false), 1920, 1017).Chosen == "Heaven-Defying", "Go in");
+        Is(Gate.Read(new List<Line> { L("The Blossom Stair", 1184, 555), L("Climb", 1184, 575, 44) }, 1920, 1017).Prompt, "the prompt"); Gate no = Gate.Read(new List<Line> { L("pokes has beaten Han Bi-Ryeong, the Dawn Sky on Nightmare!", 560, 90, 800), L("nightmare", 60, 270) }, 1920, 1017); Is(!no.Open && !no.Prompt && no.Go == null, "words of the chat are no gate");
+        Same(Gate.Which("Nightmere 10No"), 4, "one wrong letter"); Same(Gate.Which("Hands"), -1, "no difficulty"); Same(Gate.Which("Heaven-Defying"), 5, "the long one");
+        foreach (string want in new[] { "", "Easy", "Heaven-Defying" })
+        {
+            Dummy d = new Dummy { Hit = 0 }; d.W = new BossWishes { Difficulty = want }; d.Is("none"); string chosen = "Nightmare"; bool open = false; int went = 0, seen = 0;
+            d.F.Gates = p =>
+            {
+                for (; seen < d.S.All.Count; seen++)
+                {
+                    Act a = d.S.All[seen].A; if (a.Do == Do.Down && a.Code == 'E') open = true; int x = a.X - d.S.Game.X, y = a.Y - d.S.Game.Y;
+                    if (a.Do == Do.Press && open) { if (x > 1000 && y > 700) { open = false; went++; d.Is("fight"); } else if (x < 900) chosen = BossWishes.Difficulties[Math.Max(0, Math.Min(5, (y - 335) / 73))]; }
+                }
+                return went > 0 ? new Gate() : open ? Gate.Read(Gated(chosen, true), 1920, 1017) : new Gate { Prompt = true };
+            };
+            d.Run(15); Same(went + " " + chosen, "1 " + (want == "" ? "Nightmare" : want), "goes in on " + (want == "" ? "what is chosen" : want)); Is(d.S.Wrong.Count == 0 && d.S.Down.Count == 0, "clean"); Is(d.F.Now.Stage == BossStage.Fight, "then it fights");
+        }
+        Dummy s = new Dummy(); s.Is("none"); s.F.Gates = p => new Gate { Prompt = true }; s.Run(60); Is(s.F.Why.StartsWith("I cannot get through the gate"), "a gate that does not open: " + s.F.Why);
+    }
     static void Tickets()
     {
         Dummy d = new Dummy { X = -.39, Hit = .01 }; d.W = new BossWishes { Tickets = true, Most = 3 }; d.Is("prompt"); d.Run(400);
@@ -134,6 +161,14 @@ static class Tests
         d = new Dummy { X = -.39, Hit = .05 }; d.Is("fight"); d.Run(30); Same(d.F.Kills, 1, "a kill"); Same(d.Burnt, 0, "no ticket by mistake"); Is(d.Longest('E') < .06, "E was never held");
         d = new Dummy { Life = .8, Hit = 0 }; d.Is("fight"); d.Run(2); d.Is("none"); d.Run(3); Same(d.F.Kills, 0, "a boss that goes away with 80 % is no kill"); Is(d.Log.Last().Contains("80% left"), d.Log.Last());
         d = new Dummy { X = -.39 }; d.W = new BossWishes { Tickets = true }; d.Is("prompt"); d.Run(3, () => d.Burnt > 0); d.Is("none"); d.Run(20); Same(d.F.Why, "A ticket was burnt, but no boss came.", "no boss came");
+    }
+    static void Card()
+    {
+        Dummy d = new Dummy { X = -.39, Hit = .02, Left = 99 }; d.W = new BossWishes { Tickets = true, Most = 7, Cards = true, CardEvery = 3 }; List<string> asked = new List<string>(); List<int> at = new List<int>();
+        d.F.Bestiary = b => { asked.Add(b); at.Add(d.F.Kills); Is(d.S.Down.Count == 0 && d.What != "fight", "nothing is pressed and no fight goes on meanwhile"); return at.Count == 2 ? null : new[] { new Pity { Boss = b, Drop = "Robe", Now = d.F.Kills, Most = 300 } }; };
+        d.Is("prompt"); d.Run(900); Same(string.Join(" ", at), "3 6 7", "the Bestiary is read after 3, 6 and at the end"); Same(d.F.Reports, 3, "three cards"); Is(asked.All(a => a.StartsWith("Han Bi-Ryeong")), "with the name"); Is(d.F.Finished && d.F.Why.StartsWith("Done"), "done"); Same(d.F.Tickets, 7, "tickets");
+        BossStatus s = d.F.Now; Is(s.PityRead && s.Pity.Length == 1 && s.Pity[0].Now == 7, "the newest pity"); Is(s.Runs.TotalSeconds > 100, "it runs " + s.Runs);
+        d = new Dummy { X = -.39, Hit = .02 }; d.W = new BossWishes { Tickets = true, Most = 2, CardEvery = 1 }; d.F.Bestiary = b => { bad++; return null; }; d.Is("prompt"); d.Run(300); Same(d.F.Reports, 0, "without cards the Bestiary stays closed");
     }
     static void Walk()
     {
@@ -156,7 +191,7 @@ static class Tests
     }
     public static int Main(string[] a)
     {
-        Dictionary<string, Action> all = new Dictionary<string, Action> { { "Skills", Skills }, { "Lock", Lock }, { "Checks", Checks }, { "Skip", Skip }, { "Tickets", Tickets }, { "Walk", Walk }, { "Part", Part } };
+        Dictionary<string, Action> all = new Dictionary<string, Action> { { "Skills", Skills }, { "Lock", Lock }, { "Checks", Checks }, { "Skip", Skip }, { "Gate", AtGate }, { "Tickets", Tickets }, { "Card", Card }, { "Walk", Walk }, { "Part", Part } };
         foreach (string n in a.Length > 0 ? a : all.Keys.ToArray()) { int g = good, b = bad; try { all[n](); } catch (Exception e) { bad++; Console.WriteLine(e); } Console.WriteLine(n + ": " + (good - g) + " good, " + (bad - b) + " bad"); }
         Console.WriteLine(good + " good, " + bad + " bad"); return bad;
     }
