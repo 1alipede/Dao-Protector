@@ -123,6 +123,17 @@ public class BossWishes
     public bool LockOn = true;
     /// <summary>Burns a Boss Summon Ticket when there is no boss, and at most so many of them after each start.</summary>
     public bool Tickets; public int Most = 5;
+    /// <summary>After so many kills it reads the pity in the Bestiary, and a card is due. 1 to 99.</summary>
+    public bool Cards; public int CardEvery = 5;
+}
+
+/// <summary>One line of the Bestiary: a drop that comes for sure after so many kills. Never changes after it was made.</summary>
+public class Pity
+{
+    /// <summary>For example "Han Bi-Ryeong" and "Immortal Inheritance".</summary>
+    public string Boss = "", Drop = "";
+    /// <summary>Kills so far, and how many it takes at most.</summary>
+    public int Now, Most;
 }
 
 /// <summary>One moment of the boss part, for the window to show. Never changes after it was made.</summary>
@@ -144,6 +155,12 @@ public class BossStatus
     public int Kills, Checks, Tickets;
     /// <summary>How long this fight goes on, and how long the last one took. Zero when there was none.</summary>
     public TimeSpan Fight, Last;
+    /// <summary>Goes up by one whenever a card is due: after every so many kills, and at the end when there were kills since the last one. The pity is read before that.</summary>
+    public int Reports;
+    /// <summary>What the Bestiary said last, never null. Empty when it was not read, or when nothing there has a pity.</summary>
+    public Pity[] Pity = new Pity[0];
+    /// <summary>How long it runs, without the time that Roblox was not in front.</summary>
+    public TimeSpan Runs;
 }
 
 /// <summary>Fights a boss. The window only talks to this.</summary>
