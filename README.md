@@ -105,7 +105,7 @@ A **Dao Protector** (护道者) is the one who stands guard while someone else c
 The app is not signed, so Windows may show a warning when you open it for the first time.
 
 > [!WARNING]
-> **Some antivirus programs flag this app**, among them BitDefender. Microsoft Defender flags 1.3.0 Beta and 1.1.0 (`Trojan:Win32/Wacatac.C!ml`), but found nothing in [1.2.1 Beta](https://github.com/1alipede/Dao-Protector/releases/tag/v1.2.1-beta). So Windows may block or delete the download. This looks like a false alarm. [Why, and what you can do](#why-antivirus-programs-flag-it).
+> **Some antivirus programs flag this app**, among them BitDefender. On December 28, 2026, Microsoft Defender found nothing in 1.4.0, but it did flag 1.3.0 Beta and 1.1.0, so Windows may still block or delete a download. This looks like a false alarm. [Why, and what you can do](#why-antivirus-programs-flag-it).
 
 ## The Window
 
@@ -626,7 +626,7 @@ For the best result:
 
 ## Why Antivirus Programs Flag It
 
-On VirusTotal, 11 of 70 engines flag version **1.3.0 Beta**. The other 59 detected nothing, including Kaspersky, ESET, Malwarebytes, Avast and Sophos. Scanned on December 28, 2026.
+On VirusTotal, 10 of 69 engines flag version **1.4.0**. The other 59 detected nothing, including Microsoft, Kaspersky, ESET, Malwarebytes, Avast and Sophos. Scanned on December 28, 2026.
 
 | Engine | Label |
 |---|---|
@@ -634,16 +634,15 @@ On VirusTotal, 11 of 70 engines flag version **1.3.0 Beta**. The other 59 detect
 | Emsisoft | `IL:Trojan.MSILZilla.277366 (B)` |
 | Arcabit | `IL:Trojan.MSILZilla.D43B76` |
 | CTX | `Exe.trojan.msilzilla` |
-| Microsoft | `Trojan:Win32/Wacatac.C!ml` |
 | SecureAge | `Malicious` |
-| Trapmine | `Suspicious.low.ml.score` |
+| Trapmine | `Malicious.moderate.ml.score` |
 
-Version 1.2.1 Beta was flagged by 10 of 67 on December 27, 2026, without Microsoft. Version 1.1.0 was flagged by 10 of 68 on December 25, 2026, with Microsoft.
+Version 1.3.0 Beta was flagged by 11 of 70 on December 28, 2026, with Microsoft (`Trojan:Win32/Wacatac.C!ml`). Version 1.2.1 Beta was flagged by 10 of 67 on December 27, 2026, without Microsoft. Version 1.1.0 was flagged by 10 of 68 on December 25, 2026, with Microsoft.
 
 **Why this looks like a false alarm**
 
-- Eight of the eleven give almost the same label. Several of these programs use the engine of BitDefender, so this is mostly one opinion that is counted many times.
-- The `ml` in the labels of Microsoft and Trapmine stands for machine learning: a model rated the file as suspicious. It is not a match with a known virus.
+- Eight of the ten give almost the same label. Several of these programs use the engine of BitDefender, so this is mostly one opinion that is counted many times.
+- The `ml` in the label of Trapmine, and in the one Microsoft gave to older versions, stands for machine learning: a model rated the file as suspicious. It is not a match with a known virus.
 - `MSIL` is the kind of code that every C# program is made of. The label names a broad family, not something that this app does.
 - The app is new and not signed. It also takes pictures of a window, sends them to Discord, presses keys and clicks, and records them for a macro. Harmful programs do such things too. Here they are the features of the app, and they only do what this page describes.
 
@@ -682,6 +681,7 @@ Only files with these SHA-256 values are the original:
 
 | Version | SHA-256 | Report |
 |---|---|---|
+| **1.4.0** | `9b0aa98cbca453ceb6a80b796353c2bfedc20973498a1a7fcdffb46dcd72423f` | [VirusTotal](https://www.virustotal.com/gui/file/9b0aa98cbca453ceb6a80b796353c2bfedc20973498a1a7fcdffb46dcd72423f) |
 | **1.3.0 Beta** | `9179135c7160ece21dd42d306ac3cac3d61b72e0e9d5fa45f88829af8ca4a1b1` | [VirusTotal](https://www.virustotal.com/gui/file/9179135c7160ece21dd42d306ac3cac3d61b72e0e9d5fa45f88829af8ca4a1b1) |
 | **1.2.1 Beta** | `ae68d5e07d09f382ca24481c7e93c1d6beaa65bb101c80a76e2332cdf2d4d3ce` | [VirusTotal](https://www.virustotal.com/gui/file/ae68d5e07d09f382ca24481c7e93c1d6beaa65bb101c80a76e2332cdf2d4d3ce) |
 | **1.2.0 Beta** | `b7615253b546724e71a2d7a70d616b513d26de6f229fdd202b9a74cc883aea75` | [VirusTotal](https://www.virustotal.com/gui/file/b7615253b546724e71a2d7a70d616b513d26de6f229fdd202b9a74cc883aea75) |

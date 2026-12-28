@@ -121,8 +121,8 @@ def banner():
     im.paste(RED, (left - 6, 122), han)
     for n, word in enumerate(APP.upper().split()):
         im.paste(TEXT, (left, 286 + 124 * n), spaced(word, font(THEME / "font-moon.ttf", 108), 8))
-    for n, line in enumerate(["Watches your training.", "Tends your cauldron."]):
-        im.paste(DIM, (left + 2, 578 + 56 * n), spaced(line, font(THEME / "font-moon.ttf", 42), 1.5))
+    for n, line in enumerate(["Watches your training.", "Tends your cauldron.", "Fights your boss."]):
+        im.paste(DIM, (left + 2, 562 + 54 * n), spaced(line, font(THEME / "font-moon.ttf", 42), 1.5))
     save(im, "banner.png", optimize=True)
 
 
