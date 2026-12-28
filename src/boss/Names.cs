@@ -21,9 +21,11 @@ namespace Bosses
         public static bool Find(string read, out string name, out string grade)
         {
             name = grade = ""; if (string.IsNullOrEmpty(read)) return false;
+            // The difficulty stands behind the name, and its letters would count for another boss.
+            string g = BossWishes.Difficulties.OrderByDescending(n => Like(read, n)).First(); if (Like(read, g) >= .75) grade = g;
+            read = Plain(read); if (grade != "") read = read.Replace(Plain(grade), "");
             string[] best = All.OrderByDescending(n => Like(read, n)).ToArray(); double one = Like(read, best[0]), two = Like(read, best[1]);
             if (one >= .5 && one >= two + .15) name = best[0];
-            string g = BossWishes.Difficulties.OrderByDescending(n => Like(read, n)).First(); if (Like(read, g) >= .75) grade = g;
             return name != "";
         }
     }
