@@ -20,7 +20,7 @@ class Dummy : ISight
     public double Life = 1, Hit = .02, From; public string Named = "Han Bi-Ryeong, the Dawn Sky", Rank = "Nightmare";
     public bool Locked, Hidden; public Check Open; public double Lasts = 1.2; public int Solved, Missed, Names, Burnt, Left = 5; public readonly List<string> Log = new List<string>();
     /// <summary>In parts of the way from the flower to the gate, which lies at the right.</summary>
-    public double X, Y; public bool Down, Lost; public double Reach = .3; int done, wheel, turned; public bool Early = true, CanSkip, Flicker; public int Skips; int looks;
+    public double X, Y; public bool Down, Lost; public double Reach = .3; int done, wheel, turned; public bool Early = true, CanSkip, Flicker, Hides; int aside; public int Skips; int looks;
     public Dummy() { S.Game = new Box { X = 0, Y = 23, W = 1920, H = 1017 }; F = new Fighter(S, (g, p) => { p.Size(1920, 1017); return S.InFront; }, this, k => (int)k) { Wishes = () => W, Log = (k, t) => Log.Add(t) }; From = S.T; }
     public void Is(string what) { What = what; From = S.T; }
     public void Ask(char key, bool mash, double lasts) { Open = new Check { Key = key, Mash = mash }; Lasts = lasts; Is("check"); }
@@ -34,13 +34,14 @@ class Dummy : ISight
             FakeStage.Sent e = S.All[done]; Act a = e.A;
             if (a.Do == Do.Press && a.Code == 2) Locked = !Locked;
             if (a.Do == Do.Press && a.Code == 0) { Skips++; if (What == "scene" && CanSkip && Math.Abs(a.X - S.Game.X - 1846) < 9 && Math.Abs(a.Y - S.Game.Y - 890) < 9) Is("fight"); }
-            if (a.Do == Do.Turn) { turned += a.Y; Down = turned > 600; }
+            if (a.Do == Do.Turn) { turned += a.Y; Down = turned > 600; if (Down && Math.Abs(a.X) > 1) aside++; }
             if (a.Do == Do.Wheel) wheel += a.Code;
             if (a.Do == Do.Down && What == "fight" && W.Skills.Contains((Keys)a.Code)) { Life -= Hit; }
             if (a.Do == Do.Down && What == "check")
             {
                 if (a.Code == Read) { if (Open.Mash) fill += .08; else if (Early || Math.Abs((e.T - From) / Lasts - 1) < .12) { Solved++; Is("fight"); } else { Missed++; Is("fight"); } }
             }
+            if (a.Do == Do.Up && a.Code == 'E' && What == "prompt" && Near && Left > 0 && e.T - S.All.Take(done).Last(b => b.A.Do == Do.Down && b.A.Code == 'E').T > 1.3) { Left--; Burnt++; Life = 1; Is("coming"); }
             if (a.Do == Do.Up && "WASD".IndexOf((char)a.Code) >= 0 && Down)
             {
                 double long1 = e.T - S.All.Take(done).Last(b => b.A.Do == Do.Down && b.A.Code == a.Code).T, v = .6 * long1;
@@ -51,8 +52,6 @@ class Dummy : ISight
         if (What == "check" && S.T - From > Lasts * 1.15) { fill = 0; Missed++; Is("fight"); }
         if (What == "fight" && Life <= 0) { Is("dead"); Locked = false; }
         if (What == "dead" && S.T - From > 5) Is("prompt");
-        FakeStage.Sent hold = S.All.LastOrDefault(b => b.A.Do == Do.Down && b.A.Code == 'E');
-        if (What == "prompt" && Near && Left > 0 && S.Down.Any(d => d.Code == 'E') && S.T - hold.T > 1.3) { Left--; Burnt++; Life = 1; Is("coming"); }
         if (What == "coming" && S.T - From > 1) Is("scene");
         if (What == "scene" && S.T - From > 14) { Is("fight"); }
     }
@@ -64,12 +63,12 @@ class Dummy : ISight
         if (What == "scene") { s.Scene = true; if (CanSkip) s.Skip = new Point(1846, 890); }
         if (What == "fight") { s.Bar = true; s.Health = Math.Max(0, Life); if (Locked && !Hidden) s.Lock = new Point(900, 400); }
         if (What == "check") { s.Scene = true; int k = looks++; s.Check = new Check { Key = Flicker && k % 4 < 2 ? '?' : Open.Key, Mash = Open.Mash && !(Flicker && k % 5 == 0), Far = Open.Mash ? fill : Math.Min(1, (S.T - From) / Lasts) }; }
-        if (What == "prompt" && Near) { s.Ticket = new Point(900, 450); s.TicketKey = 'E'; if (S.Down.Any(d => d.Code == 'E')) s.TicketFull = Math.Min(1, (S.T - S.All.Last(b => b.A.Do == Do.Down).T) / 1.3); }
+        if (What == "prompt" && Near && looks++ % 6 == 0) { s.Ticket = new Point(900, 450); s.TicketKey = 'E'; if (S.Down.Any(d => d.Code == 'E')) s.TicketFull = Math.Min(1, (S.T - S.All.Last(b => b.A.Do == Do.Down).T) / 1.3); }
         return s;
     }
     public void Name(Pic p, out string n, out string g) { Names++; n = Named; g = Rank; }
     /// <summary>From above the player stands in the middle of the picture.</summary>
-    public Map Above(Pic p) { const float Far = 300; float mx = 960 - (float)X * Far, my = 503 - (float)Y * Far; return Down && !Lost ? new Map { Middle = new PointF(mx, my), Gate = new PointF(mx + Far, my) } : null; }
+    public Map Above(Pic p) { const float Far = 300; float mx = 960 - (float)X * Far, my = 503 - (float)Y * Far; return Down && !Lost ? new Map { Middle = new PointF(mx, my), Gate = Hides && aside == 0 ? PointF.Empty : new PointF(mx + Far, my) } : null; }
     public void Run(double seconds, Func<bool> until = null) { for (double end = S.T + seconds; S.T < end && F.Why == "" && (until == null || !until()); ) { F.Next(); S.Rest(Math.Max(.002, F.Pace), false); } Live(); }
     public int Taps(char k) { return S.All.Count(e => e.A.Do == Do.Down && e.A.Code == k); }
     public int Clicks { get { return S.All.Count(e => e.A.Do == Do.Press && e.A.Code == 2); } }
@@ -113,6 +112,7 @@ static class Tests
         foreach (char k in "EF") { Dummy d = new Dummy(); d.Hit = 0; d.Is("fight"); d.Run(1); d.Ask(k, true, 2.3); d.Run(2.4, () => d.Solved > 0); Same(d.Solved + "/" + d.Missed, "1/0", "mash " + k); }
         foreach (char k in "EF") { Dummy d = new Dummy { Real = k }; d.Hit = 0; d.Is("fight"); d.Run(1); d.Ask('?', false, 1.2); d.Run(1.3); Same(d.Solved + "/" + d.Missed, "1/0", "a letter that cannot be read, really " + k); d.F.Close(); }
         { Dummy d = new Dummy { Flicker = true }; d.Hit = 0; d.Is("fight"); d.Run(1); d.Ask('E', true, 2.6); d.Run(2.7, () => d.Solved > 0); Same(d.Solved + "/" + d.F.Checks, "1/1", "a mash that is not always seen as one, with a letter that is not always read"); }
+        { Dummy d = new Dummy(); d.Hit = 0; d.Is("fight"); d.Run(1); d.Ask('.', true, 2); int n = d.S.All.Count; d.Run(1.9); Same(d.S.All.Count, n, "do not move: nothing is pressed"); d.Is("fight"); d.Run(1); Is(d.S.All.Count > n, "then it goes on"); }
         // Other bosses want the right moment.
         foreach (double lasts in new[] { .7, 1.2, 2.0 }) { Dummy d = new Dummy { Early = false, Named = "Dan Mu-Gyeol, the Ninth Bell" }; d.Hit = 0; d.Is("fight"); d.Run(1); d.Ask('F', false, lasts); d.Run(lasts + .4); Same(d.Solved + "/" + d.Missed, "1/0", "the right moment after " + lasts); }
         // A check can come in any scene, also in the first one and right one after the other.
@@ -161,7 +161,7 @@ static class Tests
         // A fight ends at the prompt: the skills have to rest at once.
         d = new Dummy { X = -.39, Hit = .05 }; d.Is("fight"); d.Run(30); Same(d.F.Kills, 1, "a kill"); Same(d.Burnt, 0, "no ticket by mistake"); Is(d.Longest('E') < .06, "E was never held");
         d = new Dummy { Life = .8, Hit = 0 }; d.Is("fight"); d.Run(2); d.Is("none"); d.Run(3); Same(d.F.Kills, 0, "a boss that goes away with 80 % is no kill"); Is(d.Log.Last().Contains("80% left"), d.Log.Last());
-        d = new Dummy { X = -.39 }; d.W = new BossWishes { Tickets = true }; d.Is("prompt"); d.Run(3, () => d.Burnt > 0); d.Is("none"); d.Run(20); Same(d.F.Why, "A ticket was burnt, but no boss came.", "no boss came");
+        d = new Dummy { X = -.39 }; d.W = new BossWishes { Tickets = true }; d.Is("prompt"); d.Run(4, () => d.Burnt > 0); d.Is("none"); d.Run(20); Is(d.F.Why.StartsWith("The boss did not come"), "no boss came: " + d.F.Why); Same(d.F.Tickets, 0, "and it is not counted");
     }
     static void Card()
     {
@@ -175,7 +175,7 @@ static class Tests
     {
         foreach (double[] at in new[] { new[] { 0.0, 0 }, new[] { .5, .3 }, new[] { -.8, .5 }, new[] { .1, -.8 }, new[] { -.39, .7 } })
         {
-            Dummy d = new Dummy { X = at[0], Y = at[1], Reach = .12 }; d.W = new BossWishes { Tickets = true, Most = 1 }; d.Is("prompt"); d.Run(60, () => d.Burnt > 0);
+            Dummy d = new Dummy { X = at[0], Y = at[1], Reach = .12, Hides = at[1] != 0 }; d.W = new BossWishes { Tickets = true, Most = 1 }; d.Is("prompt"); d.Run(60, () => d.Burnt > 0);
             Same(d.Burnt, 1, "it finds the place from " + at[0] + ", " + at[1] + ", now " + d.X.ToString("0.00") + ", " + d.Y.ToString("0.00") + " " + d.F.Why); Is(d.S.Wrong.Count == 0 && d.S.Down.Count == 0, "clean " + string.Join(", ", d.S.Wrong.Distinct()));
         }
         Dummy l = new Dummy { Lost = true, X = .5 }; l.W = new BossWishes { Tickets = true }; l.Is("prompt"); l.Run(200); Is(l.F.Why.StartsWith("I cannot find the place"), "lost: " + l.F.Why); Same(l.Burnt, 0, "no ticket"); Is(l.S.Of(Do.Down).Length == 0, "it does not walk blind");

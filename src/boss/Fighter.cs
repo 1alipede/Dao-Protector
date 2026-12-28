@@ -25,8 +25,8 @@ namespace Bosses
         const double Unlocked = .9, LockEvery = 1.3;
         /// <summary>The bar has to be gone this long before the fight is over. The prompt of the ticket comes about 5 seconds after a kill.</summary>
         const double Over = 1, PromptAfter = 7;
-        /// <summary>The key of the ticket is held until the prompt goes, but never longer. Then the boss has to come.</summary>
-        const double HoldMost = 2.6, ComeMost = 9;
+        /// <summary>The key of the ticket has to be held for 1.3. The boss comes a second later. Reading the prompt is slow, so it is not seen in every look: it counts for `Keeps` after it was seen.</summary>
+        const double Hold = 1.9, ComeMost = 9, Keeps = 1.6;
         /// <summary>From one click on Skip to the next, if the first one did nothing.</summary>
         const double SkipEvery = 1.5;
         const double DeadBelow = .35;                    // the last blow can take a third of its life
@@ -43,7 +43,7 @@ namespace Bosses
         /// <summary>Seconds until the next look.</summary>
         public double Pace = .066;
 
-        double began = -1, seen = -99, lastLock = -99, lastClick = -99, lastSkill = -99, ended = -99, asked = -99, called = -99, named = -99;
+        double began = -1, seen = -99, lastLock = -99, lastClick = -99, lastSkill = -99, ended = -99, called = -99, named = -99;
         double health = -1; int skill, tries, walks, names; string name = "", grade = ""; bool fighting; TimeSpan last;
         // The check that is open now.
         /// <summary>For a letter that cannot be read: F and E in turn.</summary>
@@ -67,7 +67,7 @@ namespace Bosses
             double t = stage.Clock(); Box g; BossWishes w = Wishes(); if (front && t - ran < 5) runs += t - ran; ran = t;
             if (!stage.Front(out g) || !grab(g, pic))
             {
-                front = false; fingers.LetGo(); walker.Forget(); Pace = .2; asked = -99;
+                front = false; fingers.LetGo(); walker.Forget(); Pace = .2;
                 Tell(BossStage.Look, stage.Open() ? "Waiting until Roblox is in front." : "Open Roblox first.", null, false); return;
             }
             front = true; Seen s = sight.Look(pic); Pace = .066;
@@ -77,7 +77,7 @@ namespace Bosses
             key = '\0';
             if (s.Skip == null) skips = 0; else if (++skips >= 2 && t - lastSkip > SkipEvery && Click(g, s.Skip.Value)) { lastSkip = t; Log(LogKind.Info, "Skipped a scene."); }
             if (s.Bar) { Fight(s, g, t, w); return; }
-            if (s.Scene) { seen = t; if (called > 0) called = t; if (!fighting && Enter(g, t, w, true)) return; over = Math.Max(over, t - PromptAfter / 2); Tell(BossStage.Scene, fighting ? "The boss makes a move." : "Waiting for the boss to begin.", s, true); return; }
+            if (s.Scene) { seen = t; if (called > 0) called = t; Came(); if (!fighting && Enter(g, t, w, true)) return; over = Math.Max(over, t - PromptAfter / 2); Tell(BossStage.Scene, fighting ? "The boss makes a move." : "Waiting for the boss to begin.", s, true); return; }
             if (fighting)
             {
                 if (t - seen < Over) { Tell(BossStage.Fight, "Fighting" + Short(" ") + ".", s, true); return; }
@@ -90,9 +90,9 @@ namespace Bosses
         // ------------------------------------------------------------ the fight
         void Fight(Seen s, Box g, double t, BossWishes w)
         {
-            walker.Forget(); asked = -99; tries = walks = 0; seen = t; if (s.Health >= 0) health = s.Health;
+            walker.Forget(); tries = walks = 0; seen = t; if (s.Health >= 0) health = s.Health;
             if (!fighting) { fighting = true; began = t; names = 0; named = -99; name = grade = ""; lastLock = t; Log(LogKind.Info, "A fight begins."); }
-            if (called > 0) called = -99;
+            Came(); called = -99;
             if (name == "" && names < 4 && t - named > 1.5)
             {
                 names++; named = t; string n, r; sight.Name(pic, out n, out r); if (n != "") { name = n; grade = r; Log(LogKind.Info, "It is " + n + (r == "" ? "." : ", " + r + ".")); }
@@ -141,7 +141,7 @@ namespace Bosses
             Check c = s.Check; Pace = .02; seen = t; walker.Forget();
             // A letter can be unread at first, and the ring of a mash comes and goes for a look.
             if (key != 0 && c.Key != '?' && key == '?') key = c.Key; if (key != 0 && c.Mash) mash = true;
-            if (key == 0 || c.Key != '?' && c.Key != key || !mash && c.Far < far - .5) { key = c.Key; mash = c.Mash; since = t; pressed = -99; far = c.Far; farAt = t; speed = 0; Checks++; Log(LogKind.Info, key == '?' ? "Skill check: a letter that I cannot read." : "Skill check: " + (mash ? "spam " : "press ") + key + "."); }
+            if (key == 0 || c.Key != '?' && c.Key != key || !mash && c.Far < far - .5) { key = c.Key; mash = c.Mash; since = t; pressed = -99; far = c.Far; farAt = t; speed = 0; Checks++; Log(LogKind.Info, key == '.' ? "Skill check: do not move." : key == '?' ? "Skill check: a letter that I cannot read." : "Skill check: " + (mash ? "spam " : "press ") + key + "."); }
             if (c.Far > far + .004) { double v = (c.Far - far) / Math.Max(.001, t - farAt); speed = speed == 0 ? v : speed * .6 + v * .4; far = c.Far; farAt = t; }
             Keys k = key == '?' ? turn ? Keys.F : Keys.E : KeyOf(key); bool any = AnyPress(name), now = false;
             if (mash) now = t - pressed >= MashEvery;
@@ -149,32 +149,36 @@ namespace Bosses
             else if (far >= .97 || speed > 0 && far + speed * (t - farAt + Ahead) >= 1) now = pressed < 0 || t - pressed >= .3;
             else if (t - farAt > Stuck) now = t - pressed >= AgainEvery;     // nothing closes in that it knows
             if (key == '?') now = t - pressed >= MashEvery;
+            // Three points in place of a letter: "Don't move". Then nothing may be pressed at all.
+            if (key == '.') now = false;
             if (now && k != Keys.None && Tap(k)) { pressed = t; turn = !turn; }
-            Tell(BossStage.Check, key == '?' ? "Skill check: trying F and E." : mash ? "Skill check: spamming " + key + "." : "Skill check: " + key + ".", s, true);
+            Tell(BossStage.Check, key == '.' ? "Skill check: do not move." : key == '?' ? "Skill check: trying F and E." : mash ? "Skill check: spamming " + key + "." : "Skill check: " + key + ".", s, true);
         }
         internal static Keys KeyOf(char c) { return c >= 'A' && c <= 'Z' ? (Keys)c : c >= '0' && c <= '9' ? (Keys)c : Keys.None; }
 
         // ------------------------------------------------------------ between two fights
         void Between(Seen s, Box g, double t, BossWishes w)
         {
+            if (s.Ticket != null && t - called > .6) { if (t - ticketAt > Keeps) { sights = 0; ticketFrom = t; } ticketAt = t; sights++; }
+            bool ticket = t - ticketAt < Keeps;
             if (called > 0)
             {
-                if (t - called < ComeMost) { Tell(BossStage.Summon, "The boss is coming.", s, true); return; }
-                called = -99; Why = "A ticket was burnt, but no boss came."; return;
+                // The prompt is there again: the ticket was not taken.
+                if (!burnt && t - called > 1.5 && sights >= 2) called = -99;
+                else if (t - called < ComeMost) { Tell(BossStage.Summon, burnt ? "The boss is coming." : "Calling the boss with a ticket.", s, true); return; }
+                else { Why = burnt ? "A ticket was burnt, but no boss came." : "The boss did not come. Do you have a ticket left?"; called = -99; return; }
             }
-            if (s.Ticket == null && Enter(g, t, w, false)) return;
+            if (!ticket && Enter(g, t, w, false)) return;
             if (w.Cards && Kills - carded >= Math.Max(1, w.CardEvery) && t - over > 2.5) { Card(true); return; }
             if (!w.Tickets) { walker.Forget(); Tell(BossStage.Look, "Waiting for a boss.", s, true); Pace = .2; return; }
             if (Tickets >= Math.Max(1, w.Most)) { if (w.Cards && Kills > carded) { if (t - over > 2.5) Card(true); return; } Finished = true; Why = "Done: " + Tickets + (Tickets == 1 ? " ticket" : " tickets") + " used."; return; }
-            if (s.Ticket != null && s.TicketKey != 0)
+            if (ticket)
             {
-                walker.Back(); walks = 0;
-                // Twice in a row, so that one wrong look never burns a ticket.
-                if (asked < 0) { asked = t; Tell(BossStage.Summon, "Found the place for the ticket.", s, true); return; }
-                if (t - asked < .4) { Tell(BossStage.Summon, "Found the place for the ticket.", s, true); return; }
+                if (s.TicketKey != 0) ticketKey = s.TicketKey; walker.Back(); walks = 0;
+                // Seen at least twice, so that one wrong look never burns a ticket.
+                if (sights < 2 || t - ticketFrom < .35) { Tell(BossStage.Summon, "Found the place for the ticket.", s, true); return; }
                 Summon(s, g, t); return;
             }
-            asked = -99;
             if (t - over < PromptAfter) { Tell(BossStage.Look, "Waiting until a ticket can be used.", s, true); return; }
             if (walks >= WalkTries) { Why = "I cannot find the place for the ticket. Go there, then press Start."; return; }
             Tell(BossStage.Walk, "Walking to the place for the ticket.", s, true);
@@ -218,25 +222,19 @@ namespace Bosses
         public Func<Pic, Gate> Gates;
         double gated = -99; bool atGate; int enters;
 
+        double ticketAt = -99, ticketFrom = -99; int sights; char ticketKey = '?'; bool burnt;
         void Summon(Seen s, Box g, double t)
         {
-            asked = -99; Keys k = s.TicketKey == '?' ? Keys.E : KeyOf(s.TicketKey);      // the letter there is tiny, and the game uses E for all such prompts
-             int code = scan(k); if (code == 0) return;
+            // The letter there is tiny and often unread. The game uses E for all such prompts.
+            Keys k = KeyOf(ticketKey); int code = scan(k == Keys.None ? Keys.E : k); if (code == 0) return;
             if (tries >= SummonTries) { Why = "The ticket could not be used. Do you have one left?"; return; }
             tries++; Log(LogKind.Info, "Calling the boss with a ticket."); Tell(BossStage.Summon, "Calling the boss with a ticket.", s, true);
-            Act a = new Act { Do = Do.Down, Code = code }; bool gone = false; double full = 0; int none = 0;
-            if (!fingers.Make(a, false)) return;
-            try
-            {
-                while (stage.Clock() - t < HoldMost)
-                {
-                    stage.Rest(.03, false); Box now; if (!stage.Front(out now) || !grab(now, pic)) break;
-                    Seen n = sight.Look(pic); if (n.Ticket != null) { full = Math.Max(full, n.TicketFull); none = 0; } else if (++none >= 4) { gone = true; break; }
-                }
-            }
-            finally { fingers.LetGo(a, false); }
-            if (gone && full > .5) { Tickets++; called = stage.Clock(); tries = 0; Log(LogKind.Good, "Ticket " + Tickets + " is burnt."); }
+            Act a = new Act { Do = Do.Down, Code = code }; if (!fingers.Make(a, false)) return; bool all = false;
+            try { double from = stage.Clock(); Box now; while (stage.Front(out now) && !(all = stage.Clock() - from >= Hold)) stage.Rest(.05, false); } finally { fingers.LetGo(a, false); }
+            ticketAt = ticketFrom = -99; sights = 0; if (!all) return; called = stage.Clock(); burnt = false;
         }
+        /// <summary>The boss is there after a call: only now the ticket is really burnt.</summary>
+        void Came() { if (called > 0 && !burnt) { burnt = true; tries = 0; Tickets++; Log(LogKind.Good, "Ticket " + Tickets + " is burnt."); } }
 
         string Short(string before) { if (name == "") return before == "" ? "the boss" : ""; int n = name.IndexOf(','); return before + (n > 0 ? name.Substring(0, n) : name); }
 

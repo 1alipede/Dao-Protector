@@ -29,7 +29,7 @@ namespace Bosses
         public Point? Ticket; public char TicketKey; public double TicketFull;
     }
 
-    /// <summary>The arena of Han Bi-Ryeong from straight above: the white middle of the large flower, and the round gate at the edge.</summary>
+    /// <summary>The arena of Han Bi-Ryeong from straight above: the white middle of the large flower, and the round gate at the edge. `Gate` is empty when it is hidden, for example behind the bars of the game.</summary>
     public class Map { public PointF Middle, Gate; }
 
     /// <summary>Looks at pictures of the game. It presses nothing. One of it belongs to one thread.</summary>
