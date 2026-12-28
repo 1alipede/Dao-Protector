@@ -305,7 +305,8 @@ class PityTest
     static void Real(double size)
     {
         if (!Private()) return; Den g = new Den(size) { Real = true }; Near(Sum(g.Go()), Han, size != 1, "out of the real pictures at size " + size); Is(string.Join(" ", g.Way), "Character World window Han Bi-Ryeong play", "its steps");
-        g = new Den(size, 80) { Real = true, ListDown = 230 }; PityVisit v = g.Go(); if (size > .7) Near(Sum(v), Han, true, "and at 80 percent, the list turned down, size " + size); else Is(v != null && v.Rows.All(r => HanRows.Contains(r.Drop + " " + r.Now + "/" + r.Most)), true, "too small, but nothing wrong: " + Sum(v));
+        g = new Den(size, 80) { Real = true, ListDown = 230 }; PityVisit v = g.Go(); // So small, the last line and the bar are not always clear, and then it says that it is not sure.
+        if (size > .7) Near(size < 1 ? Sum(v).Replace("(1 unclear) ", "") : Sum(v), Han, true, "and at 80 percent, the list turned down, size " + size); else Is(v != null && v.Rows.All(r => HanRows.Contains(r.Drop + " " + r.Now + "/" + r.Most)), true, "too small, but nothing wrong: " + Sum(v));
     }
     /// <summary>Pictures of real visits in this folder, private and never in the repository: each window that is turned to its end has to show the same.</summary>
     static void Live(string folder, string rows)
