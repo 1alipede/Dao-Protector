@@ -4,13 +4,13 @@
 
 **Stands guard while you play Tale of Cultivation: it watches your training, plays the alchemy minigame, and repeats what you record.**
 
-![Windows](https://img.shields.io/badge/Windows-11-3CE2A4?style=flat-square&labelColor=090D0E)
-![C#](https://img.shields.io/badge/C%23-.NET%20Framework%204-FFD262?style=flat-square&labelColor=090D0E)
-![Dependencies](https://img.shields.io/badge/dependencies-none-EAF2EE?style=flat-square&labelColor=090D0E)
+![Windows](https://img.shields.io/badge/Windows-11-C8402C?style=flat-square&labelColor=0A0808)
+![C#](https://img.shields.io/badge/C%23-.NET%20Framework%204-D9A441?style=flat-square&labelColor=0A0808)
+![Dependencies](https://img.shields.io/badge/dependencies-none-F2E8D8?style=flat-square&labelColor=0A0808)
 
-[**Download 1.1.0**](https://github.com/1alipede/Dao-Protector/releases/latest) · [**Try 1.2.1 Beta**](https://github.com/1alipede/Dao-Protector/releases/tag/v1.2.1-beta) · [Quick Start](#quick-start) · [Cultivation](#cultivation) · [Alchemy](#alchemy) · [Macro](#macro) · [Working Together](#working-together) · [Discord](#discord) · [Frame Rate and Ping](#frame-rate-and-ping) · [Privacy](#privacy-and-safety) · [Build](#build-from-source)
+[**Download 1.1.0**](https://github.com/1alipede/Dao-Protector/releases/latest) · [**Try 1.3.0 Beta**](https://github.com/1alipede/Dao-Protector/releases/tag/v1.3.0-beta) · [Quick Start](#quick-start) · [Themes](#themes) · [Cultivation](#cultivation) · [Alchemy](#alchemy) · [Macro](#macro) · [Working Together](#working-together) · [Discord](#discord) · [Frame Rate and Ping](#frame-rate-and-ping) · [Privacy](#privacy-and-safety) · [Fonts](#fonts) · [Build](#build-from-source)
 
-<img src="docs/preview.gif" alt="The window while it watches the training and plays a brew" width="352">
+<img src="docs/preview.webp" alt="The window in each of its six themes" width="352">
 
 <sub>The numbers in all pictures on this page are examples, not results.</sub>
 
@@ -22,9 +22,9 @@ A **Dao Protector** (护道者) is the one who stands guard while someone else c
 > Roblox or the game may not allow macros or automatic clicking. Check the rules first. You use this at your own risk.
 
 > [!IMPORTANT]
-> **1.2.1 is a beta, and this page describes it.** Alchemy still needs work: on the fast rings of high grades, a ring can come out Good instead of Perfect. Make a cheap pill first, and keep good herbs for later.
+> **1.3.0 is a beta, and this page describes it.** Alchemy still needs work: on the fast rings of high grades, a ring can come out Good instead of Perfect. Make a cheap pill first, and keep good herbs for later.
 >
-> Only the beta has Claim Rewards, Totals, Pause, Status Card, Auto Pills, Herb Timer, Back to Training and the small **i** signs. For the regular version, take [1.1.0](https://github.com/1alipede/Dao-Protector/releases/latest).
+> Only the beta has the themes, Claim Rewards, Totals, Pause, Status Card, Auto Pills, Herb Timer, Back to Training and the small **i** signs. For the regular version, take [1.1.0](https://github.com/1alipede/Dao-Protector/releases/latest).
 
 ## Features
 
@@ -72,7 +72,8 @@ A **Dao Protector** (护道者) is the one who stands guard while someone else c
 | **Work together** | Alchemy pauses the watch, and Anti AFK does not click into a brew or a running macro |
 | **Small window** | Shrinks the app to a small bar with the buttons and the status |
 | **Performance Mode** | Turns off all animations to save power |
-| **Living emblem** | Shows in the window and on the taskbar what happens |
+| **Six themes** | Each with its own scene, letters, colors, buttons and icon |
+| **Living icon** | Shows on the taskbar whether everything runs |
 | **Stay on top** | Pins the window above all others |
 
 ## Quick Start
@@ -80,7 +81,7 @@ A **Dao Protector** (护道者) is the one who stands guard while someone else c
 > [!IMPORTANT]
 > Close Cultivation Watcher and Cauldron Keeper first. If one of them runs next to this app, you get double alerts and double key presses.
 
-1. Download [**1.1.0**](https://github.com/1alipede/Dao-Protector/releases/latest) or [**1.2.1 Beta**](https://github.com/1alipede/Dao-Protector/releases/tag/v1.2.1-beta) and put it in a folder of its own. There is nothing to install.
+1. Download [**1.1.0**](https://github.com/1alipede/Dao-Protector/releases/latest) or [**1.3.0 Beta**](https://github.com/1alipede/Dao-Protector/releases/tag/v1.3.0-beta) and put it in a folder of its own. There is nothing to install.
 2. For messages on your phone, [create a webhook](#create-a-webhook) in Discord and paste its link into **Webhook** on the **Discord** page. To be pinged, also enter [your Discord ID](#get-your-discord-id) into **ID to Ping**.
 3. **To watch your training:** start Roblox and begin to train. Choose **Cultivation** at the top of the app and press **Start**.
 4. **To brew:** go to the cauldron. Choose **Alchemy** at the top of the app, then **Minigame Only** or **Repeat**. Press **F6** or **Start**, then start the brew in the game. Press **F6** again to stop.
@@ -92,25 +93,32 @@ A **Dao Protector** (护道者) is the one who stands guard while someone else c
 The app is not signed, so Windows may show a warning when you open it for the first time.
 
 > [!WARNING]
-> **Some antivirus programs flag this app**, among them BitDefender. Microsoft Defender flags 1.1.0 (`Trojan:Win32/Wacatac.C!ml`), but found nothing in 1.2.1 Beta. So Windows may block or delete the download. This looks like a false alarm. [Why, and what you can do](#why-antivirus-programs-flag-it).
+> **Some antivirus programs flag this app**, among them BitDefender. Microsoft Defender flags 1.3.0 Beta and 1.1.0 (`Trojan:Win32/Wacatac.C!ml`), but found nothing in [1.2.1 Beta](https://github.com/1alipede/Dao-Protector/releases/tag/v1.2.1-beta). So Windows may block or delete the download. This looks like a false alarm. [Why, and what you can do](#why-antivirus-programs-flag-it).
 
 ## The Window
 
-**Cultivation**, **Alchemy** and **Macro** at the top switch between the three parts. **Start** and **Stop** belong to the part that is open, and the others go on. The sign on each of the three buttons shows how it is doing: gray is off, in color is running, and red needs a look.
+**Cultivation**, **Alchemy** and **Macro** at the top switch between the three parts. **Start** and **Stop** belong to the part that is open, and the others go on. The small light beside a name shows how that part is doing: no light is off, in color is running, and red needs a look.
 
-| Ring | For Cultivation | For Alchemy |
-|---|---|---|
-| **Blue** | Watches for Qi. The ring is full after a gain and drains until the alert goes out | |
-| **Orange** | The same for Physique | Waits for the game, or stopped by itself |
-| **Jade** | Waits while alchemy is on | Looks for a brew, or plays the fire |
-| **Gold** | Roblox is minimized | Plays a ring, or shows the result |
-| **Red** | You stopped, or Roblox closed or disconnected | |
+### Themes
 
-The bars below the ring show the newest look or the newest grade on the right. For Cultivation, a high bar is a look with a gain. For Alchemy, gold is Perfect, green is Good and red is a Miss. For a macro, each bar is one round, or shows how much you do while you record.
+<img src="docs/themes.webp" alt="The six themes: Moon, Ink, Blade, Incense, Talisman and Lilies" width="100%">
 
-On the **Macro** tab the ring is violet. It shows how far the macro is, or the time of the recording.
+<sub>The page Watch in all six themes, during Physique. Example numbers.</sub>
 
-While Cultivation watches, energy in the color of the ring turns inside it: blue for Qi, orange for Physique.
+Open the gear and click one of the six small signs at **Theme**. The window fades over, and everything that runs goes on.
+
+Each theme tells the same in its own way. For Cultivation it is warm for Physique and cold for Qi. After a gain it is full, and it drains until the alert goes out.
+
+| | Theme | For Cultivation | For Alchemy | For Macro |
+|:---:|---|---|---|---|
+| <img src="src/theme/icon-moon-256.png" width="44" alt="Icon of Moon"> | **Moon** | The moon wanes, and goes dark when you stopped | A golden moon, with the closing ring and the fire in it | A black sun, whose edge fills with light |
+| <img src="src/theme/icon-ink-256.png" width="44" alt="Icon of Ink"> | **Ink** | A circle of ink that gets shorter | The closing ring and the fire, painted | The circle is painted again as the rounds go on |
+| <img src="src/theme/icon-blade-256.png" width="44" alt="Icon of Blade"> | **Blade** | A sword slides back into its scabbard | A blade in the forge | A sword, and a second one that follows it |
+| <img src="src/theme/icon-incense-256.png" width="44" alt="Icon of Incense"> | **Incense** | A stick of incense burns down | A cauldron with a tall flame | A hanging coil burns once in each round |
+| <img src="src/theme/icon-talisman-256.png" width="44" alt="Icon of Talisman"> | **Talisman** | A paper talisman burns up from below | Red papers, with the closing ring and the fire | One white paper for each round |
+| <img src="src/theme/icon-lilies-256.png" width="44" alt="Icon of Lilies"> | **Lilies** | Spider lilies drop their petals one by one | One golden lily, with the closing ring and the fire | Lilies open over dark water, round by round |
+
+**The icon** on the taskbar belongs to the theme. A green dot on it means that something runs. A red one means that something needs a look: your training stopped, Roblox is closed or disconnected, or a part stopped by itself.
 
 Cultivation has the pages **Watch**, **Pills**, **Auto**, **Totals** and **Discord**. Alchemy has **Play**, **Pills**, **Log** and **Discord**. Macro has **Play** and **Macros**. A big button shows its key next to its name. Rest the mouse on the small **i** beside a function to read what it does. Buttons explain themselves when the mouse rests on them.
 
@@ -118,7 +126,7 @@ Cultivation has the pages **Watch**, **Pills**, **Auto**, **Totals** and **Disco
 
 <img src="docs/small.png" alt="The small window during cultivation, alchemy and a macro" width="340">
 
-The button next to minimize shrinks the window to a small bar. It shows what the open part does and has its **Start** and **Stop**, for a macro also **Record**. A click on the small ring goes to the next part. The same button makes the window large again. Everything that runs goes on.
+The button next to minimize shrinks the window to a small bar. It shows what the open part does and has its **Start** and **Stop**, for a macro also **Record**. A click on the small picture goes to the next part. The same button makes the window large again. Everything that runs goes on.
 
 If the bar stays on top of the game, keep it away from the places where a macro clicks. The macro waits while something covers them.
 
@@ -127,26 +135,13 @@ If the bar stays on top of the game, keep it away from the places where a macro 
 The gear next to the pin opens the settings:
 
 - **Performance Mode** turns off all animations. The window then changes only when there is something new to show, so it needs less power. The parts themselves work the same.
+- **Theme** changes the whole look. See [Themes](#themes).
 - **Anti AFK Clicks Every** sets the time between two clicks of Anti AFK.
 - **Status Card Every** sets the time between two status cards.
 - **Pause For** sets how long a pause lasts.
 - **Log** switches the log of alchemy on or off.
 - **Change** next to a key lets you choose another one.
 - **About** shows the version, opens this page on GitHub, and copies my Discord username.
-
-### The Emblem
-
-The golden shield holds a living eye, with a flame on top. The eye stands for cultivation and the flame for alchemy, in the window and on the taskbar. When both are off, the shield is dull.
-
-| <img src="docs/emblem/eye-asleep.png" width="72" alt="Closed eye"> | <img src="docs/emblem/eye-watching.png" width="72" alt="Open eye"> | <img src="docs/emblem/eye-alarm.png" width="72" alt="Red eye"> | <img src="docs/emblem/eye-blind.png" width="72" alt="Amber eye"> |
-|:---:|:---:|:---:|:---:|
-| **Closed** | **Blue and Orange** | **Red** | **Amber, Half Closed** |
-| Not started | Watches, blinks and looks around | You stopped, or Roblox closed or disconnected | Roblox is minimized |
-
-| <img src="docs/emblem/flame-warm.png" width="72" alt="Small jade flame"> | <img src="docs/emblem/flame-hot.png" width="72" alt="Large jade flame"> | <img src="docs/emblem/flame-gold.png" width="72" alt="Golden flame"> | <img src="docs/emblem/flame-halted.png" width="72" alt="Red flame"> |
-|:---:|:---:|:---:|:---:|
-| **Jade** | **Large Jade** | **Gold** | **Red** |
-| Looks for a brew, or shows the result | The fire | The rings | Stopped by itself, or waits for the game |
 
 ## Cultivation
 
@@ -160,7 +155,7 @@ Zoom in until you can easily read the gains yourself, and close the game's menus
 
 ### Boost Signs
 
-The line at the top of the **Watch** page shows the boosts for what you train, and your pill. A green sign is on, an orange one is missing, and a gray one is not known yet. So you see at once why Auto Pills waits. The signs come from the last look at the boost list, which **Wait for Boosts**, the **Status Card** and the **Daily Card** take.
+The line at the top of the **Watch** page shows the boosts for what you train, and your pill. A full sign is on, a red one is missing, and a gray one is not known yet. So you see at once why Auto Pills waits. The signs come from the last look at the boost list, which **Wait for Boosts**, the **Status Card** and the **Daily Card** take.
 
 ### Pause
 
@@ -310,7 +305,7 @@ Claims the free **Daily** and **Playtime Rewards** of the game. Off until you tu
 
 ### Totals
 
-The **Totals** page shows how long you trained on each of the last seven days: blue for Qi, orange for Physique. On the left are the numbers of today. Rest the mouse on a bar to see another day.
+The **Totals** page shows how long you trained on each of the last seven days, in the cold color for Qi and the warm one for Physique. On the left are the numbers of today. Rest the mouse on a bar to see another day.
 
 **Daily Card** sends one message about the finished day soon after midnight, by the clock of your PC. If the app was closed then, it comes at the next start. To know what you gained, the app opens your stats in the game when you begin, every three hours, and shortly before midnight. It needs a webhook link.
 
@@ -497,7 +492,7 @@ For the best result:
 
 ## Why Antivirus Programs Flag It
 
-On VirusTotal, 10 of 67 engines flag version **1.2.1 Beta**. The other 57 detected nothing, including Microsoft, Kaspersky, ESET, Malwarebytes, Avast and Sophos. Scanned on December 27, 2026.
+On VirusTotal, 11 of 70 engines flag version **1.3.0 Beta**. The other 59 detected nothing, including Kaspersky, ESET, Malwarebytes, Avast and Sophos. Scanned on December 28, 2026.
 
 | Engine | Label |
 |---|---|
@@ -505,21 +500,22 @@ On VirusTotal, 10 of 67 engines flag version **1.2.1 Beta**. The other 57 detect
 | Emsisoft | `IL:Trojan.MSILZilla.277366 (B)` |
 | Arcabit | `IL:Trojan.MSILZilla.D43B76` |
 | CTX | `Exe.trojan.msilzilla` |
+| Microsoft | `Trojan:Win32/Wacatac.C!ml` |
 | SecureAge | `Malicious` |
-| Bkav Pro | `W32.Malware.398D9F19` |
+| Trapmine | `Suspicious.low.ml.score` |
 
-Version 1.1.0 was flagged by 10 of 68 on December 25, 2026: the same ones without Bkav Pro, and Microsoft with `Trojan:Win32/Wacatac.C!ml`.
+Version 1.2.1 Beta was flagged by 10 of 67 on December 27, 2026, without Microsoft. Version 1.1.0 was flagged by 10 of 68 on December 25, 2026, with Microsoft.
 
 **Why this looks like a false alarm**
 
-- Eight of the ten give almost the same label. Several of these programs use the engine of BitDefender, so this is mostly one opinion that is counted many times.
-- The `ml` in the label of Microsoft for 1.1.0 stands for machine learning: a model rated the file as suspicious. It is not a match with a known virus.
+- Eight of the eleven give almost the same label. Several of these programs use the engine of BitDefender, so this is mostly one opinion that is counted many times.
+- The `ml` in the labels of Microsoft and Trapmine stands for machine learning: a model rated the file as suspicious. It is not a match with a known virus.
 - `MSIL` is the kind of code that every C# program is made of. The label names a broad family, not something that this app does.
 - The app is new and not signed. It also takes pictures of a window, sends them to Discord, presses keys and clicks, and records them for a macro. Harmful programs do such things too. Here they are the features of the app, and they only do what this page describes.
 
 ### What VirusTotal Lists Under Behavior
 
-The [Behavior](https://www.virustotal.com/gui/file/ae68d5e07d09f382ca24481c7e93c1d6beaa65bb101c80a76e2332cdf2d4d3ce/behavior) page lists what a program is able to do, and describes it as if every program were harmful. On December 27, 2026, the entries for 1.1.2 Beta had the levels "info", "low" and "medium". For 1.2.1 Beta more can follow, because its sandboxes had just started. This is what the ones that sound bad mean here:
+The [Behavior](https://www.virustotal.com/gui/file/9179135c7160ece21dd42d306ac3cac3d61b72e0e9d5fa45f88829af8ca4a1b1/behavior) page lists what a program is able to do, and describes it as if every program were harmful. On December 28, 2026, the entries for 1.3.0 Beta had the levels "info", "low" and "medium", none higher. This is what the ones that sound bad mean here:
 
 | VirusTotal says | What it is in this app |
 |---|---|
@@ -539,7 +535,7 @@ The [Behavior](https://www.virustotal.com/gui/file/ae68d5e07d09f382ca24481c7e93c
 | **Data Destruction, Permission Groups Discovery** | Many questions to Windows about the rights of the user. The app has no code for that, so it probably comes from .NET. The only files it deletes are its own temporary ones. |
 | **Masquerading, Subvert Trust Controls** | The file has no valid signature, because the app is not signed. |
 
-VirusTotal found no network traffic, no dropped files and no matches with its attack rules (IDS and Sigma). That says little: some of its sandboxes had not finished on December 27, 2026, and the game does not run there.
+VirusTotal found no network traffic, no dropped files and no matches with its attack rules (IDS and Sigma). That says little, because the game does not run there.
 
 **Is it safe?** Yes, for what this page describes. The app has no code that steals passwords or files, reads the memory of other programs, installs itself or starts with Windows. You do not have to take my word for it: everything is in the source.
 
@@ -552,6 +548,7 @@ Only files with these SHA-256 values are the original:
 
 | Version | SHA-256 | Report |
 |---|---|---|
+| **1.3.0 Beta** | `9179135c7160ece21dd42d306ac3cac3d61b72e0e9d5fa45f88829af8ca4a1b1` | [VirusTotal](https://www.virustotal.com/gui/file/9179135c7160ece21dd42d306ac3cac3d61b72e0e9d5fa45f88829af8ca4a1b1) |
 | **1.2.1 Beta** | `ae68d5e07d09f382ca24481c7e93c1d6beaa65bb101c80a76e2332cdf2d4d3ce` | [VirusTotal](https://www.virustotal.com/gui/file/ae68d5e07d09f382ca24481c7e93c1d6beaa65bb101c80a76e2332cdf2d4d3ce) |
 | **1.2.0 Beta** | `b7615253b546724e71a2d7a70d616b513d26de6f229fdd202b9a74cc883aea75` | [VirusTotal](https://www.virustotal.com/gui/file/b7615253b546724e71a2d7a70d616b513d26de6f229fdd202b9a74cc883aea75) |
 | **1.1.2 Beta** | `bc4ca9a3722db92e471a8de4c995cf812bc284a011494bc0637d44da8244567b` | [VirusTotal](https://www.virustotal.com/gui/file/bc4ca9a3722db92e471a8de4c995cf812bc284a011494bc0637d44da8244567b) |
@@ -571,6 +568,10 @@ Only files with these SHA-256 values are the original:
 - The pill counts start over with each run.
 - **Alt** locks the mouse in the game, also when you leave it with Alt+Tab. Then no button there can be pressed, so the app presses **Alt** once to free the mouse before it does something in the game.
 
+## Fonts
+
+The letters of the themes are made from free fonts under the [SIL Open Font License](licenses/OFL.txt): Marcellus and Philosopher (Moon), Yuji Syuku, Yuji Boku and Yuji Mai (Ink), Grenze (Blade), Cormorant Garamond (Incense), Kaisei Tokumin (Talisman) and Playfair Display (Lilies). They are cut down to the letters that the app needs, some are mixed or a little closer together, and they have names of their own. [Who made them](licenses/FONTS.md).
+
 ## Build from Source
 
 Nothing to install. The script uses the C# compiler that comes with Windows.
@@ -583,13 +584,13 @@ powershell -ExecutionPolicy Bypass -File build.ps1
 |---|---|
 | `src/Main.cs` | The start of the app |
 | `src/Window.cs` | The window: what happens |
-| `src/Window.Draw.cs`, `src/Ink.cs` | The window: how it looks |
+| `src/Window.Draw.cs`, `src/Ink.cs`, `src/Art.cs` | The window: how it is drawn, its colors and letters |
+| `src/look/` | The themes, one file for each. `Look.cs` says what a theme has to bring |
+| `src/theme/` | The pictures, letters and icons of the themes |
 | `src/Info.cs` | The small **i** beside each function, and its bubble |
 | `src/Window.Small.cs`, `src/Glide.cs` | The small window, and the soft transitions |
-| `src/Swirl.cs`, `src/swirl.png` | The energy that turns in the ring of Cultivation |
 | `src/Glyph.cs` | The signs on the buttons **Cultivation**, **Alchemy** and **Macro** |
-| `src/Emblem.cs`, `src/watch/Eye.cs` | The living emblem and the icon |
-| `src/emblem.png`, `src/icon.ico` | The layers of the emblem, and the icon made from them |
+| `src/Emblem.cs`, `src/icon.ico` | The icon of each theme with its dot, and the icon of the file |
 | `src/Discord.cs` | The pill card |
 | `src/Shared.cs` | What the window, alchemy and the macros tell each other |
 | `src/Player.cs` | Alchemy: decides when to press, hold and click |
@@ -618,7 +619,6 @@ powershell -ExecutionPolicy Bypass -File build.ps1
 | `src/watch/Pause.cs`, `src/Week.cs` | The pause and the boost signs, and the bars of the last seven days |
 | `test/toolbar/`, `test/snow/` | Pictures of the toolbar and of gains on snow, for the tests |
 | `test/water/` | Pictures of hard grounds, such as water and ice, for the tests |
-| `docs/emblem.py` | Draws those layers and `docs/art/emblem.png` (needs Python, Pillow and NumPy) |
 | `docs/make.py` | Makes the pictures on this page (needs Python, Pillow and NumPy, and the pictures from the tests) |
 
 <details>

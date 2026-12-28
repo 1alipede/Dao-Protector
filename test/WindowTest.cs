@@ -295,7 +295,8 @@ static class WindowTest
         file = Path.Combine(Path.GetTempPath(), "dao-protector-test-" + Process.GetCurrentProcess().Id + ".txt");
         try
         {
-            if (args.Length > 1 && args[0] == "film") { Film(Path.GetFullPath(args[1]), args.Length > 2 ? int.Parse(args[2]) : 150); return errors; }
+            if (args.Length > 1 && args[0] == "film") { Film(Path.GetFullPath(args[1]), args.Length > 2 ? int.Parse(args[2]) : 130); return errors; }
+            if (args.Length > 1 && args[0] == "art") { Art0(Path.GetFullPath(args[1]), 3); return errors; }
             // Single parts, because all of it can take the focus: test\WindowTest.exe only Story LinkRow
             if (args.Length > 1 && args[0] == "only")
             {
@@ -306,7 +307,7 @@ static class WindowTest
             if (args.Length > 1 && args[0] == "show") { Showreel(Path.GetFullPath(args[1])); return errors; }
             if (args.Length > 1 && args[0] == "fade") { FadeFilm(Path.GetFullPath(args[1])); return errors; }
             // Only the pictures.
-            if (args.Length > 2 && args[0] == "theme") { ThemePictures(int.Parse(args[1]), int.Parse(args[2])); return bad + errors; }
+            if (args.Length > 2 && args[0] == "theme") { usual = true; ThemePictures(int.Parse(args[1]), int.Parse(args[2])); return bad + errors; }
             if (args.Length > 0 && args[0] == "dots") { WholeDots(); Console.WriteLine(good + " good, " + bad + " bad"); return bad; }
             if (args.Length > 0 && args[0] == "pictures") { foreach (int size in args.Length > 1 ? args.Skip(1).Select(int.Parse) : new[] { 100, 150, 200 }) Pictures(size); Console.WriteLine(good + " good, " + bad + " bad"); return bad + errors; }
             SettingsSurvive(); Buttons(); Modes(); Badges(); Rows1(); Themes0(); Cultivate(); KeepAwake(); AutoPills(); PillChoices(); Unfolding(); InfoSigns(); SignsStay(); StatusCard(); HerbTimer(); PauseButton(); BoostLamps(); ClaimSwitch(); TotalsPage(); Together(); Left(); Alerts(); LinkRow(); Story(); Allowed(); HotKeys(); Rebind(); Macros(); Recorder(); Rounds(); OneAtATime(); LongWait(); StopKeys(); MacroKeys(); MacroSettings(); Settings0(); Performance(); About(); Middles(); SmallShape(); SmallWords(); SmallKeys(); SmallPlace(); SmallFade(); Transitions(); Shelf(); CheckView(); Notes(); Counts(); Hidden.Ghost = true; Minimized(); Parts(); StoryCost(); Cost(); MacroCost(); SmallCost(); PerformanceCost(); Hidden.Ghost = false; Closing(); Covered(); OnlyOne(); Sizes(); Controls();
@@ -2235,67 +2236,45 @@ static class WindowTest
         Hidden.Taken.Clear();
     }
 
-    // ---- The moving picture of the README: test\WindowTest.exe film <folder> [size]
 
-    /// <summary>The parts of one round, in pictures. After a round everything looks the same again: the marks have turned by exactly two large ones, and that decides the time for one picture.</summary>
-    const int Round = 301, OpenAt = 98, PlayAt = 112, OneRing = 34, FireAt = PlayAt + 2 * OneRing, ResultAt = FireAt + 58;
-    const double Beat = Math.PI / 3 / (.12 * (Round - (PlayAt - OpenAt)) + .03 * (PlayAt - OpenAt));
+    // ---- For docs/make.py: test\WindowTest.exe film <folder> [size], and test\WindowTest.exe art <folder>
 
-    /// <summary>What the window sees at picture n of the round: some gains, then alchemy with two rings, the fire and a new pill. All of it is made up.</summary>
-    static void Scene(Hidden a, int n, ref int gains)
-    {
-        Pill[] before = { P(640), P(910), P(1000), P(875), P(910) };
-        if (n == 0) { a.P.On = false; if (a.mode == App.Refine) a.Turn(App.Play); a.Go(App.Cultivate); a.P.See = Played(41, 5, before); }
-        if (n < OpenAt && n % 33 == 0 && n / 33 != 1) a.G.See = Gain(a, new[] { "+137.8Sx Qi", "+137.8Sx Qi", "+141.2Sx Qi", "+137.8Sx Qi" }[gains++ % 4]);
-        else if (n == 33) a.G.See = new State { Gain = a.G.See.Gain, Kind = "Qi", LastGain = a.G.See.LastGain, Text = a.G.See.Text };
-        if (n == OpenAt) { a.Go(App.Refine); }
-        if (n == PlayAt) { a.story.Lines.Clear(); a.start.PerformClick(); a.G.See = new State { Held = true, Gain = a.G.See.Gain, Kind = "Qi", LastGain = a.Today(), Text = "Paused while alchemy is on." }; }
-        if (n < PlayAt) return;
-        int rings = Math.Min(2, (n - PlayAt) / OneRing);
-        Status s = Some(n < FireAt ? Step.Ring : n < ResultAt ? Step.Fire : Step.Continue);
-        Status all = Played(41 + rings, n < ResultAt ? 5 : 6, n < ResultAt ? before : before.Concat(new[] { P(1000) }).ToArray()); s.Perfect = all.Perfect; s.LastGrade = "Perfect"; s.Brews = all.Brews; s.Pills = all.Pills;
-        if (s.Step == Step.Ring) s.Closing = Math.Max(0, 1 - (n - PlayAt) % OneRing / (OneRing - 4.0));
-        if (s.Step == Step.Fire)
-        {
-            double t = (n - FireAt) / (double)(ResultAt - FireAt), drift = .09 * Math.Sin(t * 4.2 - .6);
-            s.ZoneTop = .34 + drift; s.ZoneBottom = .60 + drift; s.Ball = .47 + drift * .8 + .35 * Math.Exp(-7 * t) * Math.Cos(6 * t) + .035 * Math.Sin(t * 13) * t;
-        }
-        if (s.Step == Step.Continue) { s.FireIn *= 2; s.FireOut *= 2; }
-        a.P.See = s;
-        // The log shows both rings, then the fire and the pill as they come.
-        if (n == PlayAt + 2) a.story.Lines.RemoveAll(e => e.Word == "Pill");
-        if (n == PlayAt + OneRing) a.P.Log(LogKind.Perfect, "Space 114 ms before the circle (plan 114), speed 2.29");
-        if (n == FireAt) a.P.Log(LogKind.Perfect, "Space 118 ms before the circle (plan 114), speed 2.31");
-        if (n == FireAt + 6) a.Turn(App.Logbook);
-    }
-
-    static Status Played(int perfect, int brews, Pill[] pills) { Status s = Some(Step.None); s.Perfect = perfect; s.Brews = brews; s.Pills = pills; return s; }
-
-    /// <summary>Writes one round, picture by picture, from the first gain on. It is recorded from the middle of a ring, where nothing but the marks and the emblem turns, so that the end fits the beginning there too.</summary>
+    /// <summary>Some moments of each theme, picture by picture: 0-00.png and so on. All of it is made up. docs/make.py lets one theme fade into the next.</summary>
     static void Film(string folder, int size)
     {
-        Directory.CreateDirectory(folder);
-        foreach (string old in Directory.GetFiles(folder, "*.png")) File.Delete(old);
-        const int From = PlayAt + OneRing + 14; int gains = 0;
-        using (Hidden a = OpenWatch(size / 100f, "alert after 15")) using (Bitmap b = new Bitmap(a.Width, a.Height)) using (Bitmap first = new Bitmap(a.Width, a.Height))
+        const int Long = 34; const double Beat = .066;
+        Directory.CreateDirectory(folder); foreach (string old in Directory.GetFiles(folder, "*.png")) File.Delete(old);
+        for (int theme = 0; theme < Ink.Looks.Length; theme++) using (Hidden a = OpenWatch(size / 100f))
         {
-            a.P.Keep = true; a.link.Text = Link1; a.G.Lit = new bool?[] { true, true, true, false }; a.G.Left = new TimeSpan(3, 12, 0); a.start.PerformClick();
-            for (int n = 0; n < 83; n++) { a.Time += 1; Look(a, n % 13 == 5 ? Gain(a, "+137.8Sx Qi", false, 1) : Gain(a)); }
-            int apart = 0;
-            for (int n = 0; n <= Round + From + Round; n++)
+            a.Paint0(theme); a.link.Text = Link1; a.G.Lit = new bool?[] { true, true, true, true }; a.G.Left = new TimeSpan(3, 12, 0);
+            bool ring = theme == 2, fire = theme == 3, qi = theme == 1 || theme == 5;
+            if (ring || fire) { a.Go(App.Refine); Play(a); } else { a.Go(App.Cultivate); a.afk.Checked = true; Train(a, new State { Seen = true, View = View.Gain, Kind = qi ? "Qi" : "Physique", Gain = qi ? "+35.2Sx Qi" : "+12.6Sx Physique", LastGain = Ago(0), Text = qi ? "Cultivating: +35.2Sx Qi" : "Cultivating: +12.6Sx Physique" }); }
+            for (int n = -30; n < Long; n++)
             {
-                int at = n % Round;
-                Scene(a, at, ref gains); a.After(Beat);
-                // The bars of the run before the first ring.
-                if (at < PlayAt + 1) { a.Grades = "PPGPPPPGPPPPPGPPMPPPGPPPPPPGPPPPGPPPPPPPGPPPPMPPPPPGPPPPPPPGPPPPPGPPPP"; a.Tick(); }
-                if (n < Round + From) continue;
-                a.DrawToBitmap(b, new Rectangle(0, 0, b.Width, b.Height));
-                if (n == Round + From) using (Graphics g = Graphics.FromImage(first)) g.DrawImageUnscaled(b, 0, 0);
-                if (n < Round + From + Round) b.Save(Path.Combine(folder, at.ToString("000") + ".png"), ImageFormat.Png);
-                else for (int x = 0; x < b.Width; x++) for (int y = 0; y < b.Height; y++) if (b.GetPixel(x, y) != first.GetPixel(x, y)) apart++;
+                double t = Math.Max(0, n) / (double)Long;
+                if (ring) { Status s = Some(Step.Ring); s.Closing = Math.Max(0, 1 - Math.Max(0, n) % 17 / 14.0); a.P.See = s; }
+                if (fire) { Status s = Some(Step.Fire); double drift = .09 * Math.Sin(t * 4.2 - .6); s.ZoneTop = .34 + drift; s.ZoneBottom = .60 + drift; s.Ball = .47 + drift * .8 + .05 * Math.Sin(t * 11); a.P.See = s; }
+                if (!ring && !fire) { State s = a.G.See; a.G.See = new State { Seen = true, View = View.Gain, Kind = s.Kind, Gain = s.Gain, Text = s.Text, LastGain = a.Today() }; }
+                a.After(Beat / 2); a.After(Beat / 2); if (n < 0) continue;
+                using (Bitmap b = Shot0(a)) b.Save(Path.Combine(folder, theme + "-" + n.ToString("00") + ".png"), ImageFormat.Png);
             }
             a.Close();
-            Console.WriteLine(Round + " pictures, one every " + (Beat * 1000).ToString("0.00") + " ms. The picture after the last one differs from the first one in " + apart + " pixels.");
+        }
+    }
+    /// <summary>Only the picture of each theme, without a word or a button: art0-red.png and art0-blue.png and so on.</summary>
+    static void Art0(string folder, float k)
+    {
+        Directory.CreateDirectory(folder); Rectangle all = new Rectangle(0, 0, (int)(440 * k), (int)(App.High * k));
+        for (int theme = 0; theme < Ink.Looks.Length; theme++) foreach (bool cold in new[] { false, true })
+        {
+            Ink.Use(theme); Ink.Cold = cold; Ink.Look.Colors(); Scene s = new Scene { Mode = App.Cultivate, K = k, Act = Act.Run, Cold = cold, Level = 1, Turn = 4, Wait = 60, Big = "", Small = "", Third = "", Color = Ink.Text, Mood = Ink.Cult };
+            using (Bitmap b = new Bitmap(all.Width, all.Height, PixelFormat.Format32bppRgb)) using (Canvas c = new Canvas())
+            {
+                Bitmap ground = Canvas.New(all.Width, all.Height); using (Graphics g = Graphics.FromImage(ground)) { g.Clear(Ink.Back); Ink.Smooth(g); g.ScaleTransform(k, k); Ink.Look.Ground(g, s); }
+                c.Begin(all, k, ground); Ink.Look.Move(c, s); using (Graphics g = Graphics.FromImage(b)) c.End(g); Canvas.Forget(ground);
+                b.Save(Path.Combine(folder, "art" + theme + (cold ? "-blue" : "-red") + ".png"), ImageFormat.Png);
+            }
+            Ink.Look.Drop();
         }
     }
 }
