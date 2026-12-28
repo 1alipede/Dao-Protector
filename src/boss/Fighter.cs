@@ -178,7 +178,7 @@ namespace Bosses
             if (Tickets >= Math.Max(1, w.Most)) { if (w.Cards && Kills > carded) { if (t - over > 2.5) Card(true); return; } Finished = true; Why = "Done: " + Tickets + (Tickets == 1 ? " ticket" : " tickets") + " used."; return; }
             if (ticket)
             {
-                if (s.TicketKey != 0) ticketKey = s.TicketKey; walker.Back(); walks = 0;
+                if (s.TicketKey != 0) ticketKey = s.TicketKey; walks = 0;
                 // Seen at least twice, so that one wrong look never burns a ticket.
                 if (s.Ticket == null || sights < 2 || t - ticketFrom < .35) { Tell(BossStage.Summon, "Found the place for the ticket.", s, true); return; }
                 Summon(s, g, t); return;
@@ -246,6 +246,8 @@ namespace Bosses
             Act a = new Act { Do = Do.Down, Code = code }; if (!fingers.Make(a, false)) return; bool all = false;
             try { double from = stage.Clock(); Box now; while (stage.Front(out now) && !(all = stage.Clock() - from >= Hold)) stage.Rest(.05, false); } finally { fingers.LetGo(a, false); }
             ticketAt = ticketFrom = -99; sights = 0; if (!all) return; called = stage.Clock(); burnt = false;
+            // Only now: from behind the player the prompt can be off the screen, and then the key does nothing.
+            walker.Back();
         }
         /// <summary>The boss is there after a call: only now the ticket is really burnt.</summary>
         void Came() { if (called > 0 && !burnt) { burnt = true; tries = 0; Tickets++; Log(LogKind.Good, "Ticket " + Tickets + " is burnt."); } }

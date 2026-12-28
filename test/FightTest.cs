@@ -24,6 +24,8 @@ class Dummy : ISight
     public Dummy() { S.Game = new Box { X = 0, Y = 23, W = 1920, H = 1017 }; F = new Fighter(S, (g, p) => { p.Size(1920, 1017); return S.InFront; }, this, k => (int)k) { Wishes = () => W, Log = (k, t) => Log.Add(t) }; From = S.T; }
     public void Is(string what) { What = what; From = S.T; }
     public void Ask(char key, bool mash, double lasts) { Open = new Check { Key = key, Mash = mash }; Lasts = lasts; Is("check"); }
+    /// <summary>The prompt is on the screen only while the camera looks down.</summary>
+    public bool High; bool high;
     double fill;
     /// <summary>What was sent since the last look works in the game.</summary>
     void Live()
@@ -41,7 +43,8 @@ class Dummy : ISight
             {
                 if (a.Code == Read) { if (Open.Mash) fill += .08; else if (Early || Math.Abs((e.T - From) / Lasts - 1) < .12) { Solved++; Is("fight"); } else { Missed++; Is("fight"); } }
             }
-            if (a.Do == Do.Up && a.Code == 'E' && What == "prompt" && Near && Left > 0 && e.T - S.All.Take(done).Last(b => b.A.Do == Do.Down && b.A.Code == 'E').T > 1.3) { Left--; Burnt++; Life = 1; Is("coming"); }
+            if (a.Do == Do.Down && a.Code == 'E') high = turned >= 1300;
+            if (a.Do == Do.Up && a.Code == 'E' && What == "prompt" && Near && Left > 0 && (!High || high) && e.T - S.All.Take(done).Last(b => b.A.Do == Do.Down && b.A.Code == 'E').T > 1.3) { Left--; Burnt++; Life = 1; Is("coming"); }
             if (a.Do == Do.Up && "WASD".IndexOf((char)a.Code) >= 0 && Down)
             {
                 double long1 = e.T - S.All.Take(done).Last(b => b.A.Do == Do.Down && b.A.Code == a.Code).T, v = .6 * long1;
@@ -154,6 +157,8 @@ static class Tests
             };
             d.Run(15); Same(went + " " + chosen, "1 " + (want == "" ? "Nightmare" : want), "goes in on " + (want == "" ? "what is chosen" : want)); Is(d.S.Wrong.Count == 0 && d.S.Down.Count == 0, "clean"); Is(d.F.Now.Stage == BossStage.Fight, "then it fights");
         }
+        // When the camera goes back, the prompt can be off the screen, and then E does nothing. So E comes first.
+        Dummy up = new Dummy { X = .6, Y = .2, Hit = 0, High = true }; up.W = new BossWishes { Tickets = true }; up.Is("prompt"); up.Run(60, () => up.Burnt > 0); Same(up.Burnt + " " + up.F.Why, "1 ", "E is held while the camera still looks down"); up.Run(4); Is(up.S.All.Any(e => e.A.Do == Do.Turn && e.A.Y < -20), "and the camera goes back after it");
         // Another window lies over the middle of the game: the camera cannot turn there. It says so and waits, and goes on when the window is gone.
         Dummy v = new Dummy { X = .6, Y = .2, Hit = 0 }; v.W = new BossWishes { Tickets = true }; v.Is("prompt"); v.S.Covered = (x, y) => x > 700 && x < 1200; v.Run(60); Same(v.F.Why, "", "covered: it does not give up"); Is(v.F.Now.Text.Contains("covers"), "covered: says so: " + v.F.Now.Text); v.S.Covered = (x, y) => false; v.Run(40, () => v.Burnt > 0); Same(v.Burnt, 1, "uncovered: it goes on");
         // Put out of the arena, with the gate behind it.
