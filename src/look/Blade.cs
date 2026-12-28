@@ -15,7 +15,7 @@ class BladeLook : Look
     public BladeLook() : base("Blade")
     {
         Small = "font-blade.ttf"; Large = "font-blade-large.ttf"; Size = 1.1f; LargeSize = 1.1f; Corner = 3; Knob = 42;
-        Edge = 22; TitleSize = 13; TitleGap = 2.6f; Modes = new[] { new RectangleF(22, 46, 94, 40), new RectangleF(120, 46, 80, 40), new RectangleF(204, 46, 70, 40), new RectangleF(274, 46, 60, 40) }; ModeSide = new float[4]; ModeSize = 15.4f;
+        Edge = 22; TitleSize = 13; TitleGap = 2.6f; Modes = new[] { new RectangleF(22, 46, 94, 40), new RectangleF(120, 46, 80, 40), new RectangleF(204, 46, 68, 40), new RectangleF(274, 46, 60, 40) }; ModeSide = new float[4]; ModeSize = 15.4f;
         Stage = new RectangleF(0, 88, 440, 320); Words = new RectangleF(22, 110, 394, 102); WordSide = 0; WordSize = 57;
         Note = new RectangleF(97, 415, 321, 52); NoteSide = 1; NoteSize = 16.4f; TabSize = 14.6f;
         Facts = new[] { Step(22, 419, 88), Step(180, 357, 130), Step(328, 295, 110) };

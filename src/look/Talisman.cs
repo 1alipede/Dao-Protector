@@ -18,7 +18,7 @@ class TalismanLook : Look
     public TalismanLook() : base("Talisman")
     {
         Small = "font-talisman.ttf"; Large = "font-talisman-large.ttf"; Corner = 0; Knob = 41;
-        Title = ""; Modes = new[] { new RectangleF(168, 44, 126, 25), new RectangleF(168, 69, 126, 25), new RectangleF(168, 94, 126, 25), new RectangleF(168, 119, 126, 25) }; ModeHigh = 25; ModeSide = new float[4]; ModeSize = 16;
+        Title = ""; Modes = new[] { new RectangleF(168, 44, 126, 24), new RectangleF(168, 69, 126, 24), new RectangleF(168, 94, 126, 24), new RectangleF(168, 119, 126, 24) }; ModeHigh = 24; ModeSide = new float[4]; ModeSize = 16;
         Stage = new RectangleF(0, 0, 166, 478); Words = new RectangleF(167, 144, 252, 104); WordSide = 0; WordSize = 54;
         Note = new RectangleF(168, 249, 250, 62); NoteSide = 0; NoteSize = 15.5f; Page = 512; Tabs = 491; TabSize = 14.2f; LogSize = 11.1f;
         Facts = new[] { Spot.Row(168, 418, 328), Spot.Row(168, 418, 362), Spot.Row(168, 418, 396) };
@@ -331,7 +331,7 @@ class TalismanLook : Look
     /// <summary>A name in the list. A small triangle stands before the open one.</summary>
     public override void Mode(Graphics g, int mode, string name, RectangleF r, float k, bool lit, bool over, int state, Color own, Color lamp)
     {
-        float x = lit ? 16 * k : 0, y = 12.5f * k; if (lit) using (SolidBrush b = new SolidBrush(own)) g.FillPolygon(b, new[] { new PointF(.5f * k, y - 5.2f * k), new PointF(9.5f * k, y), new PointF(.5f * k, y + 5.2f * k) });
+        float x = lit ? 16 * k : 0, y = 12.3f * k; if (lit) using (SolidBrush b = new SolidBrush(own)) g.FillPolygon(b, new[] { new PointF(.5f * k, y - 5.2f * k), new PointF(9.5f * k, y), new PointF(.5f * k, y + 5.2f * k) });
         using (Font f = Ink.Font(ModeSize * k)) { Ink.Spaced(g, name, f, lit || over ? Ink.Text : Ink.Dim, x, Ink.Middle(f, y), 0, 0); if (state > 0) { float at = x + Ink.Wide(g, name, f, 0) + 10 * k; Lamp(g, at, y + .5f * k, k, lamp); } }
     }
     /// <summary>A small paper. When it is off, only the upper end of it hangs there.</summary>
