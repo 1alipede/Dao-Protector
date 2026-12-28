@@ -7,6 +7,10 @@ using System.Text;
 using System.Threading;
 using System.Windows.Forms;
 using Alchemy;
+
+// The themes have an Act of their own. Inside of a namespace the one of the macros comes first.
+namespace MacroTests
+{
 using Macros;
 
 /// <summary>A game window, a clock and a keyboard that only record. No real input is ever sent by these tests.</summary>
@@ -128,7 +132,7 @@ class Rig : IDisposable
     public string Info { get { lock (Stage.All) return string.Join("; ", Stage.Wrong.Take(3)) + (Stage.Down.Count > 0 ? " held: " + string.Join(",", Stage.Down.Select(d => d.Do + " " + d.Code)) : "") + " [" + M.Now.Text + "] [" + M.Now.StoppedWhy + "]"; } }
 }
 
-static class MacroTest
+static class Tests
 {
     static int good, bad;
     const int W = 0x11, A = 0x1E, R = 0x13, Ctrl = 0x1D, Shift = 0x2A, Alt = 0x38, F8 = 0x42;
@@ -150,7 +154,7 @@ static class MacroTest
     static Act[] Of(Track t, Do what) { return t.Acts.Where(a => a.Do == what).ToArray(); }
     static bool Sentence(string s) { return !string.IsNullOrEmpty(s) && char.IsUpper(s.TrimStart('"')[0]) | s[0] == '"' && (s.EndsWith(".") || s.EndsWith("?")) && s.Length < 160; }
 
-    static int Main(string[] args)
+    public static int Main(string[] args)
     {
         Stopwatch all = Stopwatch.StartNew();
         // The game is played on this PC: leave it the time it needs.
@@ -903,3 +907,6 @@ static class MacroTest
         Check("the real Recycle Bin takes a file", Shelf.Bin(p) && !File.Exists(p)); Check("and says no to a missing one", !Shelf.Bin(p));
     }
 }
+}
+
+static class MacroTest { static int Main(string[] args) { return MacroTests.Tests.Main(args); } }
