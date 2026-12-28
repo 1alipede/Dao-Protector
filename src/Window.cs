@@ -292,7 +292,7 @@ public partial class App : Form, ILively, IGround
     /// <summary>The home of the app, and its maker in Discord: the name that people see there, and the username that finds the person. The only place where they stand.</summary>
     internal const string Home = "https://github.com/1alipede/Dao-Protector", Maker = "loaf", MakerId = "alipede";
     /// <summary>" Beta" for a test version, "" for a finished one.</summary>
-    const string Stage = " Beta";
+    const string Stage = "";
     internal static string Release { get { return "Version " + typeof(App).Assembly.GetName().Version.ToString(3) + Stage; } }
     internal readonly MarkButton web = new MarkButton { Text = "GitHub", Mark = Glyph.GitHub, AccessibleName = "GitHub: open the page of the app" }, maker = new MarkButton { Text = Maker, Lift = "Add me on Discord", Copies = true, Mark = Glyph.Discord, AccessibleName = "Discord: " + Maker + ", copy the username " + MakerId };
     internal Action<string> Browse = url => { using (Process.Start(new ProcessStartInfo(url) { UseShellExecute = true })) { } };
