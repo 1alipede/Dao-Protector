@@ -154,6 +154,9 @@ static class Tests
             };
             d.Run(15); Same(went + " " + chosen, "1 " + (want == "" ? "Nightmare" : want), "goes in on " + (want == "" ? "what is chosen" : want)); Is(d.S.Wrong.Count == 0 && d.S.Down.Count == 0, "clean"); Is(d.F.Now.Stage == BossStage.Fight, "then it fights");
         }
+        // Put out of the arena, with the gate behind it.
+        Dummy o = new Dummy { Lost = true, Hit = 0 }; o.W = new BossWishes { Tickets = true }; o.Is("none"); int turns = 0, from = 0, enter = 0; o.F.Gates = p => { for (; from < o.S.All.Count; from++) { Act a = o.S.All[from].A; if (a.Do == Do.Turn && a.X != 0) turns += a.X; if (a.Do == Do.Down && a.Code == 'E') { enter++; o.Is("fight"); } } return new Gate { Prompt = turns >= 520 && enter == 0 }; };
+        o.Run(60, () => enter > 0); Same(enter, 1, "it turns around until it sees the gate: " + turns + " " + o.F.Why); o.Run(1); Is(o.F.Now.Stage == BossStage.Fight && o.S.Down.Count == 0, "and goes in");
         Dummy s = new Dummy(); s.Is("none"); s.F.Gates = p => new Gate { Prompt = true }; s.Run(60); Is(s.F.Why.StartsWith("I cannot get through the gate"), "a gate that does not open: " + s.F.Why);
     }
     static void Tickets()

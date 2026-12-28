@@ -185,9 +185,11 @@ namespace Bosses
             }
             if (t - over < PromptAfter) { Tell(BossStage.Look, "Waiting until a ticket can be used.", s, true); return; }
             if (walks >= WalkTries) { Why = "I cannot find the place for the ticket. Go there, then press Start."; return; }
+            // It may stand outside of the arena, with the gate behind it: the game puts everybody out after a while without a boss.
+            if (around > 0) { around--; Tell(BossStage.Walk, "Looking around for the gate.", s, true); if (walker.Aside1(g)) stage.Rest(.4, false); gated = -99; return; }
             Tell(BossStage.Walk, "Walking to the place for the ticket.", s, true);
             if (walker.Step(g, pic, t)) { Pace = .05; return; }
-            walks++; walker.Back(); walker.Forget();
+            walks++; walker.Back(); walker.Forget(); if (walks == 1 && Gates != null) around = 4;
         }
 
         /// <summary>A card is due. `read`: with a look into the Bestiary first.</summary>
@@ -230,7 +232,7 @@ namespace Bosses
         }
         /// <summary>Reads the gate, or null when it should not look for one.</summary>
         public Func<Pic, Gate> Gates;
-        double gated = -99; bool atGate; int enters;
+        double gated = -99; bool atGate; int enters, around;
 
         double ticketAt = -99, ticketFrom = -99; int sights; char ticketKey = '?'; bool burnt;
         void Summon(Seen s, Box g, double t)

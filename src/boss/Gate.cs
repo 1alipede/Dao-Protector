@@ -18,6 +18,8 @@ namespace Bosses
         public readonly Point?[] Rows = new Point?[BossWishes.Difficulties.Length];
 
         static string Plain(string s) { return new string(s.ToLowerInvariant().Where(char.IsLetter).ToArray()); }
+        /// <summary>The word Climb alone, with one wrong letter at most.</summary>
+        static bool Climb(string t) { int off = 0; if (t.Length != 5) return t == "clirnb"; for (int i = 0; i < 5; i++) if (t[i] != "climb"[i]) off++; return off <= 1; }
         /// <summary>Which difficulty this text begins with, or -1. One wrong letter in a long word is no matter.</summary>
         internal static int Which(string text)
         {
@@ -40,7 +42,7 @@ namespace Bosses
                 if (left && n >= 0 && l.X > w * .2 && g.Rows[n] == null) g.Rows[n] = new Point(l.X + (int)(h * .05), y);
                 int at = t.IndexOf("fighthimon"), len = 10; if (at < 0) { at = t.IndexOf("fightheron"); } if (at < 0) { at = t.IndexOf("goin"); len = 4; }
                 if (!left && at >= 0 && y > h * .5) { int c = Which(t.Substring(at + len)); if (c >= 0) { g.Go = new Point(x, y); g.Chosen = BossWishes.Difficulties[c]; } }
-                if (t == "climb" || t.EndsWith("stairclimb")) g.Prompt = true;
+                if (Climb(t) || t.EndsWith("stairclimb")) g.Prompt = true;
             }
             g.Open = title && g.Rows.Count(r => r != null) >= 4; if (!g.Open) { g.Go = null; g.Chosen = ""; } else { g.Prompt = false; Fill(g.Rows); } return g;
         }
@@ -60,8 +62,14 @@ namespace Bosses
         public Gate Look(Pic p)
         {
             if (!reader.Works) return new Gate();
-            int x = p.W / 4, y = p.H / 5, w = p.W / 2, h = p.H * 5 / 8; part.Size(w, h); for (int r = 0; r < h; r++) Array.Copy(p.Px, (y + r) * p.W + x, part.Px, r * w, w);
-            List<Line> all = reader.Lines(eye.Gray(part)); foreach (Line l in all) { l.X += x; l.Y += y; }
+            Gate g = Part(p, p.W / 4, p.H / 5, p.W / 2, p.H * 5 / 8, false); if (g.Open || g.Prompt) return g;
+            // From far away the word of the prompt is tiny, so the middle is read again, twice as large.
+            return Part(p, p.W * 36 / 100, p.H * 29 / 100, p.W * 28 / 100, p.H * 40 / 100, true);
+        }
+        Gate Part(Pic p, int x, int y, int w, int h, bool twice)
+        {
+            part.Size(w, h); for (int r = 0; r < h; r++) Array.Copy(p.Px, (y + r) * p.W + x, part.Px, r * w, w);
+            Mask m = eye.Gray(part); int k = twice ? 2 : 1; List<Line> all = reader.Lines(twice ? Eye.Twice(m) : m); foreach (Line l in all) { l.X = l.X / k + x; l.Y = l.Y / k + y; l.W /= k; l.H /= k; }
             return Gate.Read(all, p.W, p.H);
         }
     }

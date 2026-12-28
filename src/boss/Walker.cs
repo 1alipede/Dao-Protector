@@ -14,7 +14,7 @@ namespace Bosses
         /// <summary>How far that place is from the middle of the flower, as a part of the way to the gate.</summary>
         internal const double Off = .39;
         const double Near = .07;                         // close enough, in the same measure
-        const int Down = 1400, Up = 420, Aside = 260, Notches = 14;   // the mouse for the camera, and the wheel
+        const int Down = 1400, Up = 420, Aside = 260, Notches = 14, Closer = 10;   // the mouse for the camera, and the wheel
         const double Most = 25;                          // seconds for one try
 
         readonly IStage stage; readonly Fingers fingers; readonly ISight sight; readonly Func<Keys, int> scan;
@@ -76,10 +76,12 @@ namespace Bosses
             for (int n = 0; n < Math.Abs(wheel); n++) { if (!fingers.Make(new Act { Do = Do.Wheel, Code = Math.Sign(wheel) * 120, X = x, Y = y }, true)) return false; stage.Rest(.02, false); }
             return true;
         }
+        /// <summary>A quarter of a turn to the side, to look for the gate.</summary>
+        public bool Aside1(Box g) { return Camera(g, 0, 0, Aside); }
         /// <summary>Back to a view from behind, after it looked down.</summary>
         public void Back()
         {
-            if (!above) return; above = false; Box g; if (stage.Front(out g)) Camera(g, -Up, Notches / 2, 0);
+            if (!above) return; above = false; Box g; if (stage.Front(out g)) Camera(g, -Up, Closer, 0);
         }
     }
 }
