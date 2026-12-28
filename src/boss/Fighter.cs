@@ -214,7 +214,7 @@ namespace Bosses
         bool Enter(Box g, double t, BossWishes w, bool scene)
         {
             if (Gates == null) return false;
-            if (t - gated < 1.2) return atGate; gated = t; Gate d = Gates(pic); atGate = d.Open || d.Prompt; if (!atGate) { enters = 0; return false; }
+            if (t - gated < (atGate ? 1.2 : 3)) return atGate; gated = t; Gate d = Gates(pic); atGate = d.Open || d.Prompt; if (!atGate) { enters = 0; return false; }
             walker.Forget(); Tell(BossStage.Look, "Going in at the gate.", null, true);
             if (++enters > 12) { Why = "I cannot get through the gate. Go in, then press Start."; return true; }
             if (!d.Open)

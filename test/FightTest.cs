@@ -138,7 +138,7 @@ static class Tests
     static void AtGate()
     {
         Gate g = Gate.Read(Gated("Nightmare", true), 1920, 1017); Is(g.Open && g.Chosen == "Nightmare" && g.Go.Value.X > 1100 && g.Rows.All(r => r != null), "the window"); Is(Gate.Read(Gated("Heaven-Defying", false), 1920, 1017).Chosen == "Heaven-Defying", "Go in");
-        Is(Gate.Read(new List<Line> { L("The Blossom Stair", 1184, 555), L("Climb", 1184, 575, 44) }, 1920, 1017).Prompt, "the prompt"); Gate no = Gate.Read(new List<Line> { L("pokes has beaten Han Bi-Ryeong, the Dawn Sky on Nightmare!", 560, 90, 800), L("nightmare", 60, 270) }, 1920, 1017); Is(!no.Open && !no.Prompt && no.Go == null, "words of the chat are no gate");
+        Is(Gate.Read(new List<Line> { L("The Blossom Stair", 1184, 555), L("Climb", 1184, 575, 44) }, 1920, 1017).Prompt, "the prompt"); List<Line> less = Gated("Hard", true); less.RemoveAll(l => l.Text == "Easy" || l.Text == "Extreme"); Gate few = Gate.Read(less, 1920, 1017); Is(few.Open && Math.Abs(few.Rows[0].Value.Y - 371) < 3 && Math.Abs(few.Rows[3].Value.Y - 590) < 3, "rows that were not read are where they belong"); Gate no = Gate.Read(new List<Line> { L("pokes has beaten Han Bi-Ryeong, the Dawn Sky on Nightmare!", 560, 90, 800), L("nightmare", 60, 270) }, 1920, 1017); Is(!no.Open && !no.Prompt && no.Go == null, "words of the chat are no gate");
         Same(Gate.Which("Nightmere 10No"), 4, "one wrong letter"); Same(Gate.Which("Hands"), -1, "no difficulty"); Same(Gate.Which("Heaven-Defying"), 5, "the long one");
         foreach (string want in new[] { "", "Easy", "Heaven-Defying" })
         {

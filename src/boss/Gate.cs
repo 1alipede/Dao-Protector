@@ -42,14 +42,27 @@ namespace Bosses
                 if (!left && at >= 0 && y > h * .5) { int c = Which(t.Substring(at + len)); if (c >= 0) { g.Go = new Point(x, y); g.Chosen = BossWishes.Difficulties[c]; } }
                 if (t == "climb" || t.EndsWith("stairclimb")) g.Prompt = true;
             }
-            g.Open = title && g.Rows.Count(r => r != null) >= 4; if (!g.Open) { g.Go = null; g.Chosen = ""; } else g.Prompt = false; return g;
+            g.Open = title && g.Rows.Count(r => r != null) >= 4; if (!g.Open) { g.Go = null; g.Chosen = ""; } else { g.Prompt = false; Fill(g.Rows); } return g;
+        }
+        /// <summary>A row that was not read stands where the distance of the others puts it.</summary>
+        static void Fill(Point?[] rows)
+        {
+            int a = Array.FindIndex(rows, r => r != null), b = Array.FindLastIndex(rows, r => r != null); if (a < 0 || b <= a) return;
+            double step = (rows[b].Value.Y - rows[a].Value.Y) / (double)(b - a); int x = rows[a].Value.X, y = rows[a].Value.Y; if (step < 5) return;
+            for (int n = 0; n < rows.Length; n++) if (rows[n] == null) rows[n] = new Point(x, (int)(y + step * (n - a)));
         }
     }
 
-    /// <summary>Reads the gate in a picture of the game. It takes about a tenth of a second.</summary>
+    /// <summary>Reads the gate in the middle of a picture of the game. It takes about a tenth of a second.</summary>
     class GateReader
     {
-        readonly Reader reader = new Reader(); readonly Eye eye = new Eye();
-        public Gate Look(Pic p) { return reader.Works ? Gate.Read(reader.Lines(eye.Gray(p)), p.W, p.H) : new Gate(); }
+        readonly Reader reader = new Reader(); readonly Eye eye = new Eye(); readonly Pic part = new Pic();
+        public Gate Look(Pic p)
+        {
+            if (!reader.Works) return new Gate();
+            int x = p.W / 4, y = p.H / 5, w = p.W / 2, h = p.H * 5 / 8; part.Size(w, h); for (int r = 0; r < h; r++) Array.Copy(p.Px, (y + r) * p.W + x, part.Px, r * w, w);
+            List<Line> all = reader.Lines(eye.Gray(part)); foreach (Line l in all) { l.X += x; l.Y += y; }
+            return Gate.Read(all, p.W, p.H);
+        }
     }
 }
