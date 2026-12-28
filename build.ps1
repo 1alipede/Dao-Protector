@@ -4,7 +4,7 @@ $Skip = $Skip -split ','; $Add = $Add -replace '/', '\' -split ','; $Out = $Out 
 $f = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319"; $m = "$env:WINDIR\System32\WinMetadata"
 $facade = (Get-ChildItem "$env:WINDIR\Microsoft.NET\assembly\GAC_MSIL\System.Runtime\*\System.Runtime.dll","$env:WINDIR\Microsoft.NET\assembly\GAC_MSIL\System.Runtime.InteropServices.WindowsRuntime\*\*.dll","$env:WINDIR\Microsoft.NET\assembly\GAC_MSIL\System.Threading.Tasks\*\System.Threading.Tasks.dll").FullName
 $refs = $facade + (@('Foundation','Graphics','Media','Globalization','Storage') | ForEach-Object { "$m\Windows.$_.winmd" }) | ForEach-Object { "/r:$_" }
-$src = @(Get-ChildItem "$PSScriptRoot\src\*.cs","$PSScriptRoot\src\watch\*.cs","$PSScriptRoot\src\macro\*.cs","$PSScriptRoot\src\look\*.cs" | Where-Object { $Skip -notcontains $_.Name } | ForEach-Object { $_.FullName }) + @($Add | ForEach-Object { "$PSScriptRoot\$_" })
+$src = @(Get-ChildItem "$PSScriptRoot\src\*.cs","$PSScriptRoot\src\watch\*.cs","$PSScriptRoot\src\macro\*.cs","$PSScriptRoot\src\look\*.cs","$PSScriptRoot\src\boss\*.cs" | Where-Object { $Skip -notcontains $_.Name } | ForEach-Object { $_.FullName }) + @($Add | ForEach-Object { "$PSScriptRoot\$_" })
 $kind = if ($Main -eq 'App') { 'winexe' } else { 'exe' }     # only the tests have a console
 if (-not $Out) { $Out = 'Dao Protector.exe' }
 $icon = "$PSScriptRoot\src\icon.ico"; $art = if (Test-Path $icon) { @("/win32icon:$icon", "/resource:$icon,icon.ico") } else { @() }

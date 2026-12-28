@@ -109,3 +109,55 @@ public interface IMacro : IDisposable
     string Rename(string from, string to);
     string Delete(string name);
 }
+
+/// <summary>What the boss part does. Off: not started. Look: no boss and no ticket prompt in sight. Walk: on the way to the place where a ticket is burnt. Summon: it holds the key of the ticket.
+/// Scene: the game shows a scene without its bars. Fight, and Check: a skill check inside of it. Won: right after a kill.</summary>
+public enum BossStage { Off, Look, Walk, Summon, Scene, Fight, Check, Won }
+
+/// <summary>What the user wants of the boss part. Never changes after it was made.</summary>
+public class BossWishes
+{
+    /// <summary>Up to four keys that are tapped again and again during a fight. Keys.None: this place is empty.</summary>
+    public System.Windows.Forms.Keys[] Skills = { System.Windows.Forms.Keys.E, System.Windows.Forms.Keys.Q, System.Windows.Forms.Keys.None, System.Windows.Forms.Keys.None };
+    /// <summary>Clicks the middle mouse button whenever the boss is not locked.</summary>
+    public bool LockOn = true;
+    /// <summary>Burns a Boss Summon Ticket when there is no boss, and at most so many of them after each start.</summary>
+    public bool Tickets; public int Most = 5;
+}
+
+/// <summary>One moment of the boss part, for the window to show. Never changes after it was made.</summary>
+public class BossStatus
+{
+    public bool On, GameInFront, Locked;
+    public BossStage Stage;
+    /// <summary>One short plain sentence, for example "Fighting Han Bi-Ryeong."</summary>
+    public string Text = "";
+    /// <summary>Why it stopped by itself, or "". Set while On is false again.</summary>
+    public string StoppedWhy = "";
+    /// <summary>For example "Han Bi-Ryeong" and "Nightmare", or "".</summary>
+    public string Name = "", Grade = "";
+    /// <summary>How much life the boss has, 0 to 1, or -1 when there is none.</summary>
+    public double Health = -1;
+    /// <summary>During a skill check: its key, if the key has to be pressed many times, and how far it is: 0 it just came, 1 it is full or closed.</summary>
+    public char Key; public bool Mash; public double Far;
+    /// <summary>Since ClearCounts: kills, skill checks that were played, and tickets that were burnt since the last start.</summary>
+    public int Kills, Checks, Tickets;
+    /// <summary>How long this fight goes on, and how long the last one took. Zero when there was none.</summary>
+    public TimeSpan Fight, Last;
+}
+
+/// <summary>Fights a boss. The window only talks to this.</summary>
+public interface IBoss : IDisposable
+{
+    /// <summary>Fights while true. Setting it to true clears StoppedWhy. It sets itself to false when it stops by itself.</summary>
+    bool On { get; set; }
+    /// <summary>Any thread, never null. May be changed at any time.</summary>
+    BossWishes Wishes { get; set; }
+    /// <summary>The newest moment. Any thread, never null, returns at once.</summary>
+    BossStatus Now { get; }
+    /// <summary>As in IPlayer.</summary>
+    Action<LogKind, string> Log { get; set; }
+    /// <summary>True while Anti AFK has the game in front for its click. Then nothing is pressed.</summary>
+    Func<bool> Visited { get; set; }
+    void ClearCounts();
+}
