@@ -90,13 +90,18 @@ static class SightTest
                 using (Graphics g = Graphics.FromImage(b)) g.DrawImage(from, new Rectangle(0, 0, b.Width, b.Height));
                 Take(b, p);
             }
-            Seen s = null; Stopwatch t = Stopwatch.StartNew(); double first = 0;
-            for (int n = 0; n < 11; n++) { s = sight.Look(p); if (n == 0) { first = t.Elapsed.TotalMilliseconds; t.Restart(); } }
-            string name, grade; double each = t.Elapsed.TotalMilliseconds / 10; sight.Name(p, out name, out grade); Map m = sight.Above(p);
-            Console.WriteLine(Path.GetFileName(f) + ": " + Words(s) + "  \"" + name + "\" \"" + grade + "\"" + (m == null ? "" : "  from above " + m.Middle + " " + m.Gate) + "  " + F(first) + " then " + F(each) + " ms  " + sight.Told + "\n" + sight.Ink.Replace("0","."));
+            Seen s = null; Stopwatch t = Stopwatch.StartNew(); double first = 0, mine = 0;
+            for (int n = 0; n < 101; n++) { s = sight.Look(p); if (n == 0) { first = t.Elapsed.TotalMilliseconds; t.Restart(); mine = Mine(); } }
+            mine = (Mine() - mine) / 100;
+            string name, grade; double each = t.Elapsed.TotalMilliseconds / 100; sight.Name(p, out name, out grade); Map m = sight.Above(p);
+            Console.WriteLine(Path.GetFileName(f) + ": " + Words(s) + "  \"" + name + "\" \"" + grade + "\"" + (m == null ? "" : "  from above " + m.Middle + " " + m.Gate) + "  " + F(first) + " then " + F(each) + " ms, own time " + F(mine) + "  " + sight.Told + "\n" + sight.Ink.Replace("0","."));
         }
         return 0;
     }
+    [DllImport("kernel32.dll")] static extern IntPtr GetCurrentThread();
+    [DllImport("kernel32.dll")] static extern bool GetThreadTimes(IntPtr thread, out long a, out long b, out long kernel, out long user);
+    /// <summary>The milliseconds this thread really worked: the PC may be busy with the game.</summary>
+    static double Mine() { long a, b, k, u; GetThreadTimes(GetCurrentThread(), out a, out b, out k, out u); return (k + u) / 1e4; }
     static void Take(Bitmap b, Pic p)
     {
         p.Size(b.Width, b.Height);

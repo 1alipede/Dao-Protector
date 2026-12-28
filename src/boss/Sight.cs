@@ -19,8 +19,10 @@ namespace Bosses
         // The letters of the game have serifs and strong and thin lines. These fonts are the nearest that every Windows has.
         static readonly string[] Fonts = { "Times New Roman", "Georgia", "Cambria", "Palatino Linotype", "Constantia" };
         const int GridW = 10, GridH = 12;
-        public static double Slim = .1, Soft = .15;                          // below 1: thin lines count nearly as much as thick ones
-        class Shape { public char Key; public float[] Ink; public double Wide; }
+        public static double Slim = .1, Soft = .12;                          // below 1: thin lines count nearly as much as thick ones
+        class Shape { public char Key; public float[] Ink; public double Wide; public int Tall; }
+        // A small letter is blurred: its thick lines get wider and its thin ones weaker. So the letters are drawn in these heights.
+        static readonly int[] Heights = { 8, 10, 13, 18, 26 };
         readonly List<Shape> shapes = new List<Shape>();
         readonly float[] ink = new float[GridW * GridH];
         readonly double[] best = new double[128];
@@ -32,32 +34,48 @@ namespace Bosses
                     using (Font f = new Font(name, 60, style, GraphicsUnit.Pixel))
                     {
                         if (f.Name != name) continue;       // not on this PC
-                        foreach (char c in All) shapes.Add(Draw(c, f));
+                        foreach (char c in All) Draw(c, f);
                     }
         }
-        static Shape Draw(char c, Font f)
+        void Draw(char c, Font f)
         {
             using (Bitmap b = new Bitmap(120, 110, PixelFormat.Format32bppRgb))
             using (Graphics g = Graphics.FromImage(b))
             {
-                g.Clear(Color.Black); g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit; g.DrawString(c.ToString(), f, Brushes.White, 20, 15);
+                g.Clear(Color.Black); g.TextRenderingHint = TextRenderingHint.AntiAlias; g.DrawString(c.ToString(), f, Brushes.White, 20, 15);
                 BitmapData d = b.LockBits(new Rectangle(0, 0, b.Width, b.Height), ImageLockMode.ReadOnly, PixelFormat.Format32bppRgb);
                 int[] px = new int[b.Width * b.Height]; Marshal.Copy(d.Scan0, px, 0, px.Length); b.UnlockBits(d);
-                float[] v = new float[px.Length]; for (int i = 0; i < v.Length; i++) v[i] = (px[i] & 255) / 255f;
-                Shape s = new Shape { Key = c, Ink = new float[GridW * GridH] };
-                Fit(v, b.Width, 0, 0, b.Width, b.Height, s.Ink, out s.Wide, .5);
-                return s;
+                int w = b.Width, l = w, r = -1, t = b.Height, low = -1;
+                for (int y = 0; y < b.Height; y++) for (int x = 0; x < w; x++) if ((px[y * w + x] & 255) >= 128) { l = Math.Min(l, x); r = Math.Max(r, x); t = Math.Min(t, y); low = Math.Max(low, y); }
+                // The sums of all pixels to the left and above give the mean of any box at once.
+                float[] sum = new float[(w + 1) * (b.Height + 1)];
+                for (int y = 0; y < b.Height; y++) { float row = 0; for (int x = 0; x < w; x++) { row += (px[y * w + x] & 255) / 255f; sum[(y + 1) * (w + 1) + x + 1] = sum[y * (w + 1) + x + 1] + row; } }
+                foreach (int tall in Heights)
+                    foreach (double slim in new[] { 1, .78 })
+                    {
+                        double ky = (low - t + 1.0) / tall, kx = ky / slim; int nx = (int)((r - l + 1) / kx) + 4, ny = tall + 4; float[] v = new float[nx * ny];
+                        for (int y = 0; y < ny; y++)
+                            for (int x = 0; x < nx; x++)
+                            {
+                                int x0 = Clip(l + (x - 1.6) * kx, w), x1 = Clip(l + (x - .6) * kx, w), y0 = Clip(t + (y - 1.7) * ky, b.Height), y1 = Clip(t + (y - .7) * ky, b.Height);
+                                if (x1 > x0 && y1 > y0) v[y * nx + x] = (sum[y1 * (w + 1) + x1] - sum[y0 * (w + 1) + x1] - sum[y1 * (w + 1) + x0] + sum[y0 * (w + 1) + x0]) / ((x1 - x0) * (y1 - y0));
+                            }
+                        float most = v.Max(); if (most > 0) for (int i = 0; i < v.Length; i++) v[i] /= most;
+                        Shape s = new Shape { Key = c, Ink = new float[GridW * GridH], Tall = tall }; double high;
+                        if (Fit(v, nx, 0, 0, nx, ny, s.Ink, out s.Wide, out high, .15)) shapes.Add(s);
+                    }
             }
         }
+        static int Clip(double v, int most) { return Math.Max(0, Math.Min(most, (int)(v + .5))); }
 
         /// <summary>Stretches the letter over the grid, whatever its size, and takes its mean away. False when there is no letter.</summary>
-        static bool Fit(float[] v, int w, int x0, int y0, int x1, int y1, float[] to, out double wide, double cut)
+        static bool Fit(float[] v, int w, int x0, int y0, int x1, int y1, float[] to, out double wide, out double high, double cut)
         {
-            wide = 1;
+            wide = 1; high = 0;
             // Its edges to a part of a pixel: where the strongest pixel of a column or row reaches half.
             double l = Edge(v, w, x0, y0, x1, y1, true, false, cut), r = Edge(v, w, x0, y0, x1, y1, true, true, cut), t = Edge(v, w, x0, y0, x1, y1, false, false, cut), b = Edge(v, w, x0, y0, x1, y1, false, true, cut);
             if (l < 0 || t < 0 || r - l < 1.5 || b - t < 4) return false;
-            wide = (r - l) / (b - t);
+            high = b - t; wide = (r - l) / high;
             double sum = 0, sq = 0;
             for (int gy = 0; gy < GridH; gy++)
                 for (int gx = 0; gx < GridW; gx++)
@@ -105,11 +123,13 @@ namespace Bosses
         /// <summary>The letter in a part of a picture of ink (0 to 1), or '?' when it is not sure.</summary>
         public char Read(float[] v, int w, int x0, int y0, int x1, int y1, double cut = .2, double like = .72, double lead = .04)
         {
-            Like = Lead = 0; double wide;
-            if (!Fit(v, w, x0, y0, x1, y1, ink, out wide, cut)) return '?';
+            Like = Lead = 0; double wide, high;
+            if (!Fit(v, w, x0, y0, x1, y1, ink, out wide, out high, cut)) return '?';
+            int tall = Heights[0]; foreach (int t in Heights) if (Math.Abs(Math.Log(t / high)) < Math.Abs(Math.Log(tall / high))) tall = t;
             Array.Clear(best, 0, best.Length);
             foreach (Shape s in shapes)
             {
+                if (s.Tall != tall) continue;
                 double c = 0; float[] a = s.Ink;
                 for (int i = 0; i < a.Length; i++) c += a[i] * ink[i];
                 c -= Slim * Math.Abs(Math.Log(wide / s.Wide));
@@ -161,6 +181,13 @@ namespace Bosses
             s.Scene = !s.Bar && !Gauge() && !Panel();
             Times += " hud " + q.Elapsed.TotalMilliseconds.ToString("0.0"); q.Restart();
             if (!s.Bar) s.Check = Disc();                       // its place is also that of the gauge, so it is looked for in every picture
+            if (s.Check != null && lastCheck != null)
+            {
+                // The same check as in the last picture: a petal over the ring or a flash does not make another one of it.
+                if (s.Check.Key == '?') s.Check.Key = lastCheck.Key;
+                if (lastCheck.Mash && !s.Check.Mash) { s.Check.Mash = true; s.Check.Far = lastCheck.Far; }
+            }
+            lastCheck = s.Check;
             Times += " disc " + q.Elapsed.TotalMilliseconds.ToString("0.0"); q.Restart();
             if (s.Scene && s.Check == null) s.Skip = SkipWord(); else skipWait = 0;
             Times += " skip " + q.Elapsed.TotalMilliseconds.ToString("0.0"); q.Restart();
@@ -241,7 +268,7 @@ namespace Bosses
         // ---------------------------------------------------------------- the skill check
         // The disc: middle at 854, radius 32 to 41, nearly black, with a light rim and a cream letter.
         const double DiscY = 854;
-        double discX, discY, discR;
+        double discX, discY, discR; Check lastCheck;
         Check Disc()
         {
             for (int k = 0; k < 49; k++)
@@ -406,7 +433,7 @@ namespace Bosses
         }
         const int RingN = 36;
         readonly int[] ringAt = new int[RingN * 5]; int ringW, ringH;        // for each direction: inside, three points of the line, outside
-        double ring; Point? lastRing; int ringOld, ringX, ringY;
+        double ring; Point? lastRing; int ringOld, ringX, ringY, ringNone, ringTurn;
         const double Sure = .84, Near = .66;                    // a ring near the last place may be covered a little more
         void RingTable()
         {
@@ -426,17 +453,19 @@ namespace Bosses
                 int reach = (int)(75 * u); Point l = lastRing.Value;
                 found = RingIn(Math.Max(x0, l.X - reach), Math.Max(y0, l.Y - reach), Math.Min(x1, l.X + reach), Math.Min(y1, l.Y + reach), Near);
             }
-            if (found == null) found = RingIn(x0, y0, x1, y1, Sure);
+            // The whole middle of the picture. When nothing was there for a while, every other look takes the rows between.
+            if (found == null) { ringTurn++; found = RingIn(x0, y0, x1, y1, Sure, ringNone > 3); }
+            ringNone = found == null ? ringNone + 1 : 0;
             if (found != null) lastRing = found;
             if (found != null && ring >= Sure) ringOld = 0; else if (++ringOld > 12) lastRing = null;
             return found;
         }
         /// <summary>The best ring with its middle in this part of the picture.</summary>
-        Point? RingIn(int x0, int y0, int x1, int y1, double asked)
+        Point? RingIn(int x0, int y0, int x1, int y1, double asked, bool sparse = false)
         {
             int side = Math.Max(2, (int)(4 * u + .5)), r = (int)(LockR * u + .5), step = Math.Max(1, (int)(4 * u)), next = u > .85 ? 2 : 1, aside = (int)(LockR * u * .134 + .5), half = (int)(LockR * u * .5 + .5) * w;
             double best = 0; int bx = 0, by = 0, reach = step / 2 + 1; int[] q = px;
-            for (int y = y0; y < y1; y += step)
+            for (int y = sparse && ringTurn % 2 == 1 ? y0 + step : y0; y < y1; y += sparse ? 2 * step : step)
                 for (int i = y * w + x0 - r, end = y * w + x1 + r; i < end; i += next)
                 {
                     // The left or right end of the ring: a line that goes up and down, and bends to its middle above and below.
@@ -499,7 +528,7 @@ namespace Bosses
         // Its black circle is 17 from the left, the line that fills is 31 below the top.
         [MethodImpl(MethodImplOptions.AggressiveInlining)] static bool Cream(int c) { int r = R(c), g = G(c), b = B(c); return r >= 226 && g >= 210 && b >= 180 && r - b >= 4 && r - b <= 64 && r - g <= 32; }
         readonly float[] sign = new float[96 * 12], now = new float[96 * 12];
-        bool signed; int ticketWait; double circle, circleX, circleY;       // where a prompt was in this picture, so that its circle is not taken for the ring of the lock
+        bool signed; int ticketWait; char signKey = '?'; double circle, circleX, circleY;       // where a prompt was in this picture, so that its circle is not taken for the ring of the lock
         void Prompt(Seen s)
         {
             int step = Math.Max(1, (int)(2.6 * u)), least = (int)(120 * u), most = (int)(420 * u) + 1, skip = Math.Max(4, (int)(30 * u)), gap = Math.Max(1, (int)(3 * u));
@@ -558,8 +587,9 @@ namespace Bosses
             for (int y = 0; y < size; y++) for (int x = 0; x < size; x++) top = Math.Max(top, Max(Px(ax + x, ay + y)));
             for (int y = 0; y < size; y++) for (int x = 0; x < size; x++) ink[y * size + x] = (float)Part((Max(Px(ax + x, ay + y)) - 42) / (top - 42.0));
             Ink = string.Join("\n", Enumerable.Range(0, size).Select(y => string.Join(" ", Enumerable.Range(0, size).Select(x => (ink[y * size + x] * 9).ToString("0")))));
-            s.TicketKey = top < 120 ? '?' : letters.Read(ink, size, 0, 0, size, size, .12, .7, .06);
+            s.TicketKey = top < 120 ? '?' : letters.Read(ink, size, 0, 0, size, size, .12, .68, .025);
             Ink += "\n" + letters.Grid;
+            if (s.TicketKey == '?') s.TicketKey = signKey; else signKey = s.TicketKey;      // the same prompt has the same letter
             // The line below turns gold from the left.
             int from = (int)(l + 8 * v + .5), to = (int)(r - 9 * v), last = from - 1;
             for (int x = from; x <= to; x++)
@@ -587,13 +617,13 @@ namespace Bosses
             float norm = (float)(1 / Math.Sqrt(sq)); double like = 0;
             for (int i = 0; i < now.Length; i++) { now[i] *= norm; like += now[i] * sign[i]; }
             Debug += " like " + like.ToString("0.00");
-            if (signed && like >= .8) return true;
+            if (signed && like >= .62) { Array.Copy(now, sign, now.Length); return true; }       // it may turn and grow a little from look to look
             if (ticketWait > 0) return false;
             ticketWait = 6;                                     // reading takes long: not in every picture
             string text = Say.Plain(reader.Text(Large(x0, y0, x1, y1, times))).ToLowerInvariant();
             read = text;
             if (!Regex.IsMatch(text, "t[il1]c?k[ec]t")) return false;
-            Array.Copy(now, sign, now.Length); signed = true; ticketWait = 0;
+            Array.Copy(now, sign, now.Length); signed = true; ticketWait = 0; signKey = '?';
             return true;
         }
         string read = "", Debug = "", Times = ""; public string Ink = "";
@@ -668,17 +698,165 @@ namespace Bosses
         {
             name = grade = ""; Take(game);
             if (w < 200 || h < 200 || !Frame()) return;
-            List<Line> lines = reader.Lines(Large(mid - 330 * u, 5 * u, mid + 330 * u, 36 * u, 3 / u));
-            string text = Regex.Replace(Say.Plain(string.Join(" ", lines.OrderBy(l => l.X).Select(l => l.Text))), "\\s+", " ").Trim();
-            // The point between them is read as many things, or not at all.
-            Match m = Regex.Match(text, "^(.*?)\\s*(?:[\u00B7\u2022.*\\-:;,'\u00B0]\\s+|\\s)((?:Heaven[- ]?)?[A-Z][A-Za-z]+)$");
-            if (!m.Success) { name = text; return; }
-            name = m.Groups[1].Value.Trim(' ', '-', '.', ',', '\u00B7', '\u2022'); grade = m.Groups[2].Value;
+            // Gold letters with a dark edge, on any sky: what is light and has a dark line all round it is a letter.
+            double times = Math.Max(1, Math.Min(6, 3 / u)); Large(mid - 330 * u, 4 * u, mid + 330 * u, 37 * u, times);
+            int lw = large.W, lh = large.H, n = lw * lh; byte[] on, grey = large.On;
+            if (kind.Length < n) kind = new byte[n]; on = kind;
+            if (queue.Length < n) queue = new int[n];
+            int head = 0, tail = 0;
+            for (int i = 0; i < n; i++)
+            {
+                int x = i % lw, y = i / lw; bool rim = x == 0 || y == 0 || x == lw - 1 || y == lh - 1;
+                if (grey[i] < 72) on[i] = 2; else if (rim) { on[i] = 1; queue[tail++] = i; } else on[i] = 0;        // 2 dark, 1 outside, 0 not known yet
+            }
+            while (head < tail)
+            {
+                int i = queue[head++], x = i % lw, y = i / lw;
+                if (x > 0 && on[i - 1] == 0) { on[i - 1] = 1; queue[tail++] = i - 1; }
+                if (x < lw - 1 && on[i + 1] == 0) { on[i + 1] = 1; queue[tail++] = i + 1; }
+                if (y > 0 && on[i - lw] == 0) { on[i - lw] = 1; queue[tail++] = i - lw; }
+                if (y < lh - 1 && on[i + lw] == 0) { on[i + lw] = 1; queue[tail++] = i + lw; }
+            }
+            for (int i = 0; i < n; i++)
+            {
+                int x = i % lw, y = i / lw; bool letter = on[i] == 0;
+                if (letter) { int c = Px(mid - 330 * u + (x - 12 + .5) / times - .5, 4 * u + (y - 12 + .5) / times - .5); if (R(c) - B(c) < 10) on[i] = 1; }     // the sky in the middle of an o
+            }
+            for (int i = 0; i < n; i++) grey[i] = on[i] == 1 ? (byte)255 : (byte)(255 - 255 * Part((grey[i] - 42) / 48.0));
+            // The point between name and grade: a small spot with nothing on both sides.
+            int split = -1, run = -1, empty = 0, size = (int)(16 * u * times), before = 0, from = -1;
+            for (int x = 0; x < lw; x++)
+            {
+                bool any = false; for (int y = 0; y < lh && !any; y++) any = grey[y * lw + x] < 90;
+                if (any) { if (run < 0) { run = x; before = empty; } empty = 0; if (from < 0) from = x; continue; }
+                if (run >= 0) { if (x - run <= .45 * size && before >= .5 * size && run > from) split = run; run = -1; }
+                empty++;
+            }
+            name = Part(0, split < 0 ? lw : split); grade = split < 0 ? "" : Part(split + (int)(.45 * size), lw);
+        }
+        readonly Mask part = new Mask();
+        string Part(int x0, int x1)
+        {
+            if (x1 - x0 < 20) return "";
+            part.Size(x1 - x0, large.H);
+            for (int y = 0; y < large.H; y++) Buffer.BlockCopy(large.On, y * large.W + x0, part.On, y * part.W, part.W);
+            string s = Regex.Replace(Say.Plain(string.Join(" ", reader.Lines(part).OrderBy(l => l.X).Select(l => l.Text))), "\\s+", " ");
+            s = s.Trim(' ', '-', '.', ',', '\'', '\u00B7', '\u2022');
+            foreach (string k in Known) if (s.Length > 4 && Slips(k, s) <= k.Length / 5) return k;     // one or two wrong letters
+            return s;
+        }
+        /// <summary>Names and grades that were seen in the game. Others stay as they are read.</summary>
+        static readonly string[] Known = { "Han Bi-Ryeong, the Dawn Sky", "Dan Mu-Gyeol, the Ninth Bell", "Nightmare", "Heaven-Defying", "Extreme" };
+        /// <summary>How many letters are wrong, missing or too many.</summary>
+        static int Slips(string a, string b)
+        {
+            int[] row = Enumerable.Range(0, b.Length + 1).ToArray();
+            for (int i = 1; i <= a.Length; i++)
+            {
+                int corner = row[0]; row[0] = i;
+                for (int j = 1; j <= b.Length; j++) { int up = row[j]; row[j] = Math.Min(Math.Min(up, row[j - 1]) + 1, corner + (a[i - 1] == b[j - 1] ? 0 : 1)); corner = up; }
+            }
+            return row[b.Length];
         }
 
         // ---------------------------------------------------------------- the arena from above
-        byte[] kind = new byte[0]; int[] queue = new int[0], owner = new int[0];
-        public Map Above(Pic game) { return null; }
+        byte[] kind = new byte[0]; int[] queue = new int[0];
+        static bool Petal(int c) { int r = R(c), g = G(c), b = B(c); return r >= 150 && b - g >= 7 && r - g >= 30 && b >= 70 && b <= r + 6; }
+        /// <summary>The bars, the chat and the buttons lie on the picture.</summary>
+        bool Free(double x, double y)
+        {
+            double fx = Math.Abs(x - mid) / u, fy = y / u;
+            return !(fy > 795 && fy < 930 && fx < 325 || fy > 930 && (fx < 440 || x < 500 * u) || x < 545 * u && fy < 365 || fy < 215 && fx < 360);
+        }
+        public Map Above(Pic game)
+        {
+            Take(game);
+            if (w < 200 || h < 200) return null;
+            // The large flower: the largest pink part of the picture, looked at in steps of four.
+            int k = Math.Max(1, (int)(4 * u + .5)), sw = w / k, sh = h / k, n = sw * sh;
+            if (kind.Length < n) kind = new byte[n];
+            if (queue.Length < n) queue = new int[n];
+            for (int y = 0; y < sh; y++) for (int x = 0; x < sw; x++) kind[y * sw + x] = Petal(px[(y * k + k / 2) * w + x * k + k / 2]) ? (byte)1 : (byte)0;
+            int most = 0, bx0 = 0, bx1 = 0, by0 = 0, by1 = 0; double lr = 0, lg = 0, lb = 0, cx = 0, cy = 0, xx = 0, yy = 0, xy = 0;
+            for (int i = 0; i < n; i++)
+            {
+                if (kind[i] != 1) continue;
+                int head = 0, tail = 0, x0 = sw, x1 = 0, y0 = sh, y1 = 0; double sx = 0, sy = 0, a = 0, b = 0, c = 0, red = 0, green = 0, blue = 0;
+                kind[i] = 2; queue[tail++] = i;
+                while (head < tail)
+                {
+                    int q = queue[head++], x = q % sw, y = q / sw; sx += x; sy += y; a += (double)x * x; b += (double)y * y; c += (double)x * y;
+                    int p1 = px[(y * k + k / 2) * w + x * k + k / 2]; red += R(p1); green += G(p1); blue += B(p1);
+                    if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+                    for (int d = 0; d < 4; d++)
+                    {
+                        int nx = x + (d == 0 ? 1 : d == 1 ? -1 : 0), ny = y + (d == 2 ? 1 : d == 3 ? -1 : 0);
+                        if (nx < 0 || ny < 0 || nx >= sw || ny >= sh || kind[ny * sw + nx] != 1) continue;
+                        kind[ny * sw + nx] = 2; queue[tail++] = ny * sw + nx;
+                    }
+                }
+                if (tail <= most) continue;
+                most = tail; lr = red / tail; lg = green / tail; lb = blue / tail; bx0 = x0; bx1 = x1; by0 = y0; by1 = y1; cx = sx / tail; cy = sy / tail; xx = a / tail - cx * cx; yy = b / tail - cy * cy; xy = c / tail - cx * cy;
+            }
+            double size = Math.Sqrt((xx + yy) * k * k), wide = (bx1 - bx0 + 1.0) / (by1 - by0 + 1), root = Math.Sqrt((xx - yy) * (xx - yy) / 4 + xy * xy), round = Math.Sqrt(((xx + yy) / 2 - root) / Math.Max(1e-9, (xx + yy) / 2 + root));
+            // Seen from straight above it is round. Its petals reach 1.4 times as far as they lie from the middle on average.
+            double r = 1.42 * size, full = most * k * k / (Math.PI * r * r);
+            Debug = "flower " + (cx * k).ToString("0") + " " + (cy * k).ToString("0") + " r " + r.ToString("0") + " wide " + wide.ToString("0.00") + " round " + round.ToString("0.00") + " full " + full.ToString("0.00");
+            if (r < 60 * u || r > 330 * u || wide < .84 || wide > 1.19 || round < .9 || full < .5 || full > .95 || bx0 <= 1 || by0 <= 1 || bx1 >= sw - 2 || by1 >= sh - 2) return null;
+            PointF middle = Heart((cx + .5) * k, (cy + .5) * k, r);
+            // The gate stands at the edge of the arena, 3.5 flowers away. From above it is only a thin red-orange line, but round it lie the
+            // only olive-green rocks. The light of the day colours everything: the petals tell what white looks like in it.
+            lg *= 1.3; lb *= 1.12;
+            int step = Math.Max(1, (int)(r / 50)), gx0 = Math.Max(0, (int)(middle.X - 4.7 * r)), gx1 = Math.Min(w - 1, (int)(middle.X + 4.7 * r)), gy0 = Math.Max(0, (int)(middle.Y - 4.7 * r)), gy1 = Math.Min(h - 1, (int)(middle.Y + 4.7 * r));
+            Array.Clear(rocks, 0, Turn);
+            for (int y = gy0; y <= gy1; y += step)
+                for (int x = gx0; x <= gx1; x += step)
+                {
+                    double dx = x - middle.X, dy = y - middle.Y, d = (dx * dx + dy * dy) / (r * r);
+                    if (d < 3.55 * 3.55 || d > 4.7 * 4.7 || !Olive(px[y * w + x], lr, lg, lb) || !Free(x, y)) continue;
+                    rocks[(int)((Math.Atan2(dy, dx) / (2 * Math.PI) + 1) * Turn) % Turn]++;
+                }
+            int at = 0, peak = 0, next = 0;
+            for (int i = 0; i < Turn; i++) { int s = Rocks(i); if (s > peak) { peak = s; at = i; } }
+            for (int i = 0; i < Turn; i++) if (Math.Min((i - at + Turn) % Turn, (at - i + Turn) % Turn) > 8) next = Math.Max(next, Rocks(i));
+            double share = peak * step * step / (r * r);
+            Debug += " rocks " + share.ToString("0.00") + " next " + (next * step * step / (r * r)).ToString("0.00");
+            if (share < .55 || peak < 1.6 * next) return null;
+            double way = (at + .5) * 2 * Math.PI / Turn, sum = 0; int all = 0;
+            for (int i = -4; i <= 4; i++) { int v = rocks[(at + i + Turn) % Turn]; sum += i * v; all += v; }
+            way += sum / all * 2 * Math.PI / Turn;
+            // The line of the gate itself, when it is there, is better still.
+            double off = 0, reach = 0; int line = 0; double cos = Math.Cos(way), sin = Math.Sin(way);
+            for (double a = -.7 * r; a <= .7 * r; a += step)
+                for (double d = 3.2 * r; d <= 3.95 * r; d += step)
+                {
+                    double x = middle.X + d * cos - a * sin, y = middle.Y + d * sin + a * cos; int c = Px(x, y);
+                    if (R(c) < 120 || G(c) * lr > .56 * R(c) * lg || B(c) * lr > .42 * R(c) * lb || !Free(x, y)) continue;
+                    line++; off += a; reach += d;
+                }
+            double part = line * step * step / (r * r); Debug += " way " + (way * 180 / Math.PI).ToString("0") + " line " + part.ToString("0.000") + " off " + (off / Math.Max(1, line) / r).ToString("0.00");
+            if (part > .012 && part < .5) { off /= line; reach /= line; } else { off = 0; reach = 3.5 * r; }
+            return new Map { Middle = middle, Gate = new PointF((float)(middle.X + reach * cos - off * sin), (float)(middle.Y + reach * sin + off * cos)) };
+        }
+        readonly int[] rocks = new int[Turn];
+        /// <summary>How much of the rocks lies within 17 degrees of this direction.</summary>
+        int Rocks(int at) { int s = 0; for (int i = -3; i <= 3; i++) s += rocks[(at + i + Turn) % Turn]; return s; }
+        static bool Olive(int c, double lr, double lg, double lb) { double r = R(c) / lr, g = G(c) / lg, b = B(c) / lb; return R(c) >= 30 && g >= .8 * r && g >= 1.1 * b; }
+        /// <summary>The white middle of the flower. When the player stands on it, or it cannot be told, the middle of the petals is taken.</summary>
+        PointF Heart(double x, double y, double r)
+        {
+            double sx = 0, sy = 0; int n = 0, all = 0;
+            for (int py = (int)(y - .38 * r); py <= y + .38 * r; py++)
+                for (int px1 = (int)(x - .38 * r); px1 <= x + .38 * r; px1++)
+                {
+                    int c = Px(px1, py); all++;
+                    if (Min(c) >= 125 && R(c) - G(c) <= 62 && R(c) - B(c) >= 0) { sx += px1; sy += py; n++; }
+                }
+            // It is a circle of .235 of the flower.
+            double want = Math.PI * .235 * .235 * r * r;
+            if (n < .75 * want || n > 1.35 * want) return new PointF((float)x, (float)y);
+            return new PointF((float)(sx / n), (float)(sy / n));
+        }
         public string Told { get { return letters.Best + " " + letters.Like.ToString("0.00") + " " + letters.Lead.ToString("0.00") + " ring " + ring.ToString("0.00") + " " + ringX + " " + ringY + " petal " + petal.ToString("0") + " " + read + " " + Debug + Times; } }
     }
 }
