@@ -326,7 +326,8 @@ public partial class App
         if (!field) { Ink.Mark(g, 145, 551, 5, 1, Ink.Good, Ink.Dim); using (Font f = Ink.Font(14.5f)) Ink.Spaced(g, "Connected", f, Ink.Text, 158, Ink.Middle(f, 551), 0, 0); }
         if (mode == Fight && settings.BossCards) using (Font f = Ink.Font(14)) Ink.Spaced(g, "Card Every", f, Ink.Text, 22, Ink.Middle(f, 633), 0, 0);
         bool bad; string note = DiscordNote(out bad);
-        float size = 11.4f; for (; size > 10; size -= .2f) using (Font f = Ink.Font(size)) if (Ink.Wide(g, note, f, 0) <= 394) break;
-        Fit(g, note, size, false, bad ? Ink.Warn : Ink.Dim, new RectangleF(20, 656, 402, 19)); g.Restore(was);
+        Color c = bad ? Ink.Warn : Ink.Dim; bool all = false;
+        for (float size = 11.4f; size >= 10 && !all; size -= .2f) using (Font f = Ink.Font(size)) if (all = Ink.Wide(g, note, f, 0) <= 396) Ink.Spaced(g, note, f, c, 22, Ink.Middle(f, 665), 0, 0);
+        if (!all) Fit(g, note, 11.4f, false, c, new RectangleF(20, 656, 402, 19)); g.Restore(was);
     }
 }
