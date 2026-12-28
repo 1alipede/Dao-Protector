@@ -327,11 +327,28 @@ namespace Bosses
                 }
             double part = light / (Math.PI * .36 * r * r);
             if (dark < .97 * all || part < .04 || part > .5 || coloured > .25 * light) return null;
-            Check c1 = new Check { Key = letters.Read(ink, n, 0, 0, n, n) };
+            Check c1 = new Check { Key = Dots(n, r) ? '.' : letters.Read(ink, n, 0, 0, n, n) };
             Closing(c1);
             return c1;
         }
 
+        /// <summary>Three equal points in a row, "...": the check "Don't move". Nothing may be pressed.</summary>
+        bool Dots(int n, double r)
+        {
+            int runs = 0, from = -1, y0 = n, y1 = -1; double first = 0, last = 0, middle = 0, wide0 = 99, wide1 = 0;
+            for (int x = 0; x <= n; x++)
+            {
+                bool any = false;
+                if (x < n) for (int y = 0; y < n; y++) if (ink[y * n + x] >= .5f) { any = true; y0 = Math.Min(y0, y); y1 = Math.Max(y1, y); }
+                if (any && from < 0) from = x;
+                if (any || from < 0) continue;
+                double wide = x - from, at = (x + from) / 2.0; from = -1; runs++;
+                if (runs == 1) first = at; else if (runs == 2) middle = at; else last = at;
+                wide0 = Math.Min(wide0, wide); wide1 = Math.Max(wide1, wide);
+            }
+            double high = y1 - y0 + 1;
+            return runs == 3 && high <= .3 * r && wide1 <= .3 * r && wide1 <= wide0 + Math.Max(1, .06 * r) && Math.Abs(high - wide1) <= Math.Max(1.5, .08 * r) && Math.Abs(first + last - 2 * middle) <= .12 * r;
+        }
         /// <summary>How far the check has come, and whether it is one of many presses.</summary>
         void Closing(Check c)
         {
@@ -354,13 +371,14 @@ namespace Bosses
                     int q = Px(discX + r * u * cos, discY + r * u * sin); low = Math.Min(low, Sum(q));
                     if (Sum(q) > high) { high = Sum(q); top = q; }
                 }
-                n++;
-                bool line = R(top) >= 185 && B(top) >= 105 && high - low >= 110 && high > outside + 40;
-                if (line) lit++; else if (low <= .72 * Math.Min(inside, outside)) dark++;
+                // On something black the ring cannot be seen: only the places that would show it are asked.
+                bool line = R(top) >= 150 && B(top) >= 90 && high - low >= 110 && high > outside + 40;
+                if (line) lit++; else if (Math.Min(inside, outside) >= 105) { n++; if (low <= .74 * Math.Min(inside, outside)) dark++; }
                 if (on) { if (line) { arc = i + 1; gap = 0; } else if (++gap > 1) on = false; }
             }
-            arc /= Turn;
-            return dark + lit >= .85 * n && (dark >= .1 * n || lit >= .9 * n) && lit >= arc * Turn * .8;
+            int filled = (int)arc; arc /= Turn;
+            if (lit > filled + 3) return false;                 // the light line is one piece
+            return n >= .25 * Turn ? dark >= .82 * n : filled >= 4;
         }
         // Five petals come from far (165 from the middle) and turn by .67 degrees for each step nearer. They are home at 45.
         const double PetalStart = 165, PetalHome = 45;
@@ -821,7 +839,7 @@ namespace Bosses
             for (int i = 0; i < Turn; i++) if (Math.Min((i - at + Turn) % Turn, (at - i + Turn) % Turn) > 8) next = Math.Max(next, Rocks(i));
             double share = peak * step * step / (r * r);
             Debug += " rocks " + share.ToString("0.00") + " next " + (next * step * step / (r * r)).ToString("0.00");
-            if (share < .55 || peak < 1.6 * next) return null;
+            if (share < .55 || peak < 1.6 * next) return new Map { Middle = middle };       // the gate or its rocks are hidden, often behind the bars
             double way = (at + .5) * 2 * Math.PI / Turn, sum = 0; int all = 0;
             for (int i = -4; i <= 4; i++) { int v = rocks[(at + i + Turn) % Turn]; sum += i * v; all += v; }
             way += sum / all * 2 * Math.PI / Turn;

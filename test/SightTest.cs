@@ -152,11 +152,12 @@ static class SightTest
                 Note(was, since, clip, time, "skip", s.Skip != null ? "seen" : "");
                 Note(was, since, clip, time, "check", s.Check == null ? "" : s.Check.Key + (s.Check.Mash ? " many times" : " once"));
                 Note(was, since, clip, time, "ticket", s.Ticket == null ? "" : s.TicketKey.ToString());
+                Map from1 = sight.Above(p); Note(was, since, clip, time, "above", from1 == null ? "" : "seen");
                 if (notes != null)
                 {
                     if (to == null) to = new StreamWriter(Path.Combine(notes, clip + ".csv"));
                     to.WriteLine(string.Join(",", F(time, "0.000"), s.Bar ? "1" : "0", F(s.Health, "0.0000"), s.Scene ? "1" : "0", At(s.Skip), s.Check == null ? "" : s.Check.Key.ToString(), s.Check == null ? "" : s.Check.Mash ? "1" : "0",
-                        s.Check == null ? "" : F(s.Check.Far, "0.000"), At(s.Lock), At(s.Ticket), s.Ticket == null ? "" : s.TicketKey.ToString(), F(s.TicketFull, "0.000"), F(took[took.Count - 1]), sight.Told));
+                        s.Check == null ? "" : F(s.Check.Far, "0.000"), At(s.Lock), At(s.Ticket), s.Ticket == null ? "" : s.TicketKey.ToString(), F(s.TicketFull, "0.000"), F(took[took.Count - 1]), sight.Told.Replace(',', ' ')) + "," + (from1 == null ? "" : F(from1.Middle.X) + " " + F(from1.Middle.Y) + " " + F(from1.Gate.X) + " " + F(from1.Gate.Y)));
                     if (every > 0 && time >= next - 1e-6) { next += every; Save(p, s, Path.Combine(notes, clip + "-" + F(time, "00.00") + ".jpg")); }
                 }
             }

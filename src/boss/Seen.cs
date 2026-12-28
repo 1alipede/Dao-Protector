@@ -6,6 +6,7 @@ namespace Bosses
     /// <summary>A skill check of the game: a letter in a black circle at the lower middle of the screen.</summary>
     public class Check
     {
+        /// <summary>The letter to press. '.' when three points stand there ("Don't move": nothing may be pressed), '?' when it cannot be read surely.</summary>
         public char Key;
         /// <summary>A ring around it fills while the key is pressed many times. Otherwise petals, or something else, close in on it and it is pressed once.</summary>
         public bool Mash;
@@ -39,7 +40,7 @@ namespace Bosses
         Seen Look(Pic game);
         /// <summary>The name and the grade above the bar, such as "Han Bi-Ryeong, the Dawn Sky" and "Nightmare", or "". Slow: it reads text.</summary>
         void Name(Pic game, out string name, out string grade);
-        /// <summary>Null when it is not seen from above, or a part of it is missing.</summary>
+        /// <summary>Null when the flower is not seen whole and from straight above. Gate is empty when the gate and its rocks are hidden.</summary>
         Map Above(Pic game);
     }
 }
