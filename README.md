@@ -8,7 +8,7 @@
 ![C#](https://img.shields.io/badge/C%23-.NET%20Framework%204-D9A441?style=flat-square&labelColor=0A0808)
 ![Dependencies](https://img.shields.io/badge/dependencies-none-F2E8D8?style=flat-square&labelColor=0A0808)
 
-[**Download 1.1.0**](https://github.com/1alipede/Dao-Protector/releases/latest) · [**Try 1.3.0 Beta**](https://github.com/1alipede/Dao-Protector/releases/tag/v1.3.0-beta) · [Quick Start](#quick-start) · [Themes](#themes) · [Cultivation](#cultivation) · [Alchemy](#alchemy) · [Macro](#macro) · [Working Together](#working-together) · [Discord](#discord) · [Frame Rate and Ping](#frame-rate-and-ping) · [Privacy](#privacy-and-safety) · [Fonts](#fonts) · [Build](#build-from-source)
+[**Download 1.1.0**](https://github.com/1alipede/Dao-Protector/releases/latest) · [**Try 1.3.0 Beta**](https://github.com/1alipede/Dao-Protector/releases/tag/v1.3.0-beta) · [Quick Start](#quick-start) · [Themes](#themes) · [Cultivation](#cultivation) · [Alchemy](#alchemy) · [Macro](#macro) · [Boss](#boss) · [Working Together](#working-together) · [Discord](#discord) · [Frame Rate and Ping](#frame-rate-and-ping) · [Privacy](#privacy-and-safety) · [Fonts](#fonts) · [Build](#build-from-source)
 
 <img src="docs/preview.webp" alt="The window in each of its six themes" width="352">
 
@@ -65,11 +65,20 @@ A **Dao Protector** (护道者) is the one who stands guard while someone else c
 | **Only in Roblox** | Records and plays only while Roblox is in front, and waits when it is not |
 | **Your collection** | Saves as many macros as you want, each as a small text file |
 
+### For Bosses
+
+| | |
+|---|---|
+| **Fight** | Presses your skills again and again, and keeps the camera locked on the boss |
+| **Skill checks** | Presses the key that the game asks for, once or many times |
+| **Tickets** | Can call the next boss with your Boss Summon Tickets, at most as many as you allow |
+| **Boss Cards** | A Discord card after every so many bosses, with your tickets and your pity |
+
 ### For All
 
 | | |
 |---|---|
-| **Work together** | Alchemy pauses the watch, and Anti AFK does not click into a brew or a running macro |
+| **Work together** | Alchemy and a boss fight pause the watch, and Anti AFK does not click into a brew, a fight or a running macro |
 | **Small window** | Shrinks the app to a small bar with the buttons and the status |
 | **Performance Mode** | Turns off all animations to save power |
 | **Six themes** | Each with its own scene, letters, colors, buttons and icon |
@@ -97,7 +106,7 @@ The app is not signed, so Windows may show a warning when you open it for the fi
 
 ## The Window
 
-**Cultivation**, **Alchemy** and **Macro** at the top switch between the three parts. **Start** and **Stop** belong to the part that is open, and the others go on. The small light beside a name shows how that part is doing: no light is off, in color is running, and red needs a look.
+**Cultivation**, **Alchemy**, **Macro** and **Boss** at the top switch between the four parts. **Start** and **Stop** belong to the part that is open, and the others go on. The small light beside a name shows how that part is doing: no light is off, in color is running, and red needs a look.
 
 ### Themes
 
@@ -124,7 +133,7 @@ Each theme tells the same in its own way. For Cultivation it is warm for Physiqu
 
 **The icon** on the taskbar belongs to the theme. A green dot on it means that something runs. A red one means that something needs a look: your training stopped, Roblox is closed or disconnected, or a part stopped by itself.
 
-Cultivation has the pages **Watch**, **Pills**, **Auto**, **Totals** and **Discord**. Alchemy has **Play**, **Pills**, **Log** and **Discord**. Macro has **Play** and **Macros**. A big button shows its key next to its name. Rest the mouse on the small **i** beside a function to read what it does. Buttons explain themselves when the mouse rests on them.
+Cultivation has the pages **Watch**, **Pills**, **Auto**, **Totals** and **Discord**. Alchemy has **Play**, **Pills**, **Log** and **Discord**. Macro has **Play** and **Macros**. Boss has **Fight**, **Skills** and **Discord**. A big button shows its key next to its name. Rest the mouse on the small **i** beside a function to read what it does. Buttons explain themselves when the mouse rests on them.
 
 ### Small Window
 
@@ -143,8 +152,8 @@ The gear next to the pin opens the settings:
 - **Anti AFK Clicks Every** sets the time between two clicks of Anti AFK.
 - **Status Card Every** sets the time between two status cards.
 - **Pause For** sets how long a pause lasts.
-- **Log** switches the log of alchemy on or off.
-- **Change** next to a key lets you choose another one.
+- **Log** switches the log of alchemy and the boss on or off.
+- **Keys** holds the hotkeys of all parts. **Change** next to a key lets you choose another one.
 - **About** shows the version, opens this page on GitHub, and copies my Discord username.
 
 ## Cultivation
@@ -380,9 +389,21 @@ A macro repeats what you did in Roblox: the same keys and clicks, with the same 
 - **Files:** each macro is a readable text file in the folder `macros` next to the app. Copy them there to keep or share them. Use only files from people you trust, because they press keys in your game.
 - **Touchpads:** Windows may report some laptop touchpads like a program, and then their clicks may be missing from a recording. Use a mouse for those.
 
+## Boss
+
+Go to the boss in the game, choose **Boss** at the top of the app and press **F10** or **Start**. The large word shows how much life the boss has, and during a skill check the key. Press **F10** again to stop.
+
+- **Lock On** clicks the middle mouse button whenever the boss is not locked. Turn it off if you want to turn the camera yourself.
+- **Use Tickets** burns a Boss Summon Ticket when there is no boss. It uses up your real tickets, but after each Start no more than **Tickets at Most**. Without it, the app waits until a boss is there.
+- **Skills** holds up to four keys that are pressed again and again during a fight, at first **E** and **Q**. Click one, then press a letter or a number. **Backspace** leaves its place empty. W, A, S, D, Space and F cannot be chosen, because the game needs them.
+- **Boss Cards**, on the **Discord** page, sends a card after every so many bosses and one more at the end. It holds the bosses you defeated, the tickets, the time and the pity from the Bestiary. **Card Every** sets how many bosses lie between two cards, from 1 to 50.
+- **Reset** sets the kills and the skill checks in the window back to zero.
+
 ## Working Together
 
-Start each part on its own. Cultivation can be on next to alchemy or next to a macro. Alchemy and a macro cannot run at the same time, because both need your mouse and keys.
+Start each part on its own. Cultivation can be on next to alchemy or next to a macro. Alchemy, a macro and a boss fight cannot run at the same time, because each needs your mouse and keys.
+
+**While the boss part is on**, the watch pauses as it does for alchemy. Anti AFK does not click during a fight, but it does while the app only waits for a boss.
 
 **While you record or play a macro**, Anti AFK does not click. If the macro waits for more than a minute because Roblox is not in front, Anti AFK clicks again, so that Roblox does not kick you. The watch goes on, so a macro that does not train can cause an alert.
 
@@ -399,16 +420,17 @@ When alchemy stops, the time for the alert starts new. So if Repeat runs out of 
 
 | Key | What it does |
 |:---:|---|
-| **F6** | Start / Stop: starts and stops alchemy, also from another window |
+| **F6** | Alchemy: starts and stops alchemy, also from another window |
 | **F7** | Check View: shows for 15 seconds what alchemy sees, and presses nothing |
-| **F8** | Record: starts and stops the recording of a macro |
-| **F9** | Play: starts and stops the chosen macro |
+| **F8** | Record Macro: starts and stops the recording of a macro |
+| **F9** | Play Macro: starts and stops the chosen macro |
+| **F10** | Boss: starts and stops the fight |
 
-To change one, open **Settings** with the gear at the top, press **Change** and then the new key. While the app is open, other programs do not get these four keys. Roblox opens its developer console with F9, so choose another key for **Play** if you need that. Keys that you need in the game, such as W, A, S, D and Space, cannot be chosen. Letters and numbers need Ctrl or Alt.
+To change one, open **Settings** with the gear at the top, press **Change** and then the new key. While the app is open, other programs do not get these five keys. Roblox opens its developer console with F9, so choose another key for **Play Macro** if you need that. Keys that you need in the game, such as W, A, S, D and Space, cannot be chosen. Letters and numbers need Ctrl or Alt.
 
 ## Discord
 
-One webhook link serves both parts. Each part has the same **Discord** page. A saved link shows only as **Connected**, and **Change** lets you paste another one. These switches decide what is sent:
+One webhook link serves all parts. Cultivation, Alchemy and Boss each have a **Discord** page with it. A saved link shows only as **Connected**, and **Change** lets you paste another one. These switches decide what is sent:
 
 - **Alerts** come from the watch. They can ping you.
 - **Status Card** also comes from the watch. It never pings you, and works with **Alerts** off too.
@@ -416,6 +438,7 @@ One webhook link serves both parts. Each part has the same **Discord** page. A s
 - **Claim Rewards** and the **Daily Card** never ping you.
 - **Auto Pills** tells what it took. It pings you when no pill is left or when it could not take one.
 - **Pill Cards** come from alchemy. They never ping you.
+- **Boss Cards** come from the boss part. They never ping you.
 
 ### Create a Webhook
 
@@ -426,7 +449,7 @@ A webhook is a link that lets the app post messages in one Discord channel. You 
 3. Open **Integrations**, then **Webhooks**.
 4. Press **New Webhook**. Click the new webhook to open it, and change its picture if you like.
 5. Press **Copy Webhook URL**.
-6. Paste it into **Webhook** in the app and press **Send a Test**. A test message appears in your channel. From Cultivation it is an alert with a picture of your game, and from Alchemy a small pill card. In Alchemy, the button is in the place of **Check View** while the **Discord** page is open.
+6. Paste it into **Webhook** in the app and press **Send a Test**. A test message appears in your channel. From Cultivation it is an alert with a picture of your game, and from Alchemy or Boss a small card. In Alchemy, the button is in the place of **Check View** while the **Discord** page is open.
 
 > [!CAUTION]
 > Keep the link secret. Anyone who has it can post in your channel. If it leaks, delete the webhook in the same place and create a new one.
