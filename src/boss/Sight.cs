@@ -15,11 +15,13 @@ namespace Bosses
     /// <summary>Tells single letters of the game apart by comparing them with letters drawn from the fonts of Windows. The text reader of Windows needs whole words.</summary>
     public class Letters
     {
-        public const string All = "ABCDEFGHIJKLMNOPQRSTUVWXYZ123456789";
+        /// <summary>No I: it looks like the 1, which is far more likely as a key.</summary>
+        public const string All = "ABCDEFGHJKLMNOPQRSTUVWXYZ123456789";
         // The letters of the game have serifs and strong and thin lines. These fonts are the nearest that every Windows has.
         static readonly string[] Fonts = { "Times New Roman", "Georgia", "Cambria", "Palatino Linotype", "Constantia" };
         const int GridW = 10, GridH = 12;
-        public static double Slim = .1, Soft = .12;                          // below 1: thin lines count nearly as much as thick ones
+        const double Slim = .1;                                 // the game's letters may be narrower than these fonts: the width counts little
+        const double Soft = .12;                                // thin lines count nearly as much as thick ones
         class Shape { public char Key; public float[] Ink; public double Wide; public int Tall; }
         // A small letter is blurred: its thick lines get wider and its thin ones weaker. So the letters are drawn in these heights.
         static readonly int[] Heights = { 8, 10, 13, 18, 26 };

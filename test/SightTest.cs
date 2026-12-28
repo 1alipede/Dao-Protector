@@ -14,6 +14,7 @@ using Alchemy;
 using Bosses;
 
 /// <summary>Tests the eyes of the boss part. Without words it draws its own pictures. With a folder it looks at the recordings in it:
+/// SightTest.exe picture.png ... tells what is seen in single pictures, SightTest.exe letters how sure letters are told apart, and
 /// SightTest.exe folder [names] [looks a second] [height] [folder for notes and pictures] [a picture every so many seconds]</summary>
 static class SightTest
 {
@@ -29,8 +30,8 @@ static class SightTest
     static int Main(string[] a)
     {
         if (a.Length > 1) Process.GetCurrentProcess().PriorityClass = ProcessPriorityClass.BelowNormal;       // the game may be running, and what this starts is as modest
-        if (a.Length > 0 && File.Exists(a[0])) { string q = Environment.GetEnvironmentVariable("SLIM"); if (q != null) Letters.Soft = double.Parse(q, CultureInfo.InvariantCulture); return Pictures(a); }
-        if (a.Length > 0 && a[0] == "letters") return LetterTable(a);
+        if (a.Length > 0 && File.Exists(a[0])) return Pictures(a);
+        if (a.Length > 0 && a[0] == "letters") return LetterTable();
         if (a.Length > 0) return Watch(a);
         foreach (int[] size in new[] { new[] { 1920, 1017 }, new[] { 1600, 900 }, new[] { 1280, 720 }, new[] { 2560, 1377 } }) Drawn(size[0], size[1]);
         Speed();
@@ -193,7 +194,7 @@ static class SightTest
                 using (Stage g = new Stage(w, h, 0))
                 {
                     g.Gauge(); g.Prompt(-60, 430, v, "Call him back (Nightmare)", "Burn a Boss Summon Ticket", fill); Pic p = g.Pic(); Fresh(sight); s = sight.Look(p); for (int k = 0; k < 9 && s.Ticket == null; k++) s = sight.Look(p);      // small words can need a second reading
-                    if (!Close(s.Ticket, mid - 60 * u, 430 * u, 2) || Math.Abs(s.TicketFull - fill) > .04 || s.TicketKey != 'E' && s.TicketKey != '?' || s.Scene || s.Lock != null) { slips.Add(v + " " + fill + ": " + Words(s) + sight.Told); string keep = Environment.GetEnvironmentVariable("SIGHT_KEEP"); if (keep != null) g.Picture.Save(Path.Combine(keep, "slip-" + w + "-" + v + "-" + fill + ".png")); }
+                    if (!Close(s.Ticket, mid - 60 * u, 430 * u, 2) || Math.Abs(s.TicketFull - fill) > .04 || s.TicketKey != 'E' && s.TicketKey != '?' || s.Scene || s.Lock != null) slips.Add(v + " " + fill + ": " + Words(s) + " " + sight.Told);
                 }
         Check(at + "the prompt of the ticket", slips.Count == 0, string.Join(", ", slips)); slips.Clear();
         foreach (string other in new[] { "Talk to the old gatekeeper", "Enter the hall of the boss", "Leave the arena now, friend" })
@@ -225,11 +226,8 @@ static class SightTest
     }
 
     /// <summary>Which letters are told apart, in fonts and sizes that the eyes do not know.</summary>
-    static int LetterTable(string[] a)
+    static int LetterTable()
     {
-        if (a.Length > 1) Letters.Soft = double.Parse(a[1], CultureInfo.InvariantCulture);
-        double cut = a.Length > 2 ? double.Parse(a[2], CultureInfo.InvariantCulture) : .4;
-        if (a.Length > 3) Letters.Slim = double.Parse(a[3], CultureInfo.InvariantCulture);
         Letters l = new Letters(); int good = 0, none = 0, bad = 0; Dictionary<string, int> slips = new Dictionary<string, int>(), sizes = new Dictionary<string, int>();
         foreach (string font in new[] { "Garamond", "Book Antiqua", "Sylfaen", "Century", "Bodoni MT", "Californian FB", "Baskerville Old Face", "Perpetua", "Segoe UI", "Arial" })
             foreach (FontStyle style in new[] { FontStyle.Regular, FontStyle.Bold })
@@ -240,11 +238,11 @@ static class SightTest
                         foreach (char c in "EFQRGTXCVZ1234")
                         {
                             float[] v; int n = Glyph(c, f, tall, out v);
-                            char got = l.Read(v, n, 0, 0, n, n, cut, .6, .03);
+                            char got = l.Read(v, n, 0, 0, n, n);
                             if (got == c) good++; else if (got == '?') none++; else { bad++; string k = c + ">" + got; int z; slips.TryGetValue(k, out z); slips[k] = z + 1; sizes.TryGetValue(font + tall, out z); sizes[font + tall] = z + 1; }
                         }
                 }
-        Console.WriteLine("soft " + Letters.Soft + " cut " + cut + ": right " + good + ", not sure " + none + ", wrong " + bad + "  " + string.Join(" ", slips.OrderByDescending(s => s.Value).Select(s => s.Key + s.Value)) + "  " + string.Join(" ", sizes.OrderByDescending(s => s.Value).Take(8).Select(s => s.Key + ":" + s.Value)));
+        Console.WriteLine("right " + good + ", not sure " + none + ", wrong " + bad + "  " + string.Join(" ", slips.OrderByDescending(s => s.Value).Select(s => s.Key + s.Value)) + "  " + string.Join(" ", sizes.OrderByDescending(s => s.Value).Take(8).Select(s => s.Key + ":" + s.Value)));
         return 0;
     }
     /// <summary>A letter of this height in pixels, as soft as the game draws it, in a square of ink.</summary>
