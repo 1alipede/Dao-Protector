@@ -90,7 +90,8 @@ namespace Bosses
         // ------------------------------------------------------------ the fight
         void Fight(Seen s, Box g, double t, BossWishes w)
         {
-            walker.Forget(); tries = walks = 0; seen = t; if (s.Health >= 0) health = s.Health;
+            // Ten looks a second are enough here, and each of them costs some power.
+            Pace = .1; walker.Forget(); tries = walks = 0; seen = t; if (s.Health >= 0) health = s.Health;
             if (!fighting) { fighting = true; began = t; names = 0; named = -99; sure = false; name = grade = ""; lastLock = t; Log(LogKind.Info, "A fight begins."); }
             Came(); called = -99;
             if (!sure && names < 6 && t - named > 1.2)
