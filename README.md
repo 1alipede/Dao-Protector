@@ -109,14 +109,18 @@ Open the gear and click one of the six small signs at **Theme**. The window fade
 
 Each theme tells the same in its own way. For Cultivation it is warm for Physique and cold for Qi. After a gain it is full, and it drains until the alert goes out.
 
-| | Theme | For Cultivation | For Alchemy | For Macro |
-|:---:|---|---|---|---|
-| <img src="src/theme/icon-moon-256.png" width="44" alt="Icon of Moon"> | **Moon** | The moon wanes, and goes dark when you stopped | A golden moon, with the closing ring and the fire in it | A black sun, whose edge fills with light |
-| <img src="src/theme/icon-ink-256.png" width="44" alt="Icon of Ink"> | **Ink** | A circle of ink that gets shorter | The closing ring and the fire, painted | The circle is painted again as the rounds go on |
-| <img src="src/theme/icon-blade-256.png" width="44" alt="Icon of Blade"> | **Blade** | A sword slides back into its scabbard | A blade in the forge | A sword, and a second one that follows it |
-| <img src="src/theme/icon-incense-256.png" width="44" alt="Icon of Incense"> | **Incense** | A stick of incense burns down | A cauldron with a tall flame | A hanging coil burns once in each round |
-| <img src="src/theme/icon-talisman-256.png" width="44" alt="Icon of Talisman"> | **Talisman** | A paper talisman burns up from below | Red papers, with the closing ring and the fire | One white paper for each round |
-| <img src="src/theme/icon-lilies-256.png" width="44" alt="Icon of Lilies"> | **Lilies** | Spider lilies drop their petals one by one | One golden lily, with the closing ring and the fire | Lilies open over dark water, round by round |
+| Theme | For Cultivation | For Alchemy | For Macro |
+|---|---|---|---|
+| **Moon** | The moon wanes, and goes dark when you stopped | A golden moon, with the closing ring and the fire in it | A black sun, whose edge fills with light |
+| **Ink** | A circle of ink that gets shorter | The closing ring and the fire, painted | The circle is painted again as the rounds go on |
+| **Blade** | A sword slides back into its scabbard | A blade in the forge | A sword, and a second one that follows it |
+| **Incense** | A stick of incense burns down | A cauldron with a tall flame | A hanging coil burns once in each round |
+| **Talisman** | A paper talisman burns up from below | Red papers, with the closing ring and the fire | One white paper for each round |
+| **Lilies** | Spider lilies drop their petals one by one | One golden lily, with the closing ring and the fire | Lilies open over dark water, round by round |
+
+| <img src="src/theme/icon-moon-256.png" width="72" alt="Icon of Moon"> | <img src="src/theme/icon-ink-256.png" width="72" alt="Icon of Ink"> | <img src="src/theme/icon-blade-256.png" width="72" alt="Icon of Blade"> | <img src="src/theme/icon-incense-256.png" width="72" alt="Icon of Incense"> | <img src="src/theme/icon-talisman-256.png" width="72" alt="Icon of Talisman"> | <img src="src/theme/icon-lilies-256.png" width="72" alt="Icon of Lilies"> |
+|:---:|:---:|:---:|:---:|:---:|:---:|
+| **Moon** | **Ink** | **Blade** | **Incense** | **Talisman** | **Lilies** |
 
 **The icon** on the taskbar belongs to the theme. A green dot on it means that something runs. A red one means that something needs a look: your training stopped, Roblox is closed or disconnected, or a part stopped by itself.
 
