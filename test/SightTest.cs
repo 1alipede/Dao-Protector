@@ -128,12 +128,12 @@ static class SightTest
             Color c = Color.FromArgb(232, 206, 156); Ring(x, y, 17.6, 2.4, c, gap + 25, 200); Ring(x, y, 17.6, 1.7, c, gap + 220, 115);
             for (int k = 0; k < 3; k++) { double a = (gap * .5 + 120 * k) * Math.PI / 180; for (double d = 22; d <= 25; d++) Disc(x + d * Math.Cos(a), y + d * Math.Sin(a), .9, c); }
         }
-        public void Arena(double x, double y, double r, double way, bool rocks)
+        public void Arena(double x, double y, double r, double way, bool rocks, bool red = false)
         {
-            Box(-2000, 0, 2000, 1017, Color.FromArgb(230, 205, 210)); Disc(x, y, 3.45 * r, Color.FromArgb(205, 140, 120)); double a = way * Math.PI / 180;
-            if (rocks) { for (int k = -2; k <= 2; k++) Disc(x + 4 * r * Math.Cos(a + .11 * k), y + 4 * r * Math.Sin(a + .11 * k), .42 * r, Color.FromArgb(138, 124, 86)); for (int k = -9; k <= 9; k++) Disc(x + 3.5 * r * Math.Cos(a + .011 * k), y + 3.5 * r * Math.Sin(a + .011 * k), .05 * r, Color.FromArgb(200, 78, 42)); }
-            for (int k = 0; k < 5; k++) Disc(x + .55 * r * Math.Cos((72 * k - 18) * Math.PI / 180), y + .55 * r * Math.Sin((72 * k - 18) * Math.PI / 180), .46 * r, Color.FromArgb(232, 150, 190));
-            Disc(x, y, .5 * r, Color.FromArgb(232, 150, 190)); Disc(x, y, .235 * r, Color.FromArgb(228, 208, 202)); Gauge();
+            Box(-2000, 0, 2000, 1017, (red ? Color.FromArgb(229, 172, 165) : Color.FromArgb(230, 205, 210))); Disc(x, y, 3.45 * r, (red ? Color.FromArgb(176, 106, 84) : Color.FromArgb(205, 140, 120))); double a = way * Math.PI / 180;
+            if (rocks) { for (int k = -2; k <= 2; k++) Disc(x + 4 * r * Math.Cos(a + .11 * k), y + 4 * r * Math.Sin(a + .11 * k), .42 * r, (red ? Color.FromArgb(122, 98, 58) : Color.FromArgb(138, 124, 86))); for (int k = -9; k <= 9; k++) Disc(x + 3.5 * r * Math.Cos(a + .011 * k), y + 3.5 * r * Math.Sin(a + .011 * k), .05 * r, Color.FromArgb(200, 78, 42)); }
+            for (int k = 0; k < 5; k++) Disc(x + .55 * r * Math.Cos((72 * k - 18) * Math.PI / 180), y + .55 * r * Math.Sin((72 * k - 18) * Math.PI / 180), .46 * r, red ? k < 2 || k == 4 ? Color.FromArgb(222, 152, 150) : Color.FromArgb(201, 125, 138) : Color.FromArgb(232, 150, 190));
+            Disc(x, y, .5 * r, red ? Color.FromArgb(200, 118, 128) : Color.FromArgb(232, 150, 190)); Disc(x, y, .235 * r, red ? Color.FromArgb(214, 168, 152) : Color.FromArgb(228, 208, 202)); Gauge();
         }
         public Pic Pic() { G.Flush(); Take(Picture, Seen); return Seen; }
         public void Dispose() { G.Dispose(); Picture.Dispose(); }
@@ -207,6 +207,14 @@ static class SightTest
                 if (m == null || Math.Abs(m.Middle.X - mid - 60 * u) > 3 || Math.Abs(m.Middle.Y - 400 * u) > 3 || Math.Abs(m.Gate.X - mid - (60 + 332 * Math.Cos(a)) * u) > 25 * u || Math.Abs(m.Gate.Y - (400 + 332 * Math.Sin(a)) * u) > 25 * u) slips.Add(way + ": " + (m == null ? "nothing" : m.Middle + " " + m.Gate));
             }
         Check(at + "the arena from above", slips.Count == 0, string.Join(", ", slips)); slips.Clear();
+        // While the Heart Demon is in the world, all light is red: the sky is pink, and some petals are nearly orange.
+        foreach (double way in new[] { 126.0, -12, 28, 200 })
+            using (Stage g = new Stage(w, h, 0))
+            {
+                g.Arena(60, 400, 95, way, true, true); Map m = sight.Above(g.Pic()); double a = way * Math.PI / 180;
+                if (m == null || Math.Abs(m.Middle.X - mid - 60 * u) > 4 || Math.Abs(m.Middle.Y - 400 * u) > 4 || Math.Abs(m.Gate.X - mid - (60 + 332 * Math.Cos(a)) * u) > 25 * u || Math.Abs(m.Gate.Y - (400 + 332 * Math.Sin(a)) * u) > 25 * u) slips.Add(way + ": " + (m == null ? "nothing" : m.Middle + " " + m.Gate));
+            }
+        Check(at + "the arena in red light", slips.Count == 0, string.Join(", ", slips)); slips.Clear();
         using (Stage g = new Stage(w, h, 0)) { g.Arena(60, 400, 95, 0, false); Map m = sight.Above(g.Pic()); Check(at + "without its gate", m != null && m.Gate.IsEmpty, m == null ? "nothing" : m.Middle + " " + m.Gate); }
         using (Stage g = new Stage(w, h, 0)) Check(at + "no arena", sight.Above(g.Pic()) == null);
     }

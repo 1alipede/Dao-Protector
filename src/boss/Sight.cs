@@ -806,7 +806,8 @@ namespace Bosses
 
         // ---------------------------------------------------------------- the arena from above
         byte[] kind = new byte[0]; int[] queue = new int[0];
-        static bool Petal(int c) { int r = R(c), g = G(c), b = B(c); return r >= 150 && b - g >= 7 && r - g >= 30 && b >= 70 && b <= r + 6; }
+        /// <summary>Pink. In red light, as while the Heart Demon is in the world, some petals have no more blue than green, but then they are bright.</summary>
+        static bool Petal(int c) { int r = R(c), g = G(c), b = B(c); return (r >= 150 && b - g >= 7 || r >= 165 && b - g >= -5) && r - g >= 30 && b >= 70 && b <= r + 6; }
         /// <summary>The bars, the chat and the buttons lie on the picture.</summary>
         bool Free(double x, double y)
         {
@@ -817,12 +818,12 @@ namespace Bosses
         {
             Take(game);
             if (w < 200 || h < 200 || !Gauge() && !Panel()) return null;      // a scene has flowers too
-            // The large flower: the largest pink part of the picture, looked at in steps of four.
+            // The large flower: the largest pink part of the picture that has its shape, looked at in steps of four.
             int k = Math.Max(1, (int)(4 * u + .5)), sw = w / k, sh = h / k, n = sw * sh;
             if (kind.Length < n) kind = new byte[n];
             if (queue.Length < n) queue = new int[n];
             for (int y = 0; y < sh; y++) for (int x = 0; x < sw; x++) kind[y * sw + x] = Petal(px[(y * k + k / 2) * w + x * k + k / 2]) ? (byte)1 : (byte)0;
-            int most = 0, bx0 = 0, bx1 = 0, by0 = 0, by1 = 0; double lr = 0, lg = 0, lb = 0, cx = 0, cy = 0, xx = 0, yy = 0, xy = 0;
+            int most = 0; double lr = 0, lg = 0, lb = 0, cx = 0, cy = 0, r = 0, full = 0, wide = 0, round = 0;
             for (int i = 0; i < n; i++)
             {
                 if (kind[i] != 1) continue;
@@ -841,12 +842,13 @@ namespace Bosses
                     }
                 }
                 if (tail <= most) continue;
-                most = tail; lr = red / tail; lg = green / tail; lb = blue / tail; bx0 = x0; bx1 = x1; by0 = y0; by1 = y1; cx = sx / tail; cy = sy / tail; xx = a / tail - cx * cx; yy = b / tail - cy * cy; xy = c / tail - cx * cy;
+                // Seen from straight above it is round. Its petals reach 1.4 times as far as they lie from the middle on average.
+                double mx = sx / tail, my = sy / tail, xx = a / tail - mx * mx, yy = b / tail - my * my, xy = c / tail - mx * my, root = Math.Sqrt((xx - yy) * (xx - yy) / 4 + xy * xy);
+                double r1 = 1.42 * Math.Sqrt((xx + yy) * k * k), full1 = tail * k * k / (Math.PI * r1 * r1), wide1 = (x1 - x0 + 1.0) / (y1 - y0 + 1), round1 = Math.Sqrt(((xx + yy) / 2 - root) / Math.Max(1e-9, (xx + yy) / 2 + root));
+                if (r1 < 60 * u || r1 > 330 * u || wide1 < .84 || wide1 > 1.19 || round1 < .9 || full1 < .5 || full1 > .95 || x0 <= 1 || y0 <= 1 || x1 >= sw - 2 || y1 >= sh - 2) continue;
+                most = tail; lr = red / tail; lg = green / tail; lb = blue / tail; cx = mx; cy = my; r = r1; full = full1; wide = wide1; round = round1;
             }
-            double size = Math.Sqrt((xx + yy) * k * k), wide = (bx1 - bx0 + 1.0) / (by1 - by0 + 1), root = Math.Sqrt((xx - yy) * (xx - yy) / 4 + xy * xy), round = Math.Sqrt(((xx + yy) / 2 - root) / Math.Max(1e-9, (xx + yy) / 2 + root));
-            // Seen from straight above it is round. Its petals reach 1.4 times as far as they lie from the middle on average.
-            double r = 1.42 * size, full = most * k * k / (Math.PI * r * r);
-            if (r < 60 * u || r > 330 * u || wide < .84 || wide > 1.19 || round < .9 || full < .5 || full > .95 || bx0 <= 1 || by0 <= 1 || bx1 >= sw - 2 || by1 >= sh - 2) return null;
+            if (most == 0) return null;
             PointF middle = Heart((cx + .5) * k, (cy + .5) * k, r);
             // Red-brown stones lie round it. A large petal that flies past has none.
             int stone = 0; for (int i = 0; i < 2 * Turn; i++) { int c = Px(middle.X + (1.5 + .9 * (i / Turn)) * r * Cos[i % Turn], middle.Y + (1.5 + .9 * (i / Turn)) * r * Sin[i % Turn]); if (R(c) >= G(c) + 12 && R(c) >= B(c) + 8 && G(c) <= B(c) + 60) stone++; }
