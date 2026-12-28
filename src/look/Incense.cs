@@ -83,7 +83,7 @@ class IncenseLook : Look
     /// <summary>The smoke drifts slowly. A gain and an alarm are a little quicker, the games as quick as they need it.</summary>
     public override int Pace(Scene s)
     {
-        if (s.Mode == 3) return s.Act == Act.Off || s.Act == Act.Stop ? 0 : s.Act == Act.Check ? s.Mini ? 50 : 33 : s.Flash > 0 ? 50 : s.Act == Act.Summon ? 66 : s.Mini ? 100 : 90; if (s.Act == Act.Off) return 0; if (s.Act == Act.Ring || s.Act == Act.Fire) return 33; if (s.Act == Act.Stop) return s.Mode == 0 ? 60 : 100; return s.Flash > 0 || s.Act == Act.Seek ? 50 : 100;
+        if (s.Mode == 3) return s.Act == Act.Off || s.Act == Act.Stop || s.Act == Act.Done && s.Flash <= 0 ? 0 : s.Act == Act.Check ? s.Mini ? 50 : 33 : s.Flash > 0 ? 50 : s.Act == Act.Summon ? 66 : s.Mini ? 100 : 90; if (s.Act == Act.Off) return 0; if (s.Act == Act.Ring || s.Act == Act.Fire) return 33; if (s.Act == Act.Stop) return s.Mode == 0 ? 60 : 100; return s.Flash > 0 || s.Act == Act.Seek ? 50 : 100;
     }
     static int P(float n, Scene s) { return (int)Math.Round(n * s.K); }
     static double Clamp(double n) { return Math.Max(0, Math.Min(1, n)); }
@@ -100,7 +100,7 @@ class IncenseLook : Look
 
     public override void Move(Canvas c, Scene s)
     {
-        smoke.Begin(s.K); if (s.Mode == 3) { Shade(c, s); return; } if (s.Mode == 0) Stick(c, s); else if (s.Mode == 1) Pot(c, s); else Hang(c, s);
+        smoke.Begin(s.K); if (s.Mode == 3) { double turn = s.Turn; if (Pace(s) == 0) s.Turn = 4; try { Shade(c, s); } finally { s.Turn = turn; } return; } if (s.Mode == 0) Stick(c, s); else if (s.Mode == 1) Pot(c, s); else Hang(c, s);
     }
     void Show(Canvas c, Color thin, Color thick, double strong) { c.Put(smoke.Colored(thin, thick, strong), c.P(Stage.X), c.P(Stage.Y)); }
     /// <summary>Smoke that rises from this place and spreads out. `wide`: also the two veils beside the first one.</summary>

@@ -26,7 +26,7 @@ namespace Bosses
         /// <summary>The bar has to be gone this long before the fight is over. The prompt of the ticket comes about 5 seconds after a kill.</summary>
         const double Over = 1, PromptAfter = 7;
         /// <summary>The key of the ticket has to be held for 1.3. The boss comes a second later. Reading the prompt is slow, so it is not seen in every look: it counts for `Keeps` after it was seen.</summary>
-        const double Hold = 1.9, ComeMost = 9, Keeps = 1.6;
+        const double Hold = 1.9, ComeMost = 6, Keeps = .9;
         /// <summary>From one click on Skip to the next, if the first one did nothing.</summary>
         const double SkipEvery = 1.5;
         const double DeadBelow = .35;                    // the last blow can take a third of its life
@@ -64,7 +64,7 @@ namespace Bosses
         /// <summary>One look and what follows from it.</summary>
         public void Next()
         {
-            double t = stage.Clock(); Box g; BossWishes w = Wishes(); if (front && t - ran < 5) runs += t - ran; ran = t;
+            double t = stage.Clock(); Box g; BossWishes w = Wishes(); if (front && t - ran < 60) runs += t - ran; ran = t;
             if (!stage.Front(out g) || !grab(g, pic))
             {
                 front = false; fingers.LetGo(); walker.Forget(); Pace = .2;
@@ -167,8 +167,9 @@ namespace Bosses
             {
                 // The prompt is there again: the ticket was not taken.
                 if (!burnt && t - called > 1.5 && sights >= 2) called = -99;
-                else if (t - called < ComeMost) { Tell(BossStage.Summon, burnt ? "The boss is coming." : "Calling the boss with a ticket.", s, true); return; }
-                else { Why = burnt ? "A ticket was burnt, but no boss came." : "The boss did not come. Do you have a ticket left?"; called = -99; return; }
+                else if (t - called < ComeMost) { Tell(BossStage.Summon, "Calling the boss with a ticket.", s, true); return; }
+                // Nothing came: the prompt was seen from the edge of its reach, and was gone again. So it goes on to the place.
+                else called = -99;
             }
             if (!ticket && Enter(g, t, w, false)) return;
             if (w.Cards && Kills - carded >= Math.Max(1, w.CardEvery) && t - over > 2.5) { Card(true); return; }
@@ -178,7 +179,7 @@ namespace Bosses
             {
                 if (s.TicketKey != 0) ticketKey = s.TicketKey; walker.Back(); walks = 0;
                 // Seen at least twice, so that one wrong look never burns a ticket.
-                if (sights < 2 || t - ticketFrom < .35) { Tell(BossStage.Summon, "Found the place for the ticket.", s, true); return; }
+                if (s.Ticket == null || sights < 2 || t - ticketFrom < .35) { Tell(BossStage.Summon, "Found the place for the ticket.", s, true); return; }
                 Summon(s, g, t); return;
             }
             if (t - over < PromptAfter) { Tell(BossStage.Look, "Waiting until a ticket can be used.", s, true); return; }
@@ -194,7 +195,13 @@ namespace Bosses
             if (read && Bestiary != null)
             {
                 Tell(BossStage.Look, "Reading the pity in the Bestiary.", null, true); walker.Back(); pityRead = false;
-                try { Pity[] p = Bestiary(name); if (p != null) { pity = p; pityRead = true; } } catch (Exception e) { Log(LogKind.Error, "The Bestiary could not be read: " + e.Message); }
+                try
+                {
+                    // Fewer drops than the last time: something was not clear, so it looks once more.
+                    Pity[] p = Bestiary(name); if (p == null || pity.Length > 0 && pity[0].Boss == name && p.Length < pity.Length) { stage.Rest(1, false); Pity[] q = Bestiary(name); if (q != null && (p == null || q.Length > p.Length)) p = q; }
+                    if (p != null) { pity = p; pityRead = true; }
+                }
+                catch (Exception e) { Log(LogKind.Error, "The Bestiary could not be read: " + e.Message); }
                 Log(pityRead ? LogKind.Info : LogKind.Miss, pityRead ? "Read the pity: " + (pity.Length == 0 ? "nothing has one." : string.Join(", ", pity.Select(x => x.Drop + " " + x.Now + "/" + x.Most)) + ".") : "The pity could not be read.");
             }
             carded = Kills; Reports++; Tell(BossStage.Look, "Waiting for a boss.", null, true);

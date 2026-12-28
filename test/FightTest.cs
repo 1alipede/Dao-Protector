@@ -20,7 +20,7 @@ class Dummy : ISight
     public double Life = 1, Hit = .02, From; public string Named = "Han Bi-Ryeong, the Dawn Sky", Rank = "Nightmare";
     public bool Locked, Hidden; public Check Open; public double Lasts = 1.2; public int Solved, Missed, Names, Burnt, Left = 5; public readonly List<string> Log = new List<string>();
     /// <summary>In parts of the way from the flower to the gate, which lies at the right.</summary>
-    public double X, Y; public bool Down, Lost; public double Reach = .3; int done, wheel, turned; public bool Early = true, CanSkip, Flicker, Hides; int aside; public int Skips; int looks;
+    public double X, Y; public bool Down, Lost; public double Reach = .3; int done, wheel, turned; public bool Early = true, CanSkip, Flicker, Hides, Glimpse; int aside, glimpses; public int Skips; int looks;
     public Dummy() { S.Game = new Box { X = 0, Y = 23, W = 1920, H = 1017 }; F = new Fighter(S, (g, p) => { p.Size(1920, 1017); return S.InFront; }, this, k => (int)k) { Wishes = () => W, Log = (k, t) => Log.Add(t) }; From = S.T; }
     public void Is(string what) { What = what; From = S.T; }
     public void Ask(char key, bool mash, double lasts) { Open = new Check { Key = key, Mash = mash }; Lasts = lasts; Is("check"); }
@@ -63,6 +63,7 @@ class Dummy : ISight
         if (What == "scene") { s.Scene = true; if (CanSkip) s.Skip = new Point(1846, 890); }
         if (What == "fight") { s.Bar = true; s.Health = Math.Max(0, Life); if (Locked && !Hidden) s.Lock = new Point(900, 400); }
         if (What == "check") { s.Scene = true; int k = looks++; s.Check = new Check { Key = Flicker && k % 4 < 2 ? '?' : Open.Key, Mash = Open.Mash && !(Flicker && k % 5 == 0), Far = Open.Mash ? fill : Math.Min(1, (S.T - From) / Lasts) }; }
+        if (Glimpse && S.T - From > 3 && !Near) { if (glimpses++ < 9) { s.Ticket = new Point(900, 450); s.TicketKey = 'E'; } }
         if (What == "prompt" && Near && looks++ % 6 == 0) { s.Ticket = new Point(900, 450); s.TicketKey = 'E'; if (S.Down.Any(d => d.Code == 'E')) s.TicketFull = Math.Min(1, (S.T - S.All.Last(b => b.A.Do == Do.Down).T) / 1.3); }
         return s;
     }
@@ -164,18 +165,21 @@ static class Tests
         // A fight ends at the prompt: the skills have to rest at once.
         d = new Dummy { X = -.39, Hit = .05 }; d.Is("fight"); d.Run(30); Same(d.F.Kills, 1, "a kill"); Same(d.Burnt, 0, "no ticket by mistake"); Is(d.Longest('E') < .06, "E was never held");
         d = new Dummy { Life = .8, Hit = 0 }; d.Is("fight"); d.Run(2); d.Is("none"); d.Run(3); Same(d.F.Kills, 0, "a boss that goes away with 80 % is no kill"); Is(d.Log.Last().Contains("80% left"), d.Log.Last());
-        d = new Dummy { X = -.39 }; d.W = new BossWishes { Tickets = true }; d.Is("prompt"); d.Run(4, () => d.Burnt > 0); d.Is("none"); d.Run(20); Is(d.F.Why.StartsWith("The boss did not come"), "no boss came: " + d.F.Why); Same(d.F.Tickets, 0, "and it is not counted");
+        d = new Dummy { X = -.39 }; d.W = new BossWishes { Tickets = true }; d.Is("prompt"); d.Run(4, () => d.Burnt > 0); d.Is("none"); d.Run(20); d.Run(200); Is(d.F.Why != "", "no boss came: " + d.F.Why); Same(d.F.Tickets, 0, "and it is not counted");
     }
     static void Card()
     {
         Dummy d = new Dummy { X = -.39, Hit = .02, Left = 99 }; d.W = new BossWishes { Tickets = true, Most = 7, Cards = true, CardEvery = 3 }; List<string> asked = new List<string>(); List<int> at = new List<int>();
         d.F.Bestiary = b => { asked.Add(b); at.Add(d.F.Kills); Is(d.S.Down.Count == 0 && d.What != "fight", "nothing is pressed and no fight goes on meanwhile"); return at.Count == 2 ? null : new[] { new Pity { Boss = b, Drop = "Robe", Now = d.F.Kills, Most = 300 } }; };
-        d.Is("prompt"); d.Run(900); Same(string.Join(" ", at), "3 6 7", "the Bestiary is read after 3, 6 and at the end"); Same(d.F.Reports, 3, "three cards"); Is(asked.All(a => a.StartsWith("Han Bi-Ryeong")), "with the name"); Is(d.F.Finished && d.F.Why.StartsWith("Done"), "done"); Same(d.F.Tickets, 7, "tickets");
+        d.Is("prompt"); d.Run(900); Same(string.Join(" ", at), "3 6 6 7", "the Bestiary is read after 3, after 6, once more when that did not work, and at the end"); Same(d.F.Reports, 3, "three cards"); Is(asked.All(a => a.StartsWith("Han Bi-Ryeong")), "with the name"); Is(d.F.Finished && d.F.Why.StartsWith("Done"), "done"); Same(d.F.Tickets, 7, "tickets");
         BossStatus s = d.F.Now; Is(s.PityRead && s.Pity.Length == 1 && s.Pity[0].Now == 7, "the newest pity"); Is(s.Runs.TotalSeconds > 100, "it runs " + s.Runs);
+        int visits = 0; d = new Dummy { X = -.39, Hit = .02 }; d.W = new BossWishes { Tickets = true, Most = 2, Cards = true, CardEvery = 1 }; d.F.Bestiary = b => { visits++; return new Pity[visits == 2 ? 1 : 3].Select(x => new Pity { Boss = b, Drop = "Robe", Now = visits, Most = 300 }).ToArray(); }; d.Is("prompt"); d.Run(300); Same(visits + " " + d.F.Now.Pity.Length, "3 3", "fewer drops than before: it looks again");
         d = new Dummy { X = -.39, Hit = .02 }; d.W = new BossWishes { Tickets = true, Most = 2, CardEvery = 1 }; d.F.Bestiary = b => { bad++; return null; }; d.Is("prompt"); d.Run(300); Same(d.F.Reports, 0, "without cards the Bestiary stays closed");
     }
     static void Walk()
     {
+        // Seen for a moment from the edge of its reach, and gone again.
+        Dummy f = new Dummy { X = .1, Reach = .12 }; f.W = new BossWishes { Tickets = true, Most = 1 }; f.Is("prompt"); f.Glimpse = true; f.Run(60, () => f.Burnt > 0); Same(f.Burnt, 1, "a short glimpse does not stop it: " + f.F.Why);
         foreach (double[] at in new[] { new[] { 0.0, 0 }, new[] { .5, .3 }, new[] { -.8, .5 }, new[] { .1, -.8 }, new[] { -.39, .7 } })
         {
             Dummy d = new Dummy { X = at[0], Y = at[1], Reach = .12, Hides = at[1] != 0 }; d.W = new BossWishes { Tickets = true, Most = 1 }; d.Is("prompt"); d.Run(60, () => d.Burnt > 0);

@@ -1057,9 +1057,8 @@ static class WindowTest
             {
                 if (!runs) return; int ms = (int)w.ElapsedMilliseconds;
                 if (mode == App.Mimic) a.M.See = Turn(1 + ms / 24000, 0, ms % 24000);
+                else if (mode == App.Fight) { BossStatus f = Foe0(ms / 1000 % 10 < 8 ? BossStage.Fight : BossStage.Check); f.Health = 1 - ms / 100 % 1000 / 1000.0; f.Key = 'F'; f.Far = ms % 1000 / 1000.0; a.B.See = f; }
                 else if (mode == App.Cultivate) { if (ms / 1000 != seen) { seen = ms / 1000; a.G.See = Gain(a, "+13" + seen % 10 + ".8Sx Qi"); } }
-                // A fight with a skill check of a second and a half every ten seconds.
-                else if (mode == App.Fight) { BossStatus s = Foe0(ms % 10000 < 1500 ? BossStage.Check : BossStage.Fight); s.Health = 1 - ms % 60000 / 60000.0; s.Key = 'F'; s.Far = Math.Min(1, ms % 10000 / 1500.0); s.Checks = ms / 10000; a.B.See = s; }
                 else if (ms / 5000 % 2 == 0) { Status s = Some(Step.Ring); s.Closing = 1 - ms % 1500 / 1500.0; a.P.See = s; }
                 else { Status s = Some(Step.Fire); s.Ball = .45 + .2 * Math.Sin(ms / 400.0); s.ZoneTop = .32; s.ZoneBottom = .58; a.P.See = s; }
             }, null, 0, 33))

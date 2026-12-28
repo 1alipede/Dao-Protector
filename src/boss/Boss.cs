@@ -15,6 +15,17 @@ namespace Bosses
         [DllImport("user32.dll")] static extern uint MapVirtualKey(uint code, uint what);
         readonly IStage stage; readonly Func<Box, Pic, bool> grab; readonly Func<ISight> eyes; readonly Func<Keys, int> scan; readonly Action done;
         readonly object gate = new object(); readonly EventHandler leave;
+        /// <summary>Reads the pity of this boss in the Bestiary of the game, as long as the second part says yes. Null: it did not work.</summary>
+        internal Func<string, Func<bool>, Pity[]> Book;
+        static Pity[] Read(string process, string name, Func<bool> wanted)
+        {
+            IntPtr game = Cultivation.GameWindow.Find(process); if (game == IntPtr.Zero) return null; Cultivation.Reader reader = new Cultivation.Reader();
+            using (Cultivation.GameWindow window = new Cultivation.GameWindow(process))
+            {
+                Func<System.Drawing.Bitmap> look = () => { Cultivation.View none; for (int n = 0; n < 10; n++) { System.Drawing.Bitmap b = window.Take(out none); if (b != null) return b; Thread.Sleep(150); } return null; };
+                Cultivation.PityVisit v = Cultivation.Trip.Bestiary(game, look, reader, wanted, name); return v == null || !v.Opened || v.Boss == "" ? null : v.Rows;
+            }
+        }
         /// <summary>Makes what reads the gate, or null.</summary>
         internal Func<Func<Pic, Gate>> NewGates;
         Fighter fighter; int kills, checks, reports; bool disposed;
@@ -22,7 +33,7 @@ namespace Bosses
         static bool No() { return false; }
 
         /// <summary>process: the name of the game's program, without ".exe".</summary>
-        public Boss(string process) : this(new Desktop(process), null, () => new Sight(), k => (int)MapVirtualKey((uint)(k & Keys.KeyCode), 0)) { NewGates = () => new GateReader().Look; }
+        public Boss(string process) : this(new Desktop(process), null, () => new Sight(), k => (int)MapVirtualKey((uint)(k & Keys.KeyCode), 0)) { NewGates = () => new GateReader().Look; Book = (name, wanted) => Read(process, name, wanted); }
         /// <summary>grab null: the real screen.</summary>
         internal Boss(IStage stage, Func<Box, Pic, bool> grab, Func<ISight> eyes, Func<Keys, int> scan)
         {
@@ -52,7 +63,7 @@ namespace Bosses
             {
                 if (disposed || fighter != null) return;
                 Fighter f = fighter = new Fighter(stage, grab, eyes(), scan) { Kills = kills, Checks = checks, Reports = reports, carded = kills };
-                f.Wishes = () => wishes; if (NewGates != null) f.Gates = NewGates(); f.Log = (k, t) => { Action<LogKind, string> to = Log; if (to != null) to(k, t); };
+                f.Wishes = () => wishes; if (NewGates != null) f.Gates = NewGates(); if (Book != null) f.Bestiary = n => Book(n, () => fighter == f); f.Log = (k, t) => { Action<LogKind, string> to = Log; if (to != null) to(k, t); };
                 now = new BossStatus { On = true, GameInFront = true, Stage = BossStage.Look, Text = "Looking at the game.", Kills = kills, Checks = checks, Reports = reports };
                 new Thread(() => Run(f)) { IsBackground = true, Name = "Boss", Priority = ThreadPriority.AboveNormal }.Start();
             }
