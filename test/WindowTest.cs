@@ -159,7 +159,9 @@ class Foe : IBoss
     bool on;
     public BossStatus See = new BossStatus();
     public int Starts, Cleared, Disposed;
-    public bool On { get { return on; } set { if (value && !on) { Starts++; See = new BossStatus { On = true, GameInFront = true, Stage = BossStage.Look, Text = "Waiting for a boss.", Kills = See.Kills, Checks = See.Checks }; } else if (!value && on) See = new BossStatus { Kills = See.Kills, Checks = See.Checks, Tickets = See.Tickets }; on = value; } }
+    public bool On { get { return on; } set { if (value && !on) { Starts++; See = new BossStatus { On = true, GameInFront = true, Stage = BossStage.Look, Text = "Waiting for a boss.", Kills = See.Kills, Checks = See.Checks }; } else if (!value && on) See = new BossStatus { Kills = See.Kills, Checks = See.Checks, Tickets = See.Tickets, Name = See.Name, Reports = See.Reports + AtEnd }; on = value; } }
+    /// <summary>So many cards are due when it is stopped.</summary>
+    public int AtEnd;
     public BossWishes Wishes { get; set; }
     public BossStatus Now { get { return See; } }
     public Action<LogKind, string> Log { get; set; }
@@ -330,7 +332,7 @@ static class WindowTest
             if (args.Length > 2 && args[0] == "theme") { usual = true; ThemePictures(int.Parse(args[1]), int.Parse(args[2])); return bad + errors; }
             if (args.Length > 0 && args[0] == "dots") { WholeDots(); Console.WriteLine(good + " good, " + bad + " bad"); return bad; }
             if (args.Length > 0 && args[0] == "pictures") { foreach (int size in args.Length > 1 ? args.Skip(1).Select(int.Parse) : new[] { 100, 150, 200 }) Pictures(size); Console.WriteLine(good + " good, " + bad + " bad"); return bad + errors; }
-            SettingsSurvive(); Buttons(); Modes(); Badges(); Rows1(); Themes0(); Cultivate(); KeepAwake(); AutoPills(); PillChoices(); Unfolding(); BossMode(); BossWork(); BossTogether(); BossKeys(); BossSettings(); BossSmall(); BossNames(); InfoSigns(); SignsStay(); StatusCard(); HerbTimer(); PauseButton(); BoostLamps(); ClaimSwitch(); TotalsPage(); Together(); Left(); Alerts(); LinkRow(); Story(); Allowed(); HotKeys(); Rebind(); Macros(); Recorder(); Rounds(); OneAtATime(); LongWait(); StopKeys(); MacroKeys(); MacroSettings(); Settings0(); Performance(); About(); Middles(); SmallShape(); SmallWords(); SmallKeys(); SmallPlace(); SmallFade(); Transitions(); Shelf(); CheckView(); Notes(); Counts(); Hidden.Ghost = true; Minimized(); Parts(); StoryCost(); Cost(); MacroCost(); SmallCost(); PerformanceCost(); Hidden.Ghost = false; Closing(); Covered(); OnlyOne(); Sizes(); Controls();
+            SettingsSurvive(); Buttons(); Modes(); Badges(); Rows1(); Themes0(); Cultivate(); KeepAwake(); AutoPills(); PillChoices(); Unfolding(); BossMode(); BossWork(); BossTogether(); BossKeys(); BossSettings(); BossSmall(); BossNames(); BossCards(); BossPost(); InfoSigns(); SignsStay(); StatusCard(); HerbTimer(); PauseButton(); BoostLamps(); ClaimSwitch(); TotalsPage(); Together(); Left(); Alerts(); LinkRow(); Story(); Allowed(); HotKeys(); Rebind(); Macros(); Recorder(); Rounds(); OneAtATime(); LongWait(); StopKeys(); MacroKeys(); MacroSettings(); Settings0(); Performance(); About(); Middles(); SmallShape(); SmallWords(); SmallKeys(); SmallPlace(); SmallFade(); Transitions(); Shelf(); CheckView(); Notes(); Counts(); Hidden.Ghost = true; Minimized(); Parts(); StoryCost(); Cost(); MacroCost(); SmallCost(); PerformanceCost(); Hidden.Ghost = false; Closing(); Covered(); OnlyOne(); Sizes(); Controls();
             Links(); Cards(); Sending(); Internet(); WholeDots(); PillsInWindow();
             foreach (int size in new[] { 100, 150, 200 }) Pictures(size);
         }
@@ -609,10 +611,10 @@ static class WindowTest
         {
             Same(a.ActiveControl, a.start, "the keyboard begins at Start");
             a.M.With("A", "B", "C"); a.wishes[2].Checked = true; a.burns.Checked = true;
-            foreach (int mode in new[] { App.Refine, App.Cultivate, App.Mimic, App.Fight }) foreach (int page in mode == App.Refine ? new[] { App.Play, App.Pills, App.Logbook, App.Discord } : mode == App.Mimic ? new[] { App.Replay, App.Shelf } : mode == App.Fight ? new[] { App.Arena, App.Skills } : new[] { App.Watching, App.Feeding, App.Messages, App.Discord })
+            foreach (int mode in new[] { App.Refine, App.Cultivate, App.Mimic, App.Fight }) foreach (int page in mode == App.Refine ? new[] { App.Play, App.Pills, App.Logbook, App.Discord } : mode == App.Mimic ? new[] { App.Replay, App.Shelf } : mode == App.Fight ? new[] { App.Arena, App.Skills, App.Discord } : new[] { App.Watching, App.Feeding, App.Messages, App.Discord })
             {
                 a.modes[mode].PerformClick(); a.tabs[page].PerformClick(); Same(a.mode + " " + a.page, mode + " " + page, "a tab opens its page"); Control[] all = a.Controls.Cast<Control>().Where(c => c.Visible).ToArray();
-                Same(string.Join(" ", a.tabs.Where(c => c.Visible).OrderBy(c => c.Left).Select(c => c.Text)), mode == App.Refine ? "Play Pills Log Discord" : mode == App.Mimic ? "Play Macros" : mode == App.Fight ? "Fight Skills" : "Watch Pills Auto Totals Discord", "the pages of this mode");
+                Same(string.Join(" ", a.tabs.Where(c => c.Visible).OrderBy(c => c.Left).Select(c => c.Text)), mode == App.Refine ? "Play Pills Log Discord" : mode == App.Mimic ? "Play Macros" : mode == App.Fight ? "Fight Skills Discord" : "Watch Pills Auto Totals Discord", "the pages of this mode");
                 foreach (Control c in all)
                 {
                     Is(!string.IsNullOrEmpty(c.AccessibleName), "has a name: " + c.GetType().Name + " " + c.Text);
@@ -782,7 +784,7 @@ static class WindowTest
     static Hidden OpenBoss(string lines = "", float scale = 1) { File.WriteAllText(file, "mode boss\r\n" + lines); return Open(scale, file, new Echo().With("Farm Loop")); }
     /// <summary>A moment comes while the boss part is on.</summary>
     static void Look(Hidden a, BossStage stage, Action<BossStatus> more = null) { BossStatus s = Foe0(stage); if (more != null) more(s); a.B.See = s; a.After(.1); }
-    static string Wants(Hidden a) { BossWishes w = a.B.Wishes; return string.Join(" ", w.Skills.Select(k => k.ToString())) + (w.LockOn ? ", lock" : "") + (w.Tickets ? ", tickets " + w.Most : ""); }
+    static string Wants(Hidden a) { BossWishes w = a.B.Wishes; return string.Join(" ", w.Skills.Select(k => k.ToString())) + (w.LockOn ? ", lock" : "") + (w.Tickets ? ", tickets " + w.Most : "") + (w.Cards ? ", card every " + w.CardEvery : ""); }
 
     static void BossMode()
     {
@@ -871,8 +873,8 @@ static class WindowTest
     {
         using (Hidden a = OpenBoss()) { a.locks.Checked = false; a.burns.Checked = true; a.most.Number = 49; Key(a.most, Keys.Right); Key(a.most, Keys.Right); a.Close(); }
         using (Hidden a = Open(1, file)) { Is(!a.locks.Checked && a.burns.Checked && a.most.Number == 50 && a.most.Visible, "all of it survives"); Same(Wants(a), "E Q None None, tickets 50", "and the engine gets it"); a.Close(); }
-        Func<string, string> read = s => { File.WriteAllText(file, s); Settings b = new Settings(file); return string.Join(" ", b.Skills) + (b.LockOn ? ", lock" : "") + (b.Tickets ? ", tickets " : ", none ") + b.Most; };
-        foreach (string s in new[] { "|E Q None None, lock, none 5", "mode macro\r\nafk on|E Q None None, lock, none 5", "boss lock off\r\nboss tickets on\r\nboss tickets at most 7|E Q None None, tickets 7", "boss tickets at most 0|E Q None None, lock, none 1", "boss tickets at most 9999|E Q None None, lock, none 50", "boss tickets at most x|E Q None None, lock, none 5",
+        Func<string, string> read = s => { File.WriteAllText(file, s); Settings b = new Settings(file); return string.Join(" ", b.Skills) + (b.LockOn ? ", lock" : "") + (b.Tickets ? ", tickets " : ", none ") + b.Most + (b.BossCards && b.CardEvery == 5 ? "" : b.BossCards ? ", cards " + b.CardEvery : ", no cards " + b.CardEvery); };
+        foreach (string s in new[] { "|E Q None None, lock, none 5", "mode macro\r\nafk on|E Q None None, lock, none 5", "boss lock off\r\nboss tickets on\r\nboss tickets at most 7|E Q None None, tickets 7", "boss tickets at most 0|E Q None None, lock, none 1", "boss tickets at most 9999|E Q None None, lock, none 50", "boss tickets at most x|E Q None None, lock, none 5", "boss cards off\r\nboss cards every 12|E Q None None, lock, none 5, no cards 12", "boss cards every 0|E Q None None, lock, none 5, cards 1", "boss cards every 800|E Q None None, lock, none 5, cards 50", "boss cards every ?|E Q None None, lock, none 5",
             "boss skills R, None, D1, None|R None D1 None, lock, none 5", "boss skills R|E Q None None, lock, none 5", "boss skills W, F, Space, Escape|E Q None None, lock, none 5", "boss skills ??, 99999999999, , -1|E Q None None, lock, none 5", "boss skills Z, Z, Z, X|Z None None X, lock, none 5", "boss skills Q, W, None, None|Q None None None, lock, none 5", "boss skills R, F5, T, None|R Q T None, lock, none 5" })
             Same(read(s.Split('|')[0]), s.Split('|')[1], "in the file: " + s.Split('|')[0].Replace("\r\n", ", "));
         // Old files, in which another key took F10 already.
@@ -889,6 +891,48 @@ static class WindowTest
             Look(a, BossStage.Fight); Same(Bar(a), "62% | Han Bi-Ryeong, Nightmare", "a fight"); Look(a, BossStage.Check, s => { s.Key = 'F'; }); Same(Bar(a), "F | Press it", "a check"); Look(a, BossStage.Fight, s => s.GameInFront = false); Same(Bar(a) + a.LineBad, "WAITING | Click on RobloxTrue", "the game is away");
             a.Go(App.Cultivate); Same(a.Other, Light.On, "it runs"); Is(a.Tip(a.wheel).Contains("Boss is running"), "said on the ring: " + a.Tip(a.wheel)); a.B.StopItself("Roblox was closed."); a.After(.1); Same(a.Other, Light.Look, "it stopped"); a.Go(App.Fight); Same(Bar(a) + a.LineBad, "STOPPED | Roblox was closed.True", "and why"); a.start.PerformClick(); a.start.PerformClick(); Same(Bar(a), "IDLE | Not started", "stopped by hand"); a.Close();
         }
+    }
+
+    static readonly Pity[] Pity3 = { new Pity { Boss = "Han Bi-Ryeong", Drop = "Immortal Inheritance", Now = 37, Most = 100 }, new Pity { Boss = "Han Bi-Ryeong", Drop = "Dawn Sky Robe", Now = 12, Most = 50 } };
+    static BossRun Run5(params string[] names) { BossRun r = new BossRun { Checks = 34, Tickets = 5, Ran = TimeSpan.FromMinutes(23.5), Fight = TimeSpan.FromSeconds(104), Pity = Pity3 }; foreach (string s in names.Length > 0 ? names : Enumerable.Repeat("Han Bi-Ryeong, the Dawn Sky|Nightmare", 5)) r.Beat(s.Split('|')[0], s.Split('|')[1]); return r; }
+    /// <summary>What the card in Discord says.</summary>
+    static void BossCards()
+    {
+        string card = BossCard.Body(Run5(), false, "not yet"); Same(Card(card)["title"], "⚔️ 5 Bosses Defeated", "the title"); Same(Card(card)["description"], "**Han Bi-Ryeong, the Dawn Sky**\nNightmare", "who");
+        Same(Fields(card), "Bosses Defeated=5 | Tickets Used=5 | Skill Checks=34 | Running Time=23 min | Average Fight=1:44 | Pity=**Immortal Inheritance** 37 / 100/**Dawn Sky Robe** 12 / 50", "all of it"); Is(card.Contains("\"parse\":[]") && !card.Contains("content"), "it pings nobody");
+        BossRun r = Run5("A Boss|"); r.Tickets = -1; r.Fight = TimeSpan.Zero; r.Pity = new Pity[0]; r.Checks = 0; string end = BossCard.Body(r, true, "Roblox was closed."); Same(Card(end)["title"], "✅ Finished: 1 Boss Defeated", "the last card"); Same(Card(end)["description"], "**A Boss**", "without a grade"); Same(Fields(end), "Bosses Defeated=1 | Skill Checks=0 | Running Time=23 min | Why It Stopped=Roblox was closed. | Pity=Could not be read", "no tickets, no average, and no made-up pity");
+        Is(!BossCard.Body(r, true, "").Contains("Why It Stopped"), "no reason when the user stopped it"); Is(!BossCard.Body(r, true, @"Error in C:\Users\Somebody\x").Contains("Somebody"), "no path");
+        Same(Card(BossCard.Body(Run5("A|Hard", "B|", "A|Hard", "|Hard"), false, ""))["description"], "**A**, Hard: 2\n**B**: 1\n**Unknown Boss**: 1", "more than one boss"); Same(Card(BossCard.Body(new BossRun(), true, ""))["description"], "**Unknown Boss**", "none at all is fine too");
+        r = Run5(); r.Pity = Pity3.Concat(new[] { new Pity { Boss = "Old Demon", Drop = "Black Sword", Now = 3, Most = 40 } }).ToArray(); Is(Fields(BossCard.Body(r, false, "")).EndsWith("Pity: Han Bi-Ryeong=**Immortal Inheritance** 37 / 100/**Dawn Sky Robe** 12 / 50 | Pity: Old Demon=**Black Sword** 3 / 40"), "each boss has its own: " + Fields(BossCard.Body(r, false, "")));
+        r.Pity = new[] { new Pity { Boss = "@everyone", Drop = "**x** `y` [a](http://b) <@1>\n", Now = 1, Most = 2 }, new Pity { Now = 0, Most = 9 } }; r.Beat("@everyone **q**", "<@1>"); string odd = BossCard.Body(r, false, ""); Is(!odd.Contains("@everyone") && !odd.Contains("<@") && !odd.Contains("](") && !odd.Contains("\\u003c@"), "misread signs do nothing: " + odd); Is(Fields(odd).Contains("**Unknown Drop** 0 / 9"), "a drop without a name");
+        foreach (int bosses in new[] { 1, 3, 40 }) foreach (int drops in new[] { 1, 90 })
+        {
+            r = Run5(Enumerable.Range(0, 60).Select(n => new string((char)('a' + n % 26), 200) + n + "|" + new string('g', 200)).ToArray()); r.Pity = Enumerable.Range(0, bosses * drops).Select(n => new Pity { Boss = "Boss " + n % bosses + new string('z', 200), Drop = "Drop " + n + new string('y', 200), Now = n, Most = 1000000 }).ToArray(); string big = BossCard.Body(r, true, new string('x', 900));
+            object[] f = (object[])Card(big)["fields"]; int all = Card(big)["title"].ToString().Length + Card(big)["description"].ToString().Length; bool fits = f.Length <= 25 && Card(big)["description"].ToString().Length <= 4096; foreach (Dictionary<string, object> o in f) { int a = o["name"].ToString().Length, b = o["value"].ToString().Length; all += a + b; fits &= a <= 256 && b <= 1024 && b > 0; }
+            Is(fits && all <= 6000, "inside the limits of Discord: " + bosses + " bosses with " + drops + " drops, " + f.Length + " fields, " + all + " letters");
+        }
+        File.WriteAllText(Path.Combine(dir, "card-boss.json"), Webhook.Named(card));
+    }
+
+    /// <summary>The page Discord of the boss, and when a card goes out.</summary>
+    static void BossPost()
+    {
+        using (Hidden a = OpenBoss())
+        {
+            a.herald.Pace = .02; a.tabs[App.Discord].PerformClick(); Is(a.link.Visible && a.trophies.Visible && a.every.Visible && a.trial.Visible && !a.reset.Visible && !a.ping.Visible && !a.alerts.Visible && !a.cards.Visible, "only what belongs to the boss"); Is(a.trophies.Checked && a.every.Number == 5 && a.every.Said == "5 Bosses", "on at first, every 5"); Is(!a.B.Wishes.Cards, "but not without a link");
+            a.link.Text = Link1; Same(Wants(a), "E Q None None, lock, card every 5", "with a link the engine knows it"); a.every.Number = 2; Key(a.every, Keys.Left); Same(a.every.Said + ", " + a.B.Wishes.CardEvery, "1 Boss, 1", "one"); Same(new Settings(file).CardEvery, 1, "is saved"); a.trophies.Checked = false; Is(!a.every.Visible && !a.B.Wishes.Cards && !a.Infos.First(i => i.Of == a.every).Visible, "off: no number"); a.trophies.Checked = true; Is(a.every.Visible && a.B.Wishes.Cards, "on again");
+            a.ping.Text = "x"; bool bad; a.DiscordNote(out bad); Is(!bad, "a wrong ID is nothing for the boss"); a.ping.Text = ""; a.trial.PerformClick(); Until(() => a.F.Count == 1 && a.Note.Contains("Test sent") || a.F.Count == 1); Is(a.F.Body(0).Contains("The boss cards of Dao Protector will come"), "the test: " + a.F.Body(0)); int at = a.F.Count;
+            Action<int, int, int> now = (kills, checks, reports) => Look(a, BossStage.Won, s => { s.Kills = kills; s.Checks = checks; s.Reports = reports; s.Tickets = 0; s.Last = TimeSpan.FromSeconds(60 * kills); s.Runs = TimeSpan.FromMinutes(9); s.Pity = Pity3; });
+            a.B.See.Kills = 10; a.B.See.Checks = 50; a.After(.1); a.start.PerformClick(); now(11, 53, 0); Thread.Sleep(60); Same(a.F.Count, at, "a kill alone sends nothing"); now(12, 55, 1); Is(Until(() => a.F.Count == at + 1), "a card is due"); string body = a.F.Body(at); Same(a.F.Kind(at), "POST new", "a new message"); Same(Card(body)["title"], "⚔️ 2 Bosses Defeated", "only what happened since Start"); Same(Fields(body), "Bosses Defeated=2 | Skill Checks=5 | Running Time=9 min | Average Fight=11:30 | Pity=**Immortal Inheritance** 37 / 100/**Dawn Sky Robe** 12 / 50", "without tickets");
+            a.After(.1); a.After(5); a.reset.PerformClick(); a.B.See = new BossStatus { On = true, GameInFront = true, Stage = BossStage.Look, Reports = 1 }; a.After(.1); a.burns.Checked = true; Look(a, BossStage.Won, s => { s.Kills = 1; s.Checks = 1; s.Reports = 2; s.Tickets = 3; }); Is(Until(() => a.F.Count == at + 2), "the next one"); Same(a.F.Kind(at + 1), "POST new", "is a message of its own"); Same(Card(a.F.Body(at + 1))["title"], "⚔️ 3 Bosses Defeated", "Reset changes only the window"); Is(Fields(a.F.Body(at + 1)).Contains("Tickets Used=3 | Skill Checks=6"), "with its tickets");
+            a.B.StopItself("Roblox was closed."); a.B.See.Reports = 3; a.B.See.Kills = 1; a.After(.1); Is(Until(() => a.F.Count == at + 3), "the last one"); Is(a.F.Body(at + 2).Contains("Finished") && Fields(a.F.Body(at + 2)).Contains("Why It Stopped=Roblox was closed."), "says why"); a.After(1); Thread.Sleep(60); Same(a.F.Count, at + 3, "once");
+            a.trophies.Checked = false; a.start.PerformClick(); now(5, 5, 1); Thread.Sleep(60); Same(a.F.Count, at + 3, "switched off: nothing"); a.trophies.Checked = true; a.cards.Checked = false; now(6, 5, 2); Is(Until(() => a.F.Count == at + 4), "the switch of the pill cards does not matter");
+            a.F.Rule = (m, n) => new Answer { Code = 404 }; now(7, 6, 3); Until(() => a.herald.Trouble != ""); string note = a.DiscordNote(out bad); Is(bad && note.StartsWith("Discord does not know"), "trouble is told: " + note); a.Go(App.Refine); a.DiscordNote(out bad); Is(!bad, "only here"); a.Close();
+        }
+        // Closing in the middle of it: the fighter still tells about the last bosses.
+        using (Hidden a = OpenBoss()) { a.herald.Pace = .02; a.link.Text = Link1; a.start.PerformClick(); Look(a, BossStage.Fight, s => { s.Kills = 1; }); a.B.AtEnd = 1; Fake f = a.F; a.Close(); Is(f.Count == 1 && f.Body(0).Contains("Finished: 1 Boss"), "the last card goes out before the app is gone: " + f.Count); }
+        // All tickets are used: that is an end, and no trouble.
+        using (Hidden a = OpenBoss()) { a.start.PerformClick(); a.B.See.Tickets = 5; a.B.StopItself("Done: 5 tickets used."); a.After(.1); Same(Words(a), "DONE, 5 TICKETS USED", "ready"); Same(a.modes[App.Fight].Light, Light.Off, "no warning"); a.Shrink(true); Same(Bar(a) + a.LineBad, "DONE | 5 tickets usedFalse", "the small window too"); a.Close(); }
     }
 
     /// <summary>The four names stand apart by the same room, and their lamps fit between them.</summary>
@@ -1513,7 +1557,7 @@ static class WindowTest
         foreach (float k in new[] { 1f, 1.5f, 2f }) using (Hidden a = Open(k))
         {
             var pages = new[] { new { M = App.Cultivate, P = App.Watching, C = new Control[] { a.lamps, a.seconds, a.afk } }, new { M = App.Cultivate, P = App.Feeding, C = new Control[] { a.feed }.Concat(a.wishes).ToArray() }, new { M = App.Cultivate, P = App.Messages, C = new Control[] { a.claim, a.herbs, a.stats } }, new { M = App.Cultivate, P = App.Sums, C = new Control[] { a.daily } }, new { M = App.Cultivate, P = App.Discord, C = new Control[] { a.link, a.ping, a.alerts } },
-                new { M = App.Refine, P = App.Play, C = new Control[] { a.game, a.repeat } }, new { M = App.Refine, P = App.Discord, C = new Control[] { a.link, a.ping, a.alerts, a.cards } }, new { M = App.Mimic, P = App.Replay, C = new Control[] { a.rounds, a.speed } }, new { M = App.Fight, P = App.Arena, C = new Control[] { a.locks, a.burns, a.most } }, new { M = App.Fight, P = App.Skills, C = a.skills.Cast<Control>().ToArray() }, new { M = App.Mimic, P = -1, C = new Control[] { a.calm, a.themes, a.minutes, a.often, a.pauseFor, a.chips[0], a.chips[1], a.record, a.chips[2], a.chips[3], a.chips[4] } } }; a.burns.Checked = true;
+                new { M = App.Refine, P = App.Play, C = new Control[] { a.game, a.repeat } }, new { M = App.Refine, P = App.Discord, C = new Control[] { a.link, a.ping, a.alerts, a.cards } }, new { M = App.Mimic, P = App.Replay, C = new Control[] { a.rounds, a.speed } }, new { M = App.Fight, P = App.Arena, C = new Control[] { a.locks, a.burns, a.most } }, new { M = App.Fight, P = App.Skills, C = a.skills.Cast<Control>().ToArray() }, new { M = App.Fight, P = App.Discord, C = new Control[] { a.link, a.trophies, a.every } }, new { M = App.Mimic, P = -1, C = new Control[] { a.calm, a.themes, a.minutes, a.often, a.pauseFor, a.chips[0], a.chips[1], a.record, a.chips[2], a.chips[3], a.chips[4] } } }; a.burns.Checked = true;
             foreach (var p in pages)
             {
                 a.Go(p.M); if (p.P < 0) a.gear.PerformClick(); else a.Turn(p.P); Info[] all = a.Infos.Where(i => i.Visible).ToArray(); Same(string.Join(" ", all.Select(i => Array.IndexOf(p.C, i.Of)).OrderBy(n => n)), string.Join(" ", Enumerable.Range(0, p.C.Length)), "one for each function, and no other, on page " + p.P + " of " + p.M);
@@ -2213,7 +2257,7 @@ static class WindowTest
         of("boss-check", a => fight(a, BossStage.Check, s => { s.Key = 'F'; s.Far = .6; s.Text = "Skill check: press F."; })); of("boss-mash", a => fight(a, BossStage.Check, s => { s.Key = 'E'; s.Mash = true; s.Far = .55; s.Text = "Skill check: press E many times."; }));
         of("boss-summon", a => fight(a, BossStage.Summon, s => { s.Health = -1; s.Locked = false; s.Name = s.Grade = ""; s.Text = "Burning a Boss Summon Ticket."; })); of("boss-won", a => fight(a, BossStage.Won, s => { s.Health = -1; s.Locked = false; s.Kills = 2; s.Last = TimeSpan.FromSeconds(104); s.Text = "Han Bi-Ryeong is defeated."; }));
         of("boss-stopped", a => { fight(a, BossStage.Look, null); a.After(.1); a.B.StopItself("No Boss Summon Tickets are left."); });
-        of("boss-skills", a => { fight(a, BossStage.Fight, null); a.Turn(App.Skills); }); of("boss-key", a => { a.Go(App.Fight); a.Turn(App.Skills); a.skills[2].PerformClick(); });
+        of("boss-skills", a => { fight(a, BossStage.Fight, null); a.Turn(App.Skills); }); of("boss-discord", a => { a.link.Text = Link1; fight(a, BossStage.Won, s => { s.Health = -1; s.Kills = 5; s.Last = TimeSpan.FromSeconds(104); s.Text = "Han Bi-Ryeong is defeated."; }); a.Turn(App.Discord); }); of("boss-no-link", a => { a.Go(App.Fight); a.Turn(App.Discord); a.every.Number = 50; }); of("boss-done", a => { fight(a, BossStage.Look, null); a.After(.1); a.B.See.Tickets = 5; a.B.StopItself("Done: 5 tickets used."); }); of("boss-key", a => { a.Go(App.Fight); a.Turn(App.Skills); a.skills[2].PerformClick(); });
         of("settings", a => { a.Go(App.Cultivate); a.Gear(true); });
         of("small-boss", a => { fight(a, BossStage.Fight, null); a.Shrink(true); }); of("small-watch", a => { train(a, body); a.Shrink(true); }); of("small-qi", a => { train(a, qi); a.Shrink(true); for (int i = 0; i < 900; i++) a.After(.033); }); of("small-ring", a => { Play(a); Status s = Some(Step.Ring); s.Closing = .4; a.P.See = s; a.Shrink(true); }); of("small-macro", a => { a.M.With("Farm Loop"); a.Go(App.Mimic); a.start.PerformClick(); a.M.See = Turn(3, 10, 9000); a.Shrink(true); }); of("small-idle", a => { a.Go(App.Cultivate); a.Shrink(true); });
     }

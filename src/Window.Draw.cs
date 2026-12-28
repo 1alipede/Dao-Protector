@@ -87,6 +87,7 @@ public partial class App
             i.K = k; if (i.Parent != this) { i.Place(); continue; }
             int row = Array.IndexOf(lines, i.Of); Slider s = i.Of as Slider;
             if (row >= 0) i.Bounds = Area(22 + (int)(Ink.Wide(g, RowNames[row], name, 0) / k) + 5, Rows[row] - 10, 20, 20);
+            else if (s == every) i.Bounds = Area(26 + Ink.Wide(g, i.Title, name, 0) / k, 624 + D, 20, 18);
             else if (s == most || skills.Contains(i.Of)) i.Bounds = Area(i.Of.Left / k + 4 + Ink.Wide(g, i.Title, name, 0) / k, i.Of.Top / k - 20, 20, 18);
             else if (s != null) i.Bounds = Area(s.Left / k + 4 + Ink.Wide(g, i.Title, name, 0) / k, (s == seconds ? 556 : 588) + D, 20, 18);
             else i.Bounds = Area(34 + Ink.Wide(g, i.Title, small, 0) / k, (i.Of == link ? 541 : 583) + D, 20, 20);
@@ -320,8 +321,9 @@ public partial class App
     void DiscordPage(Graphics g)
     {
         GraphicsState was = g.Save(); g.TranslateTransform(0, D);
-        foreach (int n in new[] { 0, 1 }) { Ink.Field(g, new RectangleF(21, 533 + 42 * n, 398, 36), 1, Ink.Mix(Ink.Line, Ink.Dim, .2), 1.1f); Label(g, n == 0 ? "Webhook" : "ID to Ping", 32, 551 + 42 * n); }
+        foreach (int n in mode == Fight ? new[] { 0 } : new[] { 0, 1 }) { Ink.Field(g, new RectangleF(21, 533 + 42 * n, 398, 36), 1, Ink.Mix(Ink.Line, Ink.Dim, .2), 1.1f); Label(g, n == 0 ? "Webhook" : "ID to Ping", 32, 551 + 42 * n); }
         if (!field) { Ink.Mark(g, 145, 551, 5, 1, Ink.Good, Ink.Dim); using (Font f = Ink.Font(14.5f)) Ink.Spaced(g, "Connected", f, Ink.Text, 158, Ink.Middle(f, 551), 0, 0); }
+        if (mode == Fight && settings.BossCards) using (Font f = Ink.Font(14)) Ink.Spaced(g, "Card Every", f, Ink.Text, 22, Ink.Middle(f, 633), 0, 0);
         bool bad; string note = DiscordNote(out bad);
         Fit(g, note, 11.4f, false, bad ? Ink.Warn : Ink.Dim, new RectangleF(20, 656, 402, 19)); g.Restore(was);
     }

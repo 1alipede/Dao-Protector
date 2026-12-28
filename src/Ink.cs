@@ -589,7 +589,9 @@ class Slider : Control
     }
     float Unit { get { return Height / 36f; } }
     float From { get { return 9 * Unit; } }
-    float Long { get { return Width - (Words == null ? 76 : 18) * Unit; } }
+    /// <summary>So much room is kept at the right for the number. Without it the number stands somewhere else.</summary>
+    public float Beside;
+    float Long { get { return Width - (Beside > 0 ? Beside : Words == null ? 76 : 18) * Unit; } }
     void Go(int x) { Number = (int)Math.Round((least + (most - least) * (x - From) / Long) / step) * step; }
     void Done() { if (Chosen != null) Chosen(); }
     protected override void OnMouseDown(MouseEventArgs e) { if (e.Button == MouseButtons.Left) { Focus(); Go(e.X); } base.OnMouseDown(e); }
@@ -616,7 +618,7 @@ class Slider : Control
     {
         Graphics g = e.Graphics; Ink.Clear(g, this); Ink.Smooth(g); float k = Unit, y = Height / 2f, x = From + Long * (number - least) / (most - least), end = From + Long + 8 * k; Color c = Enabled ? glow : Ink.Dim;
         Ink.Look.Slide(g, k, end, x, y, k, c, Enabled, Focused);
-        if (Words == null) using (Font f = Ink.Font(13.5f * k)) Ink.Spaced(g, number + unit, f, Enabled ? Ink.Text : Ink.Dim, Width - k, Ink.Middle(f, y), 0, 1);
+        if (Words == null || Beside > 0) using (Font f = Ink.Font(13.5f * k)) Ink.Spaced(g, Said, f, Enabled ? Ink.Text : Ink.Dim, Width - k, Ink.Middle(f, y), 0, 1);
     }
 }
 
