@@ -64,7 +64,7 @@ namespace Bosses
         /// <summary>One look and what follows from it.</summary>
         public void Next()
         {
-            double t = stage.Clock(); Box g; BossWishes w = Wishes(); if (front && t - ran < 5) runs += t - ran; ran = t;
+            double t = stage.Clock(); Box g; BossWishes w = Wishes(); if (front && t - ran < 60) runs += t - ran; ran = t;
             if (!stage.Front(out g) || !grab(g, pic))
             {
                 front = false; fingers.LetGo(); walker.Forget(); Pace = .2;
@@ -195,7 +195,13 @@ namespace Bosses
             if (read && Bestiary != null)
             {
                 Tell(BossStage.Look, "Reading the pity in the Bestiary.", null, true); walker.Back(); pityRead = false;
-                try { Pity[] p = Bestiary(name); if (p != null) { pity = p; pityRead = true; } } catch (Exception e) { Log(LogKind.Error, "The Bestiary could not be read: " + e.Message); }
+                try
+                {
+                    // Fewer drops than the last time: something was not clear, so it looks once more.
+                    Pity[] p = Bestiary(name); if (p == null || pity.Length > 0 && pity[0].Boss == name && p.Length < pity.Length) { stage.Rest(1, false); Pity[] q = Bestiary(name); if (q != null && (p == null || q.Length > p.Length)) p = q; }
+                    if (p != null) { pity = p; pityRead = true; }
+                }
+                catch (Exception e) { Log(LogKind.Error, "The Bestiary could not be read: " + e.Message); }
                 Log(pityRead ? LogKind.Info : LogKind.Miss, pityRead ? "Read the pity: " + (pity.Length == 0 ? "nothing has one." : string.Join(", ", pity.Select(x => x.Drop + " " + x.Now + "/" + x.Most)) + ".") : "The pity could not be read.");
             }
             carded = Kills; Reports++; Tell(BossStage.Look, "Waiting for a boss.", null, true);

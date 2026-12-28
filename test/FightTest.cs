@@ -171,8 +171,9 @@ static class Tests
     {
         Dummy d = new Dummy { X = -.39, Hit = .02, Left = 99 }; d.W = new BossWishes { Tickets = true, Most = 7, Cards = true, CardEvery = 3 }; List<string> asked = new List<string>(); List<int> at = new List<int>();
         d.F.Bestiary = b => { asked.Add(b); at.Add(d.F.Kills); Is(d.S.Down.Count == 0 && d.What != "fight", "nothing is pressed and no fight goes on meanwhile"); return at.Count == 2 ? null : new[] { new Pity { Boss = b, Drop = "Robe", Now = d.F.Kills, Most = 300 } }; };
-        d.Is("prompt"); d.Run(900); Same(string.Join(" ", at), "3 6 7", "the Bestiary is read after 3, 6 and at the end"); Same(d.F.Reports, 3, "three cards"); Is(asked.All(a => a.StartsWith("Han Bi-Ryeong")), "with the name"); Is(d.F.Finished && d.F.Why.StartsWith("Done"), "done"); Same(d.F.Tickets, 7, "tickets");
+        d.Is("prompt"); d.Run(900); Same(string.Join(" ", at), "3 6 6 7", "the Bestiary is read after 3, after 6, once more when that did not work, and at the end"); Same(d.F.Reports, 3, "three cards"); Is(asked.All(a => a.StartsWith("Han Bi-Ryeong")), "with the name"); Is(d.F.Finished && d.F.Why.StartsWith("Done"), "done"); Same(d.F.Tickets, 7, "tickets");
         BossStatus s = d.F.Now; Is(s.PityRead && s.Pity.Length == 1 && s.Pity[0].Now == 7, "the newest pity"); Is(s.Runs.TotalSeconds > 100, "it runs " + s.Runs);
+        int visits = 0; d = new Dummy { X = -.39, Hit = .02 }; d.W = new BossWishes { Tickets = true, Most = 2, Cards = true, CardEvery = 1 }; d.F.Bestiary = b => { visits++; return new Pity[visits == 2 ? 1 : 3].Select(x => new Pity { Boss = b, Drop = "Robe", Now = visits, Most = 300 }).ToArray(); }; d.Is("prompt"); d.Run(300); Same(visits + " " + d.F.Now.Pity.Length, "3 3", "fewer drops than before: it looks again");
         d = new Dummy { X = -.39, Hit = .02 }; d.W = new BossWishes { Tickets = true, Most = 2, CardEvery = 1 }; d.F.Bestiary = b => { bad++; return null; }; d.Is("prompt"); d.Run(300); Same(d.F.Reports, 0, "without cards the Bestiary stays closed");
     }
     static void Walk()

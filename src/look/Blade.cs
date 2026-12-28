@@ -257,11 +257,11 @@ class BladeLook : Look
         double past = s.Turn - h.At; if (s.Still || h.Mode != s.Mode || past < 0 || past > .6) { h.One = one; h.Two = two; } else { double part = 1 - Math.Exp(-9 * past); h.One += (one - h.One) * part; h.Two += (two - h.Two) * part; } h.At = s.Turn; h.Mode = s.Mode;
     }
     public override void Drop() { base.Drop(); large.Mode = little.Mode = -1; }
-    public override int Pace(Scene s) { if (s.Mode == 3) return s.Act == Act.Off || s.Act == Act.Stop ? 0 : s.Act == Act.Check ? s.Mini ? 50 : 33 : s.Mini ? 100 : s.Act == Act.Done && s.Flash <= 0 ? 90 : s.Act == Act.Fight && s.Flash <= 0 ? 66 : 60; return s.Act == Act.Off ? 0 : s.Act == Act.Ring || s.Act == Act.Fire ? 33 : s.Mini && s.Act != Act.Seek && s.Act != Act.Stop && s.Flash <= 0 ? 100 : s.Act == Act.Pause ? 90 : 50; }
+    public override int Pace(Scene s) { if (s.Mode == 3) return s.Act == Act.Off || s.Act == Act.Stop || s.Act == Act.Done && s.Flash <= 0 ? 0 : s.Act == Act.Check ? s.Mini ? 50 : 33 : s.Mini ? 100 : s.Act == Act.Done && s.Flash <= 0 ? 90 : s.Act == Act.Fight && s.Flash <= 0 ? 66 : 60; return s.Act == Act.Off ? 0 : s.Act == Act.Ring || s.Act == Act.Fire ? 33 : s.Mini && s.Act != Act.Seek && s.Act != Act.Stop && s.Flash <= 0 ? 100 : s.Act == Act.Pause ? 90 : 50; }
 
     public override void Move(Canvas c, Scene s)
     {
-        if (s.Mode == 3) { Duel(c, s); return; } string sky = Sky(s); Tone air = Of(sky); float cy = Middle(s.Mode); Follow(large, s); if (s.Mode == 1) { Brew(c, s, sky); return; }
+        if (s.Mode == 3) { double turn = s.Turn; if (Pace(s) == 0) s.Turn = 4; try { Duel(c, s); } finally { s.Turn = turn; } return; } string sky = Sky(s); Tone air = Of(sky); float cy = Middle(s.Mode); Follow(large, s); if (s.Mode == 1) { Brew(c, s, sky); return; }
         if (s.Act == Act.Off) return; double m = 100 - Way * large.One; bool slim = sky == "qi";
         if (s.Mode == 2)
         {
