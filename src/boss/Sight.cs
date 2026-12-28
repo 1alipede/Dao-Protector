@@ -170,7 +170,7 @@ namespace Bosses
         static double Part(double v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
 
         /// <summary>The next picture has nothing to do with the last one.</summary>
-        public void Forget() { lastCheck = null; lastRing = null; ringNone = ringTurn = ticketWait = ticketTry = skipWait = skipTry = 0; signed = false; signKey = '?'; light.Clear(); }
+        public void Forget() { lastCheck = null; lastRing = null; ringNone = ringTurn = ticketWait = ticketTry = skipWait = skipTry = 0; signed = false; Array.Clear(votes, 0, votes.Length); light.Clear(); }
 
         public Seen Look(Pic game)
         {
@@ -531,10 +531,16 @@ namespace Bosses
             for (int i = 0; i < RingN + Gap; i++) { if (miss[i % RingN]) now++; if (i >= Gap && miss[i - Gap]) now--; gap = Math.Max(gap, now); }
             double s = 1 - (double)(bad - gap) / (RingN - Gap);
             if (s < least) return 0;
-            // The black circle of a prompt has such an edge too, with cream around it.
-            int cream = 0;
-            for (int i = 0; i < RingN; i += 3) if (Cream(q[at + o[5 * i + 4]]) && Max(q[at + o[5 * i]]) < 90) cream++;
-            return cream >= 6 ? 0 : s;
+            // The black circle of a prompt has such an edge too, with cream to its right.
+            int cx = at % w, cy = at / w;
+            for (int far = 16; far <= 26; far += 5)
+            {
+                int cream = 0, black = 0;
+                for (int i = -5; i <= 5; i++) if (Cream(Px(cx + far * u * Cos[(2 * i + Turn) % Turn], cy + far * u * Sin[(2 * i + Turn) % Turn]))) cream++;
+                for (int i = 0; i < Turn; i += 6) if (Max(Px(cx + 8.5 * u * Cos[i], cy + 8.5 * u * Sin[i])) < 80) black++;
+                if (cream >= 7 && black >= 11) return 0;
+            }
+            return s;
         }
 
         // ---------------------------------------------------------------- the prompt of the ticket
@@ -542,7 +548,7 @@ namespace Bosses
         // Its black circle is 17 from the left, the line that fills is 31 below the top.
         [MethodImpl(MethodImplOptions.AggressiveInlining)] static bool Cream(int c) { int r = R(c), g = G(c), b = B(c); return r >= 226 && g >= 210 && b >= 180 && r - b >= 4 && r - b <= 64 && r - g <= 32; }
         readonly float[] sign = new float[96 * 12], now = new float[96 * 12];
-        bool signed; int ticketWait, ticketTry; char signKey = '?'; double circle, circleX, circleY;       // where a prompt was in this picture, so that its circle is not taken for the ring of the lock
+        bool signed; int ticketWait, ticketTry; readonly int[] votes = new int[128]; double circle, circleX, circleY;       // where a prompt was in this picture, so that its circle is not taken for the ring of the lock
         void Prompt(Seen s)
         {
             int step = Math.Max(1, (int)(2.6 * u)), least = (int)(120 * u), most = (int)(420 * u) + 1, skip = Math.Max(4, (int)(30 * u)), gap = Math.Max(1, (int)(3 * u));
@@ -558,12 +564,15 @@ namespace Bosses
                     x = r;
                     if (r - l + 1 < least || r - l + 1 > most) continue;
                     // From this row up and down at its right end, where nothing is written.
-                    double v = (r - l + 1) / 163.0; int c = (int)(r - 3 * v), up = y, low = y, middle = Math.Min(h - 1, (int)(y + 11 * v)) * w;
-                    int wide = r + (int)(6 * v); while (r < w - 1 && r < wide && Cream(px[middle + r + 1])) r++;       // its corners are round
+                    double v = (r - l + 1) / 163.0; int c = (int)(r - 3 * v), up = y, low = y;
+                    while (up > 0 && y - up < 34 * v && Cream(px[(up - 1) * w + c])) up--;
+                    // The thin line at its lower edge is no cream. When something lies on its top, this row may be the one below that line.
+                    for (int n = low + 1; n < h && n - low <= 3 * v && low - up < 45 * v; n++) if (Cream(px[n * w + c])) low = n;
+                    if (low - up < 6 * v) for (int n = up - 1; n >= 0 && up - n <= 3 * v && low - up < 45 * v; n--) if (Cream(px[n * w + c])) up = n;
+                    // Its corners are round: its full width is in its middle.
+                    int middle = (up + low) / 2 * w, wide = r + (int)(6 * v); while (r < w - 1 && r < wide && Cream(px[middle + r + 1])) r++;
                     wide = l - (int)(6 * v); while (l > 0 && l > wide && Cream(px[middle + l - 1])) l--;
-                    v = (r - l + 1) / 166.0; c = (int)(r - 2.5 * v);
-                    while (up > 0 && y - up < 9 * v && Cream(px[(up - 1) * w + c])) up--;
-                    for (int n = low + 1; n < h && n - low <= 3 * v && low - up < 45 * v; n++) if (Cream(px[n * w + c])) low = n;       // the thin line at its lower edge is no cream
+                    v = (r - l + 1) / 166.0;
                     double high = (low - up + 1) / 33.0;
                     if (high > .85 * v && high < 1.15 * v && Box(l - 2 * v, r + 2 * v, up - v, Math.Max(high, v * .99), s)) return;
                 }
@@ -598,7 +607,10 @@ namespace Bosses
             for (int y = 0; y < size; y++) for (int x = 0; x < size; x++) top = Math.Max(top, Max(Px(ax + x, ay + y)));
             for (int y = 0; y < size; y++) for (int x = 0; x < size; x++) ink[y * size + x] = (float)Part((Max(Px(ax + x, ay + y)) - 42) / (top - 42.0));
             s.TicketKey = top < 120 ? '?' : letters.Read(ink, size, 0, 0, size, size, .12, .68, .025);
-            if (s.TicketKey == '?') s.TicketKey = signKey; else signKey = s.TicketKey;      // the same prompt has the same letter
+            // The same prompt has the same letter. While the camera moves one look can misread it: most votes count.
+            if (s.TicketKey != '?') votes[s.TicketKey]++;
+            int first = 0, sum = 0; char key = '?'; for (int i = 0; i < votes.Length; i++) { sum += votes[i]; if (votes[i] > first) { first = votes[i]; key = (char)i; } }
+            s.TicketKey = first >= 2 && first >= .6 * sum ? key : '?';
             // The line below turns gold from the left.
             int from = (int)(l + 8 * v + .5), to = (int)(r - 9 * v), last = from - 1;
             for (int x = from; x <= to; x++)
@@ -638,7 +650,7 @@ namespace Bosses
             string text = Say.Plain(string.Join(" ", Lines(m).Select(l => l.Text))).ToLowerInvariant();
             read = text;
             if (!Regex.IsMatch(text, "t[il1]c?k[ec]t|s[a-z]{2,5}on\\W+t[a-z ]{0,4}[kl][ec]t\\W*$|\\bb[uo]rn\\W.*\\bs[um]{2,4}on\\b")) return false;
-            Array.Copy(now, sign, now.Length); signed = true; ticketWait = ticketTry = 0; signKey = '?';
+            Array.Copy(now, sign, now.Length); ticketWait = ticketTry = 0; signed = true;
             return true;
         }
         string read = "";
@@ -792,7 +804,7 @@ namespace Bosses
         public Map Above(Pic game)
         {
             Take(game);
-            if (w < 200 || h < 200) return null;
+            if (w < 200 || h < 200 || !Gauge() && !Panel()) return null;      // a scene has flowers too
             // The large flower: the largest pink part of the picture, looked at in steps of four.
             int k = Math.Max(1, (int)(4 * u + .5)), sw = w / k, sh = h / k, n = sw * sh;
             if (kind.Length < n) kind = new byte[n];
