@@ -284,7 +284,7 @@ static class SightTest
             for (int n = 0; n < 101; n++) { s = sight.Look(p); if (n == 0) { first = t.Elapsed.TotalMilliseconds; t.Restart(); mine = Mine(); } }
             mine = (Mine() - mine) / 100;
             string name, grade, told = sight.Told; double each = t.Elapsed.TotalMilliseconds / 100; sight.Name(p, out name, out grade); Map m = sight.Above(p);
-            Console.WriteLine(Path.GetFileName(f) + ": " + Words(s) + "  \"" + name + "\" \"" + grade + "\"" + (m == null ? "" : "  from above " + m.Middle + " " + m.Gate) + "  " + F(first) + " then " + F(each) + " ms, own time " + F(mine) + "  " + told);
+            Console.WriteLine(Path.GetFileName(f) + ": " + Words(s) + "  \"" + name + "\" \"" + grade + "\"" + (m == null ? "" : "  from above " + m.Middle + " " + m.Gate) + "  " + F(first) + " then " + F(each) + " ms, own time " + F(mine) + "  " + told + " " + sight.Told);
         }
         return 0;
     }

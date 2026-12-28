@@ -836,6 +836,9 @@ namespace Bosses
             double r = 1.42 * size, full = most * k * k / (Math.PI * r * r);
             if (r < 60 * u || r > 330 * u || wide < .84 || wide > 1.19 || round < .9 || full < .5 || full > .95 || bx0 <= 1 || by0 <= 1 || bx1 >= sw - 2 || by1 >= sh - 2) return null;
             PointF middle = Heart((cx + .5) * k, (cy + .5) * k, r);
+            // Red-brown stones lie round it. A large petal that flies past has none.
+            int stone = 0; for (int i = 0; i < 2 * Turn; i++) { int c = Px(middle.X + (1.5 + .9 * (i / Turn)) * r * Cos[i % Turn], middle.Y + (1.5 + .9 * (i / Turn)) * r * Sin[i % Turn]); if (R(c) >= G(c) + 12 && R(c) >= B(c) + 8 && G(c) <= B(c) + 60) stone++; }
+            if (stone < .6 * 2 * Turn) return null;
             // The gate stands at the edge of the arena, 3.5 flowers away. From above it is only a thin red-orange line, but round it lie the
             // only olive-green rocks. The light of the day colours everything: the petals tell what white looks like in it.
             lg *= 1.3; lb *= 1.12;
@@ -851,8 +854,8 @@ namespace Bosses
             int at = 0, peak = 0, next = 0;
             for (int i = 0; i < Turn; i++) { int s = Rocks(i); if (s > peak) { peak = s; at = i; } }
             for (int i = 0; i < Turn; i++) if (Math.Min((i - at + Turn) % Turn, (at - i + Turn) % Turn) > 8) next = Math.Max(next, Rocks(i));
-            double share = peak * step * step / (r * r);
-            if (share < .55 || peak < 1.6 * next) return new Map { Middle = middle };       // the gate or its rocks are hidden, often behind the bars
+            double share = peak * step * step / (r * r); read = "rocks " + share.ToString("0.00") + " " + (next * step * step / (r * r)).ToString("0.00") + " at " + at * 5 + " stone " + stone;
+            if ((share < .55 || peak < 1.6 * next) && (share < .33 || peak < 3.5 * next)) return full >= .68 && full <= .9 && round >= .91 && wide <= 1.14 && wide >= .88 ? new Map { Middle = middle } : null;       // the gate or its rocks are hidden, often behind the bars
             double way = (at + .5) * 2 * Math.PI / Turn, sum = 0; int all = 0;
             for (int i = -4; i <= 4; i++) { int v = rocks[(at + i + Turn) % Turn]; sum += i * v; all += v; }
             way += sum / all * 2 * Math.PI / Turn;
