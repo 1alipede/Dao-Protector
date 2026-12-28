@@ -332,7 +332,7 @@ static class WindowTest
             if (args.Length > 2 && args[0] == "theme") { usual = true; ThemePictures(int.Parse(args[1]), int.Parse(args[2])); return bad + errors; }
             if (args.Length > 0 && args[0] == "dots") { WholeDots(); Console.WriteLine(good + " good, " + bad + " bad"); return bad; }
             if (args.Length > 0 && args[0] == "pictures") { foreach (int size in args.Length > 1 ? args.Skip(1).Select(int.Parse) : new[] { 100, 150, 200 }) Pictures(size); Console.WriteLine(good + " good, " + bad + " bad"); return bad + errors; }
-            SettingsSurvive(); Buttons(); Modes(); Badges(); Rows1(); Themes0(); Cultivate(); KeepAwake(); AutoPills(); PillChoices(); Unfolding(); BossMode(); BossWork(); BossTogether(); BossKeys(); BossSettings(); BossRows(); BossSmall(); BossNames(); BossCards(); BossPost(); InfoSigns(); SignsStay(); StatusCard(); HerbTimer(); PauseButton(); BoostLamps(); ClaimSwitch(); TotalsPage(); Together(); Left(); Alerts(); LinkRow(); Story(); Allowed(); HotKeys(); Rebind(); Macros(); Recorder(); Rounds(); OneAtATime(); LongWait(); StopKeys(); MacroKeys(); MacroSettings(); Settings0(); Performance(); About(); Middles(); SmallShape(); SmallWords(); SmallKeys(); SmallPlace(); SmallFade(); Transitions(); Shelf(); CheckView(); Notes(); Counts(); Hidden.Ghost = true; Minimized(); Parts(); StoryCost(); Cost(); MacroCost(); SmallCost(); PerformanceCost(); Hidden.Ghost = false; Closing(); Covered(); OnlyOne(); Sizes(); Controls();
+            SettingsSurvive(); Buttons(); Modes(); Badges(); Rows1(); Themes0(); Cultivate(); KeepAwake(); AutoPills(); PillChoices(); Unfolding(); BossMode(); BossWork(); BossTogether(); BossKeys(); BossGrade(); BossSettings(); BossRows(); BossSmall(); BossNames(); BossCards(); BossPost(); InfoSigns(); SignsStay(); StatusCard(); HerbTimer(); PauseButton(); BoostLamps(); ClaimSwitch(); TotalsPage(); Together(); Left(); Alerts(); LinkRow(); Story(); Allowed(); HotKeys(); Rebind(); Macros(); Recorder(); Rounds(); OneAtATime(); LongWait(); StopKeys(); MacroKeys(); MacroSettings(); Settings0(); Performance(); About(); Middles(); SmallShape(); SmallWords(); SmallKeys(); SmallPlace(); SmallFade(); Transitions(); Shelf(); CheckView(); Notes(); Counts(); Hidden.Ghost = true; Minimized(); Parts(); StoryCost(); Cost(); MacroCost(); SmallCost(); PerformanceCost(); Hidden.Ghost = false; Closing(); Covered(); OnlyOne(); Sizes(); Controls();
             Links(); Cards(); Sending(); Internet(); WholeDots(); PillsInWindow();
             foreach (int size in new[] { 100, 150, 200 }) Pictures(size);
         }
@@ -784,7 +784,7 @@ static class WindowTest
     static Hidden OpenBoss(string lines = "", float scale = 1) { File.WriteAllText(file, "mode boss\r\n" + lines); return Open(scale, file, new Echo().With("Farm Loop")); }
     /// <summary>A moment comes while the boss part is on.</summary>
     static void Look(Hidden a, BossStage stage, Action<BossStatus> more = null) { BossStatus s = Foe0(stage); if (more != null) more(s); a.B.See = s; a.After(.1); }
-    static string Wants(Hidden a) { BossWishes w = a.B.Wishes; return string.Join(" ", w.Skills.Select(k => k.ToString())) + (w.LockOn ? ", lock" : "") + (w.Tickets ? ", tickets " + w.Most : "") + (w.Cards ? ", card every " + w.CardEvery : ""); }
+    static string Wants(Hidden a) { BossWishes w = a.B.Wishes; return string.Join(" ", w.Skills.Select(k => k.ToString())) + (w.Difficulty == "" ? "" : ", " + w.Difficulty) + (w.LockOn ? ", lock" : "") + (w.Tickets ? ", tickets " + w.Most : "") + (w.Cards ? ", card every " + w.CardEvery : ""); }
 
     static void BossMode()
     {
@@ -792,7 +792,7 @@ static class WindowTest
         {
             a.modes[App.Fight].PerformClick(); Same(a.mode + " " + a.page, App.Fight + " " + App.Arena, "the fourth tab"); Same(new Settings(file).Mode, App.Fight, "is kept"); Is(a.reset.Visible && !a.check.Visible && !a.trial.Visible && !a.rec.Visible && !a.pause.Visible, "its own second button");
             Is(a.locks.Visible && a.burns.Visible && !a.skills[0].Visible, "the page Fight"); Is(a.locks.Checked && !a.burns.Checked && !a.most.Visible && a.most.Number == 5, "Lock On is on and no ticket is used at first"); Same(Wants(a), "E Q None None, lock", "the engine knows it");
-            Same(string.Join(" ", a.Infos.Where(i => i.Visible && i.Parent == a).Select(i => i.Title)), "", "no sign without its slider"); a.burns.Checked = true; Is(a.most.Visible && a.Infos.First(i => i.Of == a.most).Visible, "with tickets there is a limit"); Same(Wants(a), "E Q None None, lock, tickets 5", "at once"); Same(a.Facts()[2], "0 / 5", "how many");
+            Same(string.Join(" ", a.Infos.Where(i => i.Visible && i.Parent == a).Select(i => i.Title)), "Difficulty", "no sign without its slider"); a.burns.Checked = true; Is(a.most.Visible && a.Infos.First(i => i.Of == a.most).Visible, "with tickets there is a limit"); Same(Wants(a), "E Q None None, lock, tickets 5", "at once"); Same(a.Facts()[2], "0 / 5", "how many");
             a.most.Number = 11; Key(a.most, Keys.Right); Same(Wants(a), "E Q None None, lock, tickets 12", "another limit"); a.burns.Checked = false; Is(!a.most.Visible, "gone again"); a.locks.Checked = false; Same(Wants(a), "E Q None None", "without the lock"); Same(a.Facts()[2], "–", "no tickets, no number");
             a.tabs[App.Skills].PerformClick(); Is(a.skills.All(s => s.Visible) && !a.locks.Visible && a.reset.Visible, "the page Skills"); a.modes[App.Mimic].PerformClick(); Is(!a.skills[0].Visible && !a.reset.Visible && a.rec.Visible, "another mode"); a.modes[App.Fight].PerformClick(); Same(a.page, App.Skills, "the page is still open"); a.Close();
         }
@@ -867,6 +867,19 @@ static class WindowTest
         }
         using (Hidden a = Open(1, file)) { Same(a.KeysB(), "F5: None E R Numpad 4", "all of it survives"); Same(Wants(a), "None E R NumPad4, lock", "and the engine gets it"); a.Close(); }
         Hidden.Taken.Add(Keys.F10); using (Hidden a = OpenBoss()) { Is(a.Note.Contains("F10 is used by another program") && a.chips[4].Taken && a.start.Key == "", "a key that is taken: " + a.Note); a.Close(); } Hidden.Taken.Clear();
+    }
+
+    /// <summary>The difficulty: a chooser like the one of the macros.</summary>
+    static void BossGrade()
+    {
+        using (Hidden a = OpenBoss())
+        {
+            Same(a.grades.Text + "|" + a.B.Wishes.Difficulty + "|" + a.grades.AccessibleName, "As in the Game||Difficulty: As in the Game", "as in the game at first"); Is(a.grades.Visible && a.Tip(a.grades).Contains("gate of the arena") && !a.skills[0].Visible, "on the page Fight, with its words");
+            List<string> all = new List<string>(); for (int n = 0; n < BossWishes.Difficulties.Length; n++) { a.grades.Go(1); Same(a.B.Wishes.Difficulty, a.grades.Text, "the engine knows it at once"); all.Add(a.grades.Text); } Same(string.Join(" ", all), "Easy Normal Hard Extreme Nightmare Heaven-Defying", "all of them, in order"); a.grades.Go(1); Same(a.B.Wishes.Difficulty, "", "and around"); a.grades.Go(-1); Same(a.grades.Text, "Heaven-Defying", "backwards too"); Key(a.grades, Keys.Left); Same(a.grades.Text, "Nightmare", "with the arrow keys"); a.grades.PerformClick(); Same(a.grades.Text, "Heaven-Defying", "a click on the name goes on"); a.grades.Go(-1);
+            foreach (string s in BossWishes.Difficulties.Concat(new[] { "As in the Game" })) using (Graphics g = a.CreateGraphics()) using (Font f = Ink.Font(15)) Is(Ink.Wide(g, s, f, 0) <= 118, "fits between the arrows: " + s); a.Turn(App.Skills); Is(!a.grades.Visible, "only there"); Is(a.Note.Contains("gate"), "where to go: " + a.Note); a.Close();
+        }
+        using (Hidden a = Open(1, file)) { Same(Wants(a) + "|" + a.grades.Text, "E Q None None, Nightmare, lock|Nightmare", "it survives"); a.grades.Go(1); a.grades.Go(1); a.Close(); } Same(new Settings(file).Difficulty, "", "and so does the first choice");
+        foreach (string s in new[] { "boss difficulty", "boss difficulty ", "boss difficulty Impossible", "boss difficulty nightmare " }) { File.WriteAllText(file, s); Same(new Settings(file).Difficulty, "", "falls back: " + s); }
     }
 
     static void BossSettings()
@@ -1564,7 +1577,7 @@ static class WindowTest
         foreach (float k in new[] { 1f, 1.5f, 2f }) using (Hidden a = Open(k))
         {
             var pages = new[] { new { M = App.Cultivate, P = App.Watching, C = new Control[] { a.lamps, a.seconds, a.afk } }, new { M = App.Cultivate, P = App.Feeding, C = new Control[] { a.feed }.Concat(a.wishes).ToArray() }, new { M = App.Cultivate, P = App.Messages, C = new Control[] { a.claim, a.herbs, a.stats } }, new { M = App.Cultivate, P = App.Sums, C = new Control[] { a.daily } }, new { M = App.Cultivate, P = App.Discord, C = new Control[] { a.link, a.ping, a.alerts } },
-                new { M = App.Refine, P = App.Play, C = new Control[] { a.game, a.repeat } }, new { M = App.Refine, P = App.Discord, C = new Control[] { a.link, a.ping, a.alerts, a.cards } }, new { M = App.Mimic, P = App.Replay, C = new Control[] { a.rounds, a.speed } }, new { M = App.Fight, P = App.Arena, C = new Control[] { a.locks, a.burns, a.most } }, new { M = App.Fight, P = App.Skills, C = a.skills.Cast<Control>().ToArray() }, new { M = App.Fight, P = App.Discord, C = new Control[] { a.link, a.trophies, a.every } }, new { M = App.Mimic, P = -1, C = new Control[] { a.calm, a.themes, a.minutes, a.often, a.pauseFor, a.chips[0], a.chips[1], a.record, a.chips[2], a.chips[3], a.chips[4] } } }; a.burns.Checked = true;
+                new { M = App.Refine, P = App.Play, C = new Control[] { a.game, a.repeat } }, new { M = App.Refine, P = App.Discord, C = new Control[] { a.link, a.ping, a.alerts, a.cards } }, new { M = App.Mimic, P = App.Replay, C = new Control[] { a.rounds, a.speed } }, new { M = App.Fight, P = App.Arena, C = new Control[] { a.grades, a.locks, a.burns, a.most } }, new { M = App.Fight, P = App.Skills, C = a.skills.Cast<Control>().ToArray() }, new { M = App.Fight, P = App.Discord, C = new Control[] { a.link, a.trophies, a.every } }, new { M = App.Mimic, P = -1, C = new Control[] { a.calm, a.themes, a.minutes, a.often, a.pauseFor, a.chips[0], a.chips[1], a.record, a.chips[2], a.chips[3], a.chips[4] } } }; a.burns.Checked = true;
             foreach (var p in pages)
             {
                 a.Go(p.M); if (p.P < 0) a.gear.PerformClick(); else a.Turn(p.P); Info[] all = a.Infos.Where(i => i.Visible).ToArray(); Same(string.Join(" ", all.Select(i => Array.IndexOf(p.C, i.Of)).OrderBy(n => n)), string.Join(" ", Enumerable.Range(0, p.C.Length)), "one for each function, and no other, on page " + p.P + " of " + p.M);
@@ -1598,7 +1611,7 @@ static class WindowTest
             Func<Hidden, string> has = a => string.Join(", ", a.Infos.Where(i => i.Parent == a && i.Visible).Select(i => i.Title));
             const string Rows = "Performance Mode, Theme, Alchemy, Check View, Record Macro, Play Macro, Boss, Anti AFK Clicks Every, Status Card Every, Pause For, Log";
             foreach (string mode in new[] { "cultivation", "alchemy", "macro", "boss" }) foreach (bool small in new[] { false, true })
-                using (Hidden a = OpenWatch(1, "mode " + mode + (small ? "\r\nsmall on" : ""))) { Same(has(a), small || mode == "alchemy" || mode == "boss" ? "" : mode == "macro" ? "Repeat, Speed" : "Alert After", "just opened, " + mode + (small ? ", small" : "")); a.Close(); }
+                using (Hidden a = OpenWatch(1, "mode " + mode + (small ? "\r\nsmall on" : ""))) { Same(has(a), small || mode == "alchemy" ? "" : mode == "boss" ? "Difficulty" : mode == "macro" ? "Repeat, Speed" : "Alert After", "just opened, " + mode + (small ? ", small" : "")); a.Close(); }
             foreach (float k in new[] { 1f, 1.5f }) using (Hidden a = OpenWatch(k))
             {
                 // Windows draws the window and the picture over it, but nobody sees them.
@@ -2264,7 +2277,7 @@ static class WindowTest
         of("boss-check", a => fight(a, BossStage.Check, s => { s.Key = 'F'; s.Far = .6; s.Text = "Skill check: press F."; })); of("boss-mash", a => fight(a, BossStage.Check, s => { s.Key = 'E'; s.Mash = true; s.Far = .55; s.Text = "Skill check: press E many times."; }));
         of("boss-summon", a => fight(a, BossStage.Summon, s => { s.Health = -1; s.Locked = false; s.Name = s.Grade = ""; s.Text = "Burning a Boss Summon Ticket."; })); of("boss-won", a => fight(a, BossStage.Won, s => { s.Health = -1; s.Locked = false; s.Kills = 2; s.Last = TimeSpan.FromSeconds(104); s.Text = "Han Bi-Ryeong is defeated."; }));
         of("boss-stopped", a => { fight(a, BossStage.Look, null); a.After(.1); a.B.StopItself("No Boss Summon Tickets are left."); });
-        of("boss-skills", a => { fight(a, BossStage.Fight, null); a.Turn(App.Skills); }); of("boss-discord", a => { a.link.Text = Link1; fight(a, BossStage.Won, s => { s.Health = -1; s.Kills = 5; s.Last = TimeSpan.FromSeconds(104); s.Text = "Han Bi-Ryeong is defeated."; }); a.Turn(App.Discord); }); of("boss-no-link", a => { a.Go(App.Fight); a.Turn(App.Discord); a.every.Number = 50; }); of("boss-done", a => { fight(a, BossStage.Look, null); a.After(.1); a.B.See.Tickets = 5; a.B.StopItself("Done: 5 tickets used."); }); of("boss-key", a => { a.Go(App.Fight); a.Turn(App.Skills); a.skills[2].PerformClick(); });
+        of("boss-skills", a => { fight(a, BossStage.Fight, null); a.Turn(App.Skills); }); of("boss-discord", a => { a.link.Text = Link1; fight(a, BossStage.Won, s => { s.Health = -1; s.Kills = 5; s.Last = TimeSpan.FromSeconds(104); s.Text = "Han Bi-Ryeong is defeated."; }); a.Turn(App.Discord); }); of("boss-hard", a => { a.Go(App.Fight); a.burns.Checked = true; a.most.Number = 50; a.grades.Go(-1); }); of("boss-no-link", a => { a.Go(App.Fight); a.Turn(App.Discord); a.every.Number = 50; }); of("boss-done", a => { fight(a, BossStage.Look, null); a.After(.1); a.B.See.Tickets = 5; a.B.StopItself("Done: 5 tickets used."); }); of("boss-key", a => { a.Go(App.Fight); a.Turn(App.Skills); a.skills[2].PerformClick(); });
         of("settings", a => { a.Go(App.Cultivate); a.Gear(true); });
         of("small-boss", a => { fight(a, BossStage.Fight, null); a.Shrink(true); }); of("small-watch", a => { train(a, body); a.Shrink(true); }); of("small-qi", a => { train(a, qi); a.Shrink(true); for (int i = 0; i < 900; i++) a.After(.033); }); of("small-ring", a => { Play(a); Status s = Some(Step.Ring); s.Closing = .4; a.P.See = s; a.Shrink(true); }); of("small-macro", a => { a.M.With("Farm Loop"); a.Go(App.Mimic); a.start.PerformClick(); a.M.See = Turn(3, 10, 9000); a.Shrink(true); }); of("small-idle", a => { a.Go(App.Cultivate); a.Shrink(true); });
     }

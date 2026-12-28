@@ -87,8 +87,8 @@ public partial class App
             i.K = k; if (i.Parent != this) { i.Place(); continue; }
             int row = Array.IndexOf(lines, i.Of); Slider s = i.Of as Slider;
             if (row >= 0) i.Bounds = Area(22 + (int)(Ink.Wide(g, RowNames[row], name, 0) / k) + 5, Rows[row] - 10, 20, 20);
-            else if (s == every) i.Bounds = Area(26 + Ink.Wide(g, i.Title, name, 0) / k, 624 + D, 20, 18);
-            else if (s == most || skills.Contains(i.Of)) i.Bounds = Area(i.Of.Left / k + 4 + Ink.Wide(g, i.Title, name, 0) / k, i.Of.Top / k - 20, 20, 18);
+            else if (s == every || s == most || i.Of == grades) i.Bounds = Area(26 + Ink.Wide(g, i.Title, name, 0) / k, (i.Of.Top + i.Of.Height / 2) / k - 9, 20, 18);
+            else if (skills.Contains(i.Of)) i.Bounds = Area(i.Of.Left / k + 4 + Ink.Wide(g, i.Title, name, 0) / k, i.Of.Top / k - 20, 20, 18);
             else if (s != null) i.Bounds = Area(s.Left / k + 4 + Ink.Wide(g, i.Title, name, 0) / k, (s == seconds ? 556 : 588) + D, 20, 18);
             else i.Bounds = Area(34 + Ink.Wide(g, i.Title, small, 0) / k, (i.Of == link ? 541 : 583) + D, 20, 20);
         }

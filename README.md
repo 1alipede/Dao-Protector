@@ -391,8 +391,9 @@ A macro repeats what you did in Roblox: the same keys and clicks, with the same 
 
 ## Boss
 
-Go to the boss in the game, choose **Boss** at the top of the app and press **F10** or **Start**. The large word shows how much life the boss has, and during a skill check the key. Press **F10** again to stop.
+Go to the gate of a boss in the game, choose **Boss** at the top of the app and press **F10** or **Start**. The large word shows how much life the boss has, and during a skill check the key. Press **F10** again to stop.
 
+- **Difficulty** is chosen at the gate, before the app goes in. The game keeps it, also for tickets. Inside of the arena it cannot be changed. **As in the Game** leaves it alone.
 - **Lock On** clicks the middle mouse button whenever the boss is not locked. Turn it off if you want to turn the camera yourself.
 - **Use Tickets** burns a Boss Summon Ticket when there is no boss. It uses up your real tickets, but after each Start no more than **Tickets at Most**. Without it, the app waits until a boss is there.
 - **Skills** holds up to four keys that are pressed again and again during a fight, at first **E** and **Q**. Click one, then press a letter or a number. **Backspace** leaves its place empty. W, A, S, D, Space and F cannot be chosen, because the game needs them.

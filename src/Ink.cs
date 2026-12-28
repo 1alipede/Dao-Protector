@@ -738,7 +738,7 @@ class LogView : Control
     }
 }
 
-/// <summary>The chosen macro. The two arrows go to the next one, and a click on the name shows all of them. Always 36 high, times the scale.</summary>
+/// <summary>The chosen macro, or the difficulty of the boss. The two arrows go to the next one, and what a click on the name does is up to the window. Always 36 high, times the scale.</summary>
 class Picker : GlowButton
 {
     string about = "";
@@ -749,11 +749,13 @@ class Picker : GlowButton
     /// <summary>What is below the mouse: -1 and 1 the arrows, 0 the name.</summary>
     int part;
 
+    /// <summary>What is chosen, for a screen reader.</summary>
+    public string What = "Macro";
     /// <summary>`about`: how long it is, for a screen reader, or "" while there is no macro.</summary>
     public void Set(string name, string about, bool more)
     {
         if (Text == name && this.about == about && More == more) return;
-        Text = name; this.about = about; More = more; AccessibleName = about == "" ? name : "Macro: " + name + ", " + about;
+        Text = name; this.about = about; More = more; AccessibleName = What != "Macro" ? What + ": " + name : about == "" ? name : "Macro: " + name + ", " + about;
         Invalidate();
     }
     public void Go(int way) { if (More && Enabled && Moved != null) Moved(way); }
@@ -777,7 +779,7 @@ class Picker : GlowButton
             using (Pen p = new Pen(!Enabled ? Ink.Line : on && part == way ? Ink.Text : Ink.Dim, 1.6f * k) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round })
             { float x = way < 0 ? 17 * k : Width - 17 * k; g.DrawLines(p, new[] { new PointF(x - way * 2.5f * k, y - 5.5f * k), new PointF(x + way * 2.5f * k, y), new PointF(x - way * 2.5f * k, y + 5.5f * k) }); }
         // In the middle, or from the left with dots at its end when it is too long.
-        float left = (More ? 36 : 14) * k, room = Width - 2 * left; Color c = about == "" ? Ink.Dim : Ink.Text;
+        float left = (More ? 36 : 14) * k, room = Width - 2 * left; Color c = about == "" && What == "Macro" ? Ink.Dim : Ink.Text;
         using (Font f = Ink.Font(15 * k)) if (Ink.Wide(g, Text, f, 0) <= room) Ink.Spaced(g, Text, f, c, Width / 2f, Ink.Middle(f, y), 0, .5f); else Ink.Dots(g, Text, 15 * k, false, c, new RectangleF(left, y - 12 * k, room, 24 * k));
     }
 }

@@ -103,13 +103,15 @@ public class Settings
     /// <summary>What the user wants of the boss part: its skills, or None for an empty place, the lock, and how many tickets it may burn after each start.</summary>
     public readonly Keys[] Skills = { Keys.E, Keys.Q, Keys.None, Keys.None };
     public bool LockOn = true, Tickets; public int Most = 5;
+    /// <summary>One of BossWishes.Difficulties, or "" for what is chosen in the game.</summary>
+    public string Difficulty = "";
     /// <summary>A card in Discord after so many bosses, with the pity.</summary>
     public bool BossCards = true; public int CardEvery = 5;
     public const int MostTickets = 50, MostEvery = 50;
     /// <summary>The hotkeys: Start / Stop and Check View of alchemy, then Record and Play of the macros, then Start / Stop of the boss.</summary>
     public readonly Keys[] Hot = { Keys.F6, Keys.F7, Keys.F8, Keys.F9, Keys.F10 };
     static readonly string[] Lines = { "start key ", "check key ", "record key ", "play key ", "boss key " }, ModeLines = { "mode cultivation", "mode alchemy", "mode macro", "mode boss" };
-    const string MacroLine = "macro name ", RoundsLine = "macro rounds ", SpeedLine = "macro speed ", LinkLine = "discord link ", PingLine = "discord id ", SecondsLine = "alert after ", MinutesLine = "click every ", StatsLine = "status card ", OftenLine = StatsLine + "every ", PillsLine = "auto pills ", HerbsLine = "herb timer ", RewardsLine = "claim rewards ", BreakLine = "pause for ", DailyLine = "daily card ", ThemeLine = "theme ", SkillsLine = "boss skills ", TicketsLine = "boss tickets ", MostLine = TicketsLine + "at most ", BossCardsLine = "boss cards ", EveryLine = BossCardsLine + "every ";
+    const string MacroLine = "macro name ", RoundsLine = "macro rounds ", SpeedLine = "macro speed ", LinkLine = "discord link ", PingLine = "discord id ", SecondsLine = "alert after ", MinutesLine = "click every ", StatsLine = "status card ", OftenLine = StatsLine + "every ", PillsLine = "auto pills ", HerbsLine = "herb timer ", RewardsLine = "claim rewards ", BreakLine = "pause for ", DailyLine = "daily card ", ThemeLine = "theme ", SkillsLine = "boss skills ", TicketsLine = "boss tickets ", MostLine = TicketsLine + "at most ", BossCardsLine = "boss cards ", EveryLine = BossCardsLine + "every ", DifficultyLine = "boss difficulty ";
     readonly string file;
     public Settings(string file)
     {
@@ -122,7 +124,7 @@ public class Settings
             for (int n = 0; n < 4; n++) { Wishes[n] = l.Contains(WishLines[n] + "on"); Needs[n] = !l.Contains(NeedLines[n] + "off"); }
             Pills = l.Contains(PillsLine + "on"); Herbs = l.Contains(HerbsLine + "on"); Rewards = l.Contains(RewardsLine + "on"); Daily = l.Contains(DailyLine + "on"); Break = Number(l, BreakLine, Cultivation.Pause.Least, Cultivation.Pause.Most, Break); Stats = l.Contains(StatsLine + "on"); Often = Number(l, OftenLine, Cultivation.Report.Least, Cultivation.Report.Most, Often) / OftenStep * OftenStep;
             Rounds = Number(l, RoundsLine, 0, MostRounds, Rounds); Speed = Number(l, SpeedLine, LeastSpeed, MostSpeed, Speed); Macro = (l.FirstOrDefault(s => s.StartsWith(MacroLine)) ?? MacroLine).Substring(MacroLine.Length);
-            LockOn = !l.Contains("boss lock off"); Tickets = l.Contains(TicketsLine + "on"); Most = Number(l, MostLine, 1, MostTickets, Most); BossCards = !l.Contains(BossCardsLine + "off"); CardEvery = Number(l, EveryLine, 1, MostEvery, CardEvery);
+            LockOn = !l.Contains("boss lock off"); Tickets = l.Contains(TicketsLine + "on"); Most = Number(l, MostLine, 1, MostTickets, Most); Difficulty = BossWishes.Difficulties.FirstOrDefault(d => l.Contains(DifficultyLine + d)) ?? ""; BossCards = !l.Contains(BossCardsLine + "off"); CardEvery = Number(l, EveryLine, 1, MostEvery, CardEvery);
             string id = l.FirstOrDefault(s => s.StartsWith(PingLine)); if (id != null && IsId(id.Substring(PingLine.Length))) Ping = id.Substring(PingLine.Length);
             for (int n = 0; n < Hot.Length; n++)
             {
@@ -156,6 +158,7 @@ public class Settings
             ModeLines[Mode], SecondsLine + Seconds, Afk ? "afk on" : "afk off", MinutesLine + Minutes, PillsLine + (Pills ? "on" : "off"), HerbsLine + (Herbs ? "on" : "off"), RewardsLine + (Rewards ? "on" : "off"), BreakLine + Break, DailyLine + (Daily ? "on" : "off"), Repeat ? "repeat on" : "repeat off", Lines[0] + Hot[0], Lines[1] + Hot[1], Lines[2] + Hot[2], Lines[3] + Hot[3], Lines[4] + Hot[4], SkillsLine + string.Join(", ", Skills), LockOn ? "boss lock on" : "boss lock off", TicketsLine + (Tickets ? "on" : "off"), MostLine + Most, BossCardsLine + (BossCards ? "on" : "off"), EveryLine + CardEvery, RoundsLine + Rounds, SpeedLine + Speed,
             OnTop ? "top on" : "top off", Alerts ? "alerts on" : "alerts off", Cards ? "cards on" : "cards off", StatsLine + (Stats ? "on" : "off"), OftenLine + Often, Log ? "log on" : "log off", Performance ? "performance on" : "performance off", Small ? "small on" : "small off", ThemeLine + Ink.Themes[Theme].ToLowerInvariant() };
         for (int n = 0; n < 4; n++) l.Add(WishLines[n] + (Wishes[n] ? "on" : "off")); for (int n = 0; n < 4; n++) l.Add(NeedLines[n] + (Needs[n] ? "on" : "off"));
+        if (Difficulty != "") l.Add(DifficultyLine + Difficulty);
         if (Macro != "") l.Add(MacroLine + Macro);
         if (Ping != "") l.Add(PingLine + Ping);
         if (Link != "") l.Add(LinkLine + Convert.ToBase64String(ProtectedData.Protect(Encoding.UTF8.GetBytes(Link), null, DataProtectionScope.CurrentUser)));
@@ -419,7 +422,7 @@ public partial class App : Form, ILively, IGround
     {
         this.sender = sender ?? Webhook.Send; courier = new Courier(this.sender); herald = new Courier(this.sender);
         pages = new[] { new Control[] { game, repeat }, new Control[0], new Control[] { link, change, ping, alerts, cards, trophies, every }, new Control[] { lamps, seconds, afk }, new Control[] { story, copy },
-            new Control[] { picker, rounds, speed }, new Control[] { shelf, rename, remove }, new Control[] { claim, herbs, stats }, new Control[] { feed }.Concat(wishes).Concat(needs).ToArray(), new Control[] { week, daily }, new Control[] { locks, burns, most }, skills };
+            new Control[] { picker, rounds, speed }, new Control[] { shelf, rename, remove }, new Control[] { claim, herbs, stats }, new Control[] { feed }.Concat(wishes).Concat(needs).ToArray(), new Control[] { week, daily }, new Control[] { grades, locks, burns, most }, skills };
         rows = new Control[] { back, calm, themes, record, minutes, often, pauseFor, chips[0], chips[1], chips[2], chips[3], chips[4], web, maker };
         this.player = player; this.watcher = watcher; this.macro = macro; this.boss = boss;
         settings = new Settings(file ?? Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "settings.txt"));
@@ -571,7 +574,7 @@ public partial class App : Form, ILively, IGround
     {
         BackColor = Ink.Back; foreach (Control c in Controls) Dress(c); foreach (TextBox b in new[] { link, ping, title }) { b.BackColor = Ink.Paper; b.ForeColor = Ink.Text; } change.BackColor = Ink.Paper;
         for (int n = 0; n < modes.Length; n++) modes[n].Glow = Ink.Own(n); check.Glow = record.Glow = chips[0].Glow = chips[1].Glow = copy.Glow = Ink.Jade; calm.Glow = Ink.Mix(Ink.Dim, Ink.Text, .5);
-        minutes.Glow = often.Glow = pauseFor.Glow = Ink.Cult; foreach (GlowButton b in skills) b.Glow = Ink.Foe; reset.Glow = chips[4].Glow = locks.Glow = burns.Glow = most.Glow = trophies.Glow = every.Glow = Ink.Foe; rec.Glow = chips[2].Glow = chips[3].Glow = rounds.Glow = speed.Glow = picker.Glow = rename.Glow = remove.Glow = shelf.Glow = Ink.Violet;
+        minutes.Glow = often.Glow = pauseFor.Glow = Ink.Cult; foreach (GlowButton b in skills) b.Glow = Ink.Foe; grades.Glow = reset.Glow = chips[4].Glow = locks.Glow = burns.Glow = most.Glow = trophies.Glow = every.Glow = Ink.Foe; rec.Glow = chips[2].Glow = chips[3].Glow = rounds.Glow = speed.Glow = picker.Glow = rename.Glow = remove.Glow = shelf.Glow = Ink.Violet;
         web.Glow = Ink.Mix(Ink.Dim, Ink.Text, .7); maker.Glow = Color.FromArgb(139, 148, 236); foreach (Entry l in story.Lines) l.Rows = null;
     }
     static void Dress(Control c) { c.BackColor = Ink.Back; c.ForeColor = Ink.Text; foreach (Control i in c.Controls) Dress(i); }
@@ -1257,7 +1260,7 @@ public partial class App : Form, ILively, IGround
             string[] facts = Facts();
             New(1, Note + noteBad, NoteArea);
             for (int n = 0; n < 3; n++) New(3 + n, mode + facts[n] + (n == 2 && on), FactArea(n));
-            New(6, mode + " " + page + field + accent + discord + bad + Made.Length + (page == Replay ? rounds.Said + speed.Said + idle : page == Watching ? seconds.Said + on : page == Arena ? most.Said + settings.Tickets : ""), PageArea);
+            New(6, mode + " " + page + field + accent + discord + bad + Made.Length + (page == Replay ? rounds.Said + speed.Said + idle : page == Watching ? seconds.Said + on : page == Arena ? "" + settings.Tickets : ""), PageArea);
             if (page == Logbook && story.Old) story.Invalidate();
         }
         // What stopped by itself waits for the user, maybe for hours, so nothing moves then. The clock of Windows ticks in steps of 16, and 30 fits into two of them.

@@ -25,7 +25,11 @@ public partial class App
 
     /// <summary>The page Fight, and the four keys of the page Skills.</summary>
     internal readonly Toggle locks = new Toggle { Text = "Lock On", AccessibleName = "Lock On: keeps the camera on the boss" }, burns = new Toggle { Text = "Use Tickets", AccessibleName = "Use Tickets: burns Boss Summon Tickets to call the boss" };
-    internal readonly Slider most = new Slider(1, Settings.MostTickets, 1, "") { AccessibleName = "Tickets at Most: how many are burnt after each start", Words = n => n == 1 ? "1 Ticket" : n + " Tickets" };
+    internal readonly Slider most = new Slider(1, Settings.MostTickets, 1, "") { AccessibleName = "Tickets at Most: how many are burnt after each start", Words = n => n == 1 ? "1 Ticket" : n + " Tickets", Beside = 88 };
+    /// <summary>The difficulty that is chosen at the gate. The first choice leaves it as it is in the game.</summary>
+    internal readonly Picker grades = new Picker { What = "Difficulty" };
+    static readonly string[] Grades0 = new[] { "" }.Concat(BossWishes.Difficulties).ToArray();
+    void ShowGrade() { grades.Set(settings.Difficulty == "" ? "As in the Game" : settings.Difficulty, "", true); }
     internal readonly KeyChip[] skills = { new KeyChip(), new KeyChip(), new KeyChip(), new KeyChip() };
     /// <summary>The page Discord: the cards about the bosses, and after how many of them one goes out.</summary>
     internal readonly Toggle trophies = new Toggle { Text = "Boss Cards", AccessibleName = "Boss Cards to Discord, with the bosses, the tickets and the pity" };
@@ -42,6 +46,7 @@ public partial class App
 
     void ExplainBoss()
     {
+        Explain(grades, "Difficulty", "Chosen at the gate of the arena, before the app goes in. The game keeps it, also for tickets.\nInside of the arena it cannot be changed.");
         Explain(locks, locks.Text, "Keeps the camera on the boss: it clicks the middle mouse button whenever the boss is not locked.\nTurn it off if you want to turn the camera yourself.");
         Explain(burns, burns.Text, "Burns a Boss Summon Ticket when there is no boss, so that the next fight begins by itself.\nIt uses up your real tickets, but never more than you allow below.\nWithout it, the app waits until a boss is there.");
         Explain(most, "Tickets at Most", "After each Start it burns no more tickets than this.");
@@ -53,6 +58,8 @@ public partial class App
     void HearBoss0()
     {
         reset.Click += (s, e) => { boss.ClearCounts(); Tick(); };
+        ShowGrade(); grades.Click += (s, e) => grades.Go(1);
+        grades.Moved += way => { int n = Array.IndexOf(Grades0, settings.Difficulty); settings.Difficulty = Grades0[(n + way + Grades0.Length) % Grades0.Length]; ShowGrade(); Want(); Save(); Tick(); };
         locks.CheckedChanged += (s, e) => { settings.LockOn = locks.Checked; Want(); Save(); Tick(); };
         // The number comes and goes with its switch.
         burns.CheckedChanged += (s, e) => { settings.Tickets = burns.Checked; Want(); Save(); if (page == Arena && !Setup && !Mini) Blend(() => { ShowPage(); Tick(); }); else Tick(); };
@@ -66,16 +73,16 @@ public partial class App
         }
     }
     /// <summary>The fighter gets a new object each time, because it reads it from its own thread.</summary>
-    void Want() { boss.Wishes = new BossWishes { Skills = settings.Skills.ToArray(), LockOn = settings.LockOn, Tickets = settings.Tickets, Most = settings.Most, Cards = BossGoal != "", CardEvery = settings.CardEvery }; }
+    void Want() { boss.Wishes = new BossWishes { Skills = settings.Skills.ToArray(), Difficulty = settings.Difficulty, LockOn = settings.LockOn, Tickets = settings.Tickets, Most = settings.Most, Cards = BossGoal != "", CardEvery = settings.CardEvery }; }
 
     void LayBoss()
     {
-        locks.Bounds = Area(22, 530 + D, 396, 34); burns.Bounds = Area(22, 572 + D, 396, 34); most.Bounds = Area(22, 634 + D, 396, 36); trophies.Bounds = Area(22, 577 + D, 396, 34); every.Bounds = Area(228, 615 + D, 190, 36);
+        grades.Bounds = Area(228, 527 + D, 190, 36); locks.Bounds = Area(22, 565 + D, 396, 34); burns.Bounds = Area(22, 601 + D, 396, 34); most.Bounds = Area(228, 636 + D, 190, 36); trophies.Bounds = Area(22, 577 + D, 396, 34); every.Bounds = Area(228, 615 + D, 190, 36);
         for (int n = 0; n < skills.Length; n++) skills[n].Bounds = Area(n % 2 == 0 ? 22 : 228, 554 + 70 * (n / 2) + D, 190, 36);
     }
     void BossPage(Graphics g)
     {
-        if (page == Arena && settings.Tickets) Above(g, most, "Tickets at Most", 22, 396, 617 + D);
+        if (page == Arena) using (Font f = Ink.Font(14)) { Ink.Spaced(g, "Difficulty", f, Ink.Text, 22, Ink.Middle(f, 545 + D), 0, 0); if (settings.Tickets) Ink.Spaced(g, "Tickets at Most", f, Ink.Text, 22, Ink.Middle(f, 654 + D), 0, 0); }
         if (page == Skills) for (int n = 0; n < skills.Length; n++) using (Font f = Ink.Font(14)) Ink.Spaced(g, "Skill " + (n + 1), f, Ink.Text, n % 2 == 0 ? 22 : 228, Ink.Middle(f, 543 + 70 * (n / 2) + D), 0, 0);
     }
 
@@ -151,7 +158,7 @@ public partial class App
         {
             if (Downed) { Say("STOPPED", "BY ITSELF", s.StoppedWhy); noteBad = true; }
             else if (Ready) Say("DONE", foe.Tickets + (foe.Tickets == 1 ? " TICKET" : " TICKETS") + " USED", "Start calls the next bosses.");
-            else { Say("IDLE", "", bossSaid != "" ? bossSaid : "Go to the boss in the game, then press Start."); noteBad = bossSaid.StartsWith("Something"); if (bossSaid == "") TakenNote(4); }
+            else { Say("IDLE", "", bossSaid != "" ? bossSaid : "Go to the gate of a boss, then press Start."); noteBad = bossSaid.StartsWith("Something"); if (bossSaid == "") TakenNote(4); }
         }
         else if (!s.On) Say("LOOKING", "FOR THE GAME", "Looking for the game...");
         else if (!s.GameInFront) { Say("WAITING", "FOR THE GAME", "Roblox is not in front. Click on it to go on."); noteBad = true; }
