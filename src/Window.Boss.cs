@@ -16,6 +16,8 @@ public partial class App
     /// <summary>When a skill check was played or the boss was defeated last.</summary>
     double struckAt = -99;
     int strikes;
+    /// <summary>The tickets that were burnt before this boss. The next one counts already while it is called, and still while the boss is on its way.</summary>
+    int before0;
     /// <summary>How much life the boss has. It follows softly, and stays while the game hides the bar. -1: nobody knows.</summary>
     double blood = -1;
 
@@ -110,7 +112,7 @@ public partial class App
     /// <summary>It stopped by itself, and the user has not been told anything else since then.</summary>
     bool Downed { get { return !boss.On && foe.StoppedWhy != "" && bossSaid == "" && !Ready; } }
     /// <summary>It stopped because all tickets that it may use are gone. That is no trouble.</summary>
-    bool Ready { get { return !boss.On && foe.StoppedWhy.StartsWith("Done") && bossSaid == ""; } }
+    bool Ready { get { return !boss.On && foe.Finished && bossSaid == ""; } }
 
     void BossStop() { if (boss.On) EndBoss("Stopped."); else BeginBoss(); }
     void EndBoss(string why) { Quiet(); boss.On = fought = false; bossSaid = why; Put("Boss", why); Tick(); }
@@ -122,7 +124,7 @@ public partial class App
         if (m != MacroMode.Idle) { Aside("A macro is " + (m == MacroMode.Playing ? "playing" : "being recorded") + ". " + Then); Tick(); return; }
         if (player.On) { Aside("Alchemy is running. " + Then); Tick(); return; }
         if (player.LookOnly) End();
-        bossSaid = ""; blood = -1; struckAt = -99; arena.Forget(); boss.On = true; foe = boss.Now; trip = new BossRun(); fights0 = TimeSpan.Zero; timed = 0; reported = foe.Reports; slain = foe.Kills; played = foe.Checks; strikes = foe.Kills + foe.Checks; fought = true; Put("Boss", "Started."); Tick();
+        bossSaid = ""; before0 = 0; blood = -1; struckAt = -99; arena.Forget(); boss.On = true; foe = boss.Now; trip = new BossRun(); fights0 = TimeSpan.Zero; timed = 0; reported = foe.Reports; slain = foe.Kills; played = foe.Checks; strikes = foe.Kills + foe.Checks; fought = true; Put("Boss", "Started."); Tick();
     }
 
     /// <summary>Takes in the newest moment of the fight.</summary>
@@ -131,6 +133,7 @@ public partial class App
         foe = boss.Now; int now = foe.Kills + foe.Checks; if (now > strikes) struckAt = t; strikes = now; Tally();
         if (fought && !boss.On && foe.StoppedWhy != "") { fought = false; Put("Boss", (Ready ? "" : "Stopped by itself. ") + foe.StoppedWhy); }
         Spare(Enders); bool fights = boss.On && (foe.Stage == BossStage.Fight || foe.Stage == BossStage.Check || foe.Stage == BossStage.Scene);
+        if (boss.On && (foe.Stage == BossStage.Fight || foe.Stage == BossStage.Check || foe.Stage == BossStage.Won)) before0 = foe.Tickets;
         if (!fights) blood = boss.On && foe.Stage == BossStage.Won ? 0 : -1;
         else if (foe.Health >= 0) blood = Still || blood < 0 || foe.Health > blood ? foe.Health : blood + (foe.Health - blood) * (1 - Math.Exp(-9 * past));
     }
@@ -142,8 +145,8 @@ public partial class App
         for (int n = slain; n < foe.Kills; n++) trip.Beat(foe.Name, foe.Grade);
         if (foe.Kills > slain && foe.Last > TimeSpan.Zero) { fights0 += foe.Last; timed++; trip.Fight = TimeSpan.FromTicks(fights0.Ticks / timed); }
         trip.Checks += Math.Max(0, foe.Checks - played); slain = foe.Kills; played = foe.Checks; bool due = foe.Reports > reported; reported = foe.Reports; if (!due || BossGoal == "") return;
-        trip.Tickets = settings.Tickets || foe.Tickets > 0 ? foe.Tickets : -1; trip.Ran = foe.Runs; trip.Pity = foe.Pity ?? new Pity[0];
-        herald.Begin(); herald.Update(BossCard.Body(trip, !boss.On, foe.StoppedWhy.StartsWith("Done") ? "" : foe.StoppedWhy), true);
+        trip.Tickets = settings.Tickets || foe.Tickets > 0 ? foe.Tickets : -1; trip.Ran = foe.Runs; trip.Pity = foe.Pity ?? new Pity[0]; trip.PityRead = foe.PityRead;
+        herald.Begin(); herald.Update(BossCard.Body(trip, !boss.On, foe.Finished ? "" : foe.StoppedWhy), true);
     }
 
     /// <summary>"Han Bi-Ryeong, the Dawn Sky" is long, and its first part is enough.</summary>
@@ -163,9 +166,9 @@ public partial class App
         else if (!s.On) Say("LOOKING", "FOR THE GAME", "Looking for the game...");
         else if (!s.GameInFront) { Say("WAITING", "FOR THE GAME", "Roblox is not in front. Click on it to go on."); noteBad = true; }
         else if (s.Stage == BossStage.Walk) Say("WALKING", "TO THE TICKET", s.Text);
-        else if (s.Stage == BossStage.Summon) Say("CALLING", "TICKET " + Math.Min(s.Tickets + 1, boss.Wishes.Most) + " OF " + boss.Wishes.Most, s.Text);
+        else if (s.Stage == BossStage.Summon) Say("CALLING", "TICKET " + Math.Min(before0 + 1, boss.Wishes.Most) + " OF " + boss.Wishes.Most, s.Text);
         else if (s.Stage == BossStage.Scene) Say("WATCHING", "A SCENE OF THE GAME", s.Text);
-        else if (s.Stage == BossStage.Check) Say(s.Key == 0 ? "CHECK" : s.Key.ToString(), s.Mash ? "SPAM IT" : "PRESS IT", s.Text);
+        else if (s.Stage == BossStage.Check) Say(s.Key == 0 ? "CHECK" : s.Key.ToString(), s.Key == '?' ? "TRYING F AND E" : s.Mash ? "SPAM IT" : "PRESS IT", s.Text);
         else if (s.Stage == BossStage.Fight) Say(s.Health < 0 ? "FIGHTING" : Life(s.Health), FoeName + (s.Grade == "" ? "" : ", " + s.Grade), s.Text);
         else if (s.Stage == BossStage.Won) Say("WON", s.Last > TimeSpan.Zero ? "IN " + Clock(s.Last) : "THE BOSS IS DEFEATED", s.Text);
         else Say("WAITING", "FOR THE BOSS", s.Text);

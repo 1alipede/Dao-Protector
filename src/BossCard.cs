@@ -13,8 +13,8 @@ public class BossRun
     public int Tickets = -1;
     /// <summary>How long it runs, and how long a fight takes. Zero: not known.</summary>
     public TimeSpan Ran, Fight;
-    /// <summary>What the Bestiary says.</summary>
-    public Pity[] Pity = new Pity[0];
+    /// <summary>What the Bestiary says, and if it could be read this time.</summary>
+    public Pity[] Pity = new Pity[0]; public bool PityRead;
 
     /// <summary>One more boss is defeated.</summary>
     public void Beat(string name, string grade)
@@ -37,7 +37,7 @@ public static class BossCard
         add("Running Time", Webhook.Long(r.Ran)); if (r.Fight > TimeSpan.Zero) add("Average Fight", (int)r.Fight.TotalMinutes + ":" + r.Fight.Seconds.ToString("00", CultureInfo.InvariantCulture));
         // A path could hold the name of the Windows user. A card needs no half sentence, so all of it goes.
         why = why.IndexOf('\\') >= 0 ? "" : Webhook.Clean(why, 200); if (done && why != "") fields.Add(Webhook.Field("Why It Stopped", why, false));
-        fields.AddRange(PityFields(r.Pity));
+        fields.AddRange(PityFields(r.PityRead ? r.Pity : null));
         return Webhook.Body(new Dictionary<string, object> { { "title", (done ? "✅ Finished: " : "⚔️ ") + Count(r.Kills) + (r.Kills == 1 ? " Boss" : " Bosses") + " Defeated" }, { "description", Names(r.Beaten) }, { "color", done ? Gold : Jade }, { "fields", fields } });
     }
 
@@ -50,11 +50,11 @@ public static class BossCard
         if (lines.Count < all.Count) lines.Add("+" + (all.Count - lines.Count) + " more"); return string.Join("\n", lines);
     }
 
-    /// <summary>One field for all lines. More than one boss: a field for each, with its name above.</summary>
+    /// <summary>One field for all lines. More than one boss: a field for each, with its name above. Null: it could not be read. Empty: nothing there has a pity, so there is no field.</summary>
     static IEnumerable<object> PityFields(Pity[] all)
     {
-        List<object> fields = new List<object>(); List<IGrouping<string, Pity>> bosses = (all ?? new Pity[0]).GroupBy(p => Webhook.Clean(p.Boss, 60)).ToList(); int letters = 0, shown = 0;
-        if (bosses.Count == 0) { fields.Add(Webhook.Field("Pity", "Could not be read", false)); return fields; }
+        List<object> fields = new List<object>(); if (all == null) { fields.Add(Webhook.Field("Pity", "Could not be read", false)); return fields; }
+        List<IGrouping<string, Pity>> bosses = all.GroupBy(p => Webhook.Clean(p.Boss, 60)).ToList(); int letters = 0, shown = 0;
         foreach (IGrouping<string, Pity> b in bosses.Take(MostBosses))
         {
             string text = Lines(b); if (letters + text.Length > MostPity) break; letters += text.Length; shown++;
