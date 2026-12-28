@@ -165,6 +165,8 @@ public partial class App
         }
         else if (!s.On) Say("LOOKING", "FOR THE GAME", "Looking for the game...");
         else if (!s.GameInFront) { Say("WAITING", "FOR THE GAME", "Roblox is not in front. Click on it to go on."); noteBad = true; }
+        else if (s.Stage == BossStage.Gate) Say("ENTERING", "AT THE GATE", s.Text);
+        else if (s.Stage == BossStage.Book) Say("READING", "THE BESTIARY", s.Text);
         else if (s.Stage == BossStage.Walk) Say("WALKING", "TO THE TICKET", s.Text);
         else if (s.Stage == BossStage.Summon) Say("CALLING", "TICKET " + Math.Min(before0 + 1, boss.Wishes.Most) + " OF " + boss.Wishes.Most, s.Text);
         else if (s.Stage == BossStage.Scene) Say("WATCHING", "A SCENE OF THE GAME", s.Text);

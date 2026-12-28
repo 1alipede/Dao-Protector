@@ -111,8 +111,8 @@ public interface IMacro : IDisposable
 }
 
 /// <summary>What the boss part does. Off: not started. Look: no boss and no ticket prompt in sight. Walk: on the way to the place where a ticket is burnt. Summon: it holds the key of the ticket.
-/// Scene: the game shows a scene without its bars. Fight, and Check: a skill check inside of it. Won: right after a kill.</summary>
-public enum BossStage { Off, Look, Walk, Summon, Scene, Fight, Check, Won }
+/// Gate: it goes in at the gate of an arena. Book: it reads the pity in the Bestiary. Scene: the game shows a scene without its bars. Fight, and Check: a skill check inside of it. Won: right after a kill.</summary>
+public enum BossStage { Off, Look, Gate, Book, Walk, Summon, Scene, Fight, Check, Won }
 
 /// <summary>What the user wants of the boss part. Never changes after it was made.</summary>
 public class BossWishes

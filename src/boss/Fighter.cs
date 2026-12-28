@@ -194,7 +194,7 @@ namespace Bosses
         {
             if (read && Bestiary != null)
             {
-                Tell(BossStage.Look, "Reading the pity in the Bestiary.", null, true); walker.Back(); pityRead = false;
+                Tell(BossStage.Book, "Reading the pity in the Bestiary.", null, true); walker.Back(); pityRead = false;
                 try
                 {
                     // Fewer drops than the last time: something was not clear, so it looks once more.
@@ -215,7 +215,7 @@ namespace Bosses
         {
             if (Gates == null) return false;
             if (t - gated < (atGate ? 1.2 : 3)) return atGate; gated = t; Gate d = Gates(pic); atGate = d.Open || d.Prompt; if (!atGate) { enters = 0; return false; }
-            walker.Forget(); Tell(BossStage.Look, "Going in at the gate.", null, true);
+            walker.Forget(); Tell(BossStage.Gate, "Going in at the gate.", null, true);
             if (++enters > 12) { Why = "I cannot get through the gate. Go in, then press Start."; return true; }
             if (!d.Open)
             {
