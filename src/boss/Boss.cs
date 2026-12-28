@@ -15,12 +15,14 @@ namespace Bosses
         [DllImport("user32.dll")] static extern uint MapVirtualKey(uint code, uint what);
         readonly IStage stage; readonly Func<Box, Pic, bool> grab; readonly Func<ISight> eyes; readonly Func<Keys, int> scan; readonly Action done;
         readonly object gate = new object(); readonly EventHandler leave;
-        Fighter fighter; int kills, checks; bool disposed;
-        volatile BossStatus now = new BossStatus { Text = "Go to a boss, then press Start." }; volatile BossWishes wishes = new BossWishes(); volatile Func<bool> visited = No;
+        /// <summary>Makes what reads the gate, or null.</summary>
+        internal Func<Func<Pic, Gate>> NewGates;
+        Fighter fighter; int kills, checks, reports; bool disposed;
+        volatile BossStatus now = new BossStatus { Text = "Go to the gate of a boss, then press Start." }; volatile BossWishes wishes = new BossWishes(); volatile Func<bool> visited = No;
         static bool No() { return false; }
 
         /// <summary>process: the name of the game's program, without ".exe".</summary>
-        public Boss(string process) : this(new Desktop(process), null, () => new Sight(), k => (int)MapVirtualKey((uint)(k & Keys.KeyCode), 0)) { }
+        public Boss(string process) : this(new Desktop(process), null, () => new Sight(), k => (int)MapVirtualKey((uint)(k & Keys.KeyCode), 0)) { NewGates = () => new GateReader().Look; }
         /// <summary>grab null: the real screen.</summary>
         internal Boss(IStage stage, Func<Box, Pic, bool> grab, Func<ISight> eyes, Func<Keys, int> scan)
         {
@@ -36,7 +38,7 @@ namespace Bosses
         public Func<bool> Visited { get { return visited; } set { visited = value ?? No; } }
         public void ClearCounts()
         {
-            lock (gate) { kills = checks = 0; if (fighter != null) fighter.Kills = fighter.Checks = 0; BossStatus s = Copy(now); s.Kills = s.Checks = 0; now = s; }
+            lock (gate) { kills = checks = 0; if (fighter != null) { fighter.Kills = fighter.Checks = 0; fighter.carded = 0; } BossStatus s = Copy(now); s.Kills = s.Checks = 0; now = s; }
         }
 
         public bool On
@@ -49,9 +51,9 @@ namespace Bosses
             lock (gate)
             {
                 if (disposed || fighter != null) return;
-                Fighter f = fighter = new Fighter(stage, grab, eyes(), scan) { Kills = kills, Checks = checks };
-                f.Wishes = () => wishes; f.Log = (k, t) => { Action<LogKind, string> to = Log; if (to != null) to(k, t); };
-                now = new BossStatus { On = true, GameInFront = true, Stage = BossStage.Look, Text = "Looking at the game.", Kills = kills, Checks = checks };
+                Fighter f = fighter = new Fighter(stage, grab, eyes(), scan) { Kills = kills, Checks = checks, Reports = reports, carded = kills };
+                f.Wishes = () => wishes; if (NewGates != null) f.Gates = NewGates(); f.Log = (k, t) => { Action<LogKind, string> to = Log; if (to != null) to(k, t); };
+                now = new BossStatus { On = true, GameInFront = true, Stage = BossStage.Look, Text = "Looking at the game.", Kills = kills, Checks = checks, Reports = reports };
                 new Thread(() => Run(f)) { IsBackground = true, Name = "Boss", Priority = ThreadPriority.AboveNormal }.Start();
             }
         }
@@ -74,13 +76,13 @@ namespace Bosses
         {
             lock (gate)
             {
-                Fighter f = fighter; if (f == null) return; fighter = null; f.Close(); kills = f.Kills; checks = f.Checks;
-                BossStatus s = Copy(f.Now); s.On = false; s.Stage = BossStage.Off; s.Key = '\0'; s.Mash = s.Locked = false; s.Far = 0; s.Health = -1; s.Text = why == "" ? "Stopped." : why; s.StoppedWhy = why; now = s;
+                Fighter f = fighter; if (f == null) return; fighter = null; f.Close(); kills = f.Kills; checks = f.Checks; reports = f.Reports; bool late = wishes.Cards && f.Kills > f.carded; if (late) reports++;
+                BossStatus s = Copy(f.Now); s.Kills = kills; s.Reports = reports; s.Finished = f.Finished; if (late) s.PityRead = false; s.On = false; s.Stage = BossStage.Off; s.Key = '\0'; s.Mash = s.Locked = false; s.Far = 0; s.Health = -1; s.Text = why == "" ? "Stopped." : why; s.StoppedWhy = why; now = s;
             }
         }
         static BossStatus Copy(BossStatus s)
         {
-            return new BossStatus { On = s.On, GameInFront = s.GameInFront, Locked = s.Locked, Stage = s.Stage, Text = s.Text, StoppedWhy = s.StoppedWhy, Name = s.Name, Grade = s.Grade, Health = s.Health, Key = s.Key, Mash = s.Mash, Far = s.Far, Kills = s.Kills, Checks = s.Checks, Tickets = s.Tickets, Fight = s.Fight, Last = s.Last };
+            return new BossStatus { On = s.On, GameInFront = s.GameInFront, Locked = s.Locked, Stage = s.Stage, Text = s.Text, StoppedWhy = s.StoppedWhy, Name = s.Name, Grade = s.Grade, Health = s.Health, Key = s.Key, Mash = s.Mash, Far = s.Far, Kills = s.Kills, Checks = s.Checks, Tickets = s.Tickets, Fight = s.Fight, Last = s.Last, Reports = s.Reports, Pity = s.Pity, PityRead = s.PityRead, Finished = s.Finished, Runs = s.Runs };
         }
         public void Dispose()
         {
