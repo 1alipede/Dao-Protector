@@ -113,7 +113,7 @@ namespace Cultivation
                 return reader.Words(big).Select(w => new Word { Text = w.Text.Replace("vv", "w"), At = new Rectangle(part.X + (int)(w.At.X / large), part.Y + (int)(w.At.Y / large), Math.Max(1, (int)(w.At.Width / large)), Math.Max(1, (int)(w.At.Height / large))) }).ToList();
             }
         }
-        Sight Peek() { Sight s = Glance(); try { Magnify(s); return s; } catch (Exception) { s.Dispose(); throw; } }
+        Sight Peek() { Sight s = Glance(); try { if (skim) Head(s); if (!skim || Unrolled(s) == null) Magnify(s); return s; } catch (Exception) { s.Dispose(); throw; } }
         /// <summary>Looks until this is so, but only so many times.</summary>
         bool Till(int looks, Func<Sight, bool> so) { for (int n = 0; n < looks; n++) { if (n > 0) Rest(250); using (Sight s = Peek()) if (so(s)) return true; } return false; }
 
@@ -124,13 +124,17 @@ namespace Cultivation
             // The names in the bar are small. When they are not clear, the page Character still tells that the menu is open.
             f = Menu.On(s) ?? Hexes.On(s); next = f == null ? Dots(s.Game) : f.At(s, 894, 867); return f == null ? 1 : 2;
         }
-        bool OpenRewards()
+        bool OpenRewards() { return Enter(Where); }
+        /// <summary>What a look shows, from 1, the game, to 4, the window that is wanted. `next`: the button that leads on, or null.</summary>
+        delegate int Stage(Sight s, out PointF? next);
+        /// <summary>Goes on from what is open to the window. False when that does not work.</summary>
+        bool Enter(Stage stage)
         {
             int[] tries = new int[4]; int what = 0, same = 0;
             for (int step = 0; step < 5; step++)
             {
                 // While the menu still moves, or after a bad look, it seems to be something else, so a button of the menu takes two looks that agree.
-                PointF? next = null; Func<Sight, bool> look = s => { int now = Where(s, out next); same = now == what ? same + 1 : 1; what = now; return what == 4 || next != null && same > (what == 1 ? 0 : 1); };
+                PointF? next = null; Func<Sight, bool> look = s => { int now = stage(s, out next); same = now == what ? same + 1 : 1; what = now; return what == 4 || next != null && same > (what == 1 ? 0 : 1); };
                 if (!Till(7, look)) return false; if (what == 4) { Rest(400); return true; }
                 // A second press on the button of the menu would close it again.
                 int before = what; if (++tries[before] > (before == 1 ? 1 : 2)) return false;
