@@ -122,7 +122,7 @@ partial class MoonLook
 
     // ---- What moves
 
-    int BossPace(Scene s) { return s.Act == Act.Off || s.Act == Act.Stop ? 0 : s.Act == Act.Check ? 33 : s.Flash > 0 ? 40 : s.Act == Act.Seek ? 50 : 90; }
+    int BossPace(Scene s) { return s.Act == Act.Off || s.Act == Act.Stop ? 0 : s.Act == Act.Check ? 33 : s.Flash > 0 ? 40 : s.Act == Act.Done ? 0 : s.Act == Act.Seek ? 50 : 90; }
 
     /// <summary>The moon without its light, up to `life` from the top. `rest`: how much light it keeps. The border is soft like mist.</summary>
     static void Drain(Canvas c, Scene s, double life, double rest)

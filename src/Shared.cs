@@ -133,7 +133,7 @@ public class BossWishes
 /// <summary>One line of the Bestiary: a drop that comes for sure after so many kills. Never changes after it was made.</summary>
 public class Pity
 {
-    /// <summary>For example "Han Bi-Ryeong" and "Immortal Inheritance".</summary>
+    /// <summary>For example "Han Bi-Ryeong" and "Robe of the Dawn Sky".</summary>
     public string Boss = "", Drop = "";
     /// <summary>Kills so far, and how many it takes at most.</summary>
     public int Now, Most;

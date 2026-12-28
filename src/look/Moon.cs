@@ -98,7 +98,7 @@ partial class MoonLook : Look
 
     public override void Move(Canvas c, Scene s)
     {
-        if (s.Mode == 3) { BossMove(c, s); return; }
+        if (s.Mode == 3) { double turn = s.Turn; if (BossPace(s) == 0) s.Turn = 4; try { BossMove(c, s); } finally { s.Turn = turn; } return; }
         bool alarm = s.Act == Act.Stop; string sky = Sky(s); if (Veil(s)) c.Put(Cover(s), c.P(97), c.P(89));
         // The light answers to each gain, and beats while something is wrong.
         double glow = Math.Max(s.Flash * .8, alarm ? .25 + .55 * s.Beat(s.Mode == 0 ? 5 : 1.6) : 0); if (glow > 0) c.Put(Halo(s, s.Mode == 1 && s.Graded ? s.Mood : alarm ? Ink.Bad : Ink.Mix(s.Mode == 0 ? Ink.Cult : s.Mood, Color.White, .25)), c.P(83), c.P(75), glow);
