@@ -1057,6 +1057,7 @@ static class WindowTest
             {
                 if (!runs) return; int ms = (int)w.ElapsedMilliseconds;
                 if (mode == App.Mimic) a.M.See = Turn(1 + ms / 24000, 0, ms % 24000);
+                else if (mode == App.Fight) { BossStatus f = Foe0(ms / 1000 % 10 < 8 ? BossStage.Fight : BossStage.Check); f.Health = 1 - ms / 20 % 1000 / 1000.0; f.Key = 'F'; f.Far = ms % 1000 / 1000.0; a.B.See = f; }
                 else if (mode == App.Cultivate) { if (ms / 1000 != seen) { seen = ms / 1000; a.G.See = Gain(a, "+13" + seen % 10 + ".8Sx Qi"); } }
                 // A fight with a skill check of a second and a half every ten seconds.
                 else if (mode == App.Fight) { BossStatus s = Foe0(ms % 10000 < 1500 ? BossStage.Check : BossStage.Fight); s.Health = 1 - ms % 60000 / 60000.0; s.Key = 'F'; s.Far = Math.Min(1, ms % 10000 / 1500.0); s.Checks = ms / 10000; a.B.See = s; }
@@ -2496,5 +2497,48 @@ static class WindowTest
             }
             Ink.Look.Drop();
         }
+    }
+
+    /// <summary>The boss scenes of Blade and Incense in every state, without a window: WindowTest.exe 2 only BladeAndIncenseFights. One sheet for each size, with the small signs in the last row.</summary>
+    static void BladeAndIncenseFights()
+    {
+        if (theme0 != 2 && theme0 != 3) return;
+        Func<Act, double, Scene> at = (act, life) => new Scene { Mode = App.Fight, Act = act, Health = life, Locked = act == Act.Fight || act == Act.Check, Turn = 6.2, Color = act == Act.Check || act == Act.Done ? Ink.Gold : act == Act.Off ? Ink.Dim : act == Act.Stop ? Ink.Warn : Ink.Text, Mood = Ink.Foe };
+        Func<Scene, string, string, Scene> says = (s, big, small) => { s.Big = big; s.Small = small; return s; }; List<Scene> all = new List<Scene>(); Ink.Use(theme0);
+        all.Add(says(at(Act.Off, -1), "IDLE", "")); all.Add(says(at(Act.Seek, -1), "WAITING", "FOR THE BOSS")); all.Add(says(at(Act.Stop, -1), "STOPPED", "BY ITSELF"));
+        foreach (double burnt in new[] { .1, .5, .75, .95 }) { Scene s = says(at(Act.Summon, -1), "CALLING", "TICKET 2 OF 5"); s.Turn = 4.2 * (3 + burnt); all.Add(s); }
+        foreach (double life in new[] { 1, .62, .33, .12, .02 }) all.Add(says(at(Act.Fight, life), (int)(100 * life) + "%", "Han Bi-Ryeong, Heaven-Defying"));
+        foreach (double turn in new[] { .5, .75, .8, .9 }) { Scene s = says(at(Act.Fight, .8), "80%", "Han Bi-Ryeong, Nightmare"); s.Turn = 2.5 * (4 + turn); s.Locked = turn > .75; all.Add(s); }
+        foreach (double far in new[] { 0, .3, .6, 1 }) foreach (bool mash in new[] { false, true }) { Scene s = says(at(Act.Check, .5), mash ? "E" : "F", mash ? "SPAM IT" : "PRESS IT"); s.Mash = mash; s.Far = far; all.Add(s); }
+        foreach (double flash in new[] { .9, .5, .2, 0 }) { Scene s = says(at(Act.Done, 0), "WON", "IN 1:44"); s.Flash = flash; all.Add(s); } { Scene s = says(at(Act.Fight, .5), "50%", "The boss"); s.Flash = .6; all.Add(s); }
+        foreach (Act act in new[] { Act.Seek, Act.Summon, Act.Fight }) { Scene s = says(at(act, .75), "STILL", "PERFORMANCE MODE"); s.Turn = 0; s.Still = true; all.Add(s); }
+        foreach (int size in new[] { 100, 150, 200 })
+        {
+            Ink.Use(theme0); float k = size / 100f; int w = (int)(440 * k), h = (int)(480 * k), t = (int)(48 * k), wide = 7, rows = (all.Count + wide - 1) / wide; Look l = Ink.Look; Dictionary<string, Bitmap> grounds = new Dictionary<string, Bitmap>(); Rectangle whole = new Rectangle(0, 0, w, h), stage = Rectangle.Round(new RectangleF(l.Stage.X * k, l.Stage.Y * k, l.Stage.Width * k, l.Stage.Height * k));
+            using (Bitmap sheet = new Bitmap(w * wide, h * rows + 2 * t + 8, PixelFormat.Format24bppRgb)) using (Graphics to = Graphics.FromImage(sheet)) using (Canvas c = new Canvas()) using (Canvas tiny = new Canvas())
+            {
+                double slow = 0, macro;
+                {
+                    // A macro is the measure for the power that a fight may take.
+                    Scene s = new Scene { Mode = App.Mimic, Act = Act.Play, K = k, Turn = 6, Swept = .4, Round = 3, Rounds = 10, Macros = 1, Chosen = 0, Color = Ink.Text, Mood = Ink.Violet }; Bitmap ground = Canvas.New(w, (int)(738 * k)); using (Graphics g = Graphics.FromImage(ground)) { Ink.Smooth(g); g.ScaleTransform(k, k); l.Ground(g, s); }
+                    Action draw = () => { c.Begin(stage, k, ground); l.Move(c, s); }; draw(); macro = Quickest(s, draw); Canvas.Forget(ground);
+                }
+                for (int n = 0; n < all.Count; n++)
+                {
+                    Scene s = all[n]; s.K = k; s.Mini = false; string sky = l.Sky(s); Bitmap ground; if (!grounds.TryGetValue(sky, out ground)) { grounds[sky] = ground = Canvas.New(w, (int)(738 * k)); using (Graphics g = Graphics.FromImage(ground)) { g.Clear(Ink.Back); Ink.Smooth(g); g.ScaleTransform(k, k); l.Ground(g, s); using (Font f = Ink.Font(l.ModeSize)) Ink.Spaced(g, "Boss", f, Ink.Text, l.Modes[3].X, Ink.Middle(f, 63), 0, 0); for (int i = 0; i < 3; i++) using (Font f = Ink.Font(l.Facts[i].NameSize)) Ink.Spaced(g, new[] { "Kills", "Skill checks", "Tickets" }[i], f, Ink.Dim, l.Facts[i].NameX, Ink.Middle(f, l.Facts[i].NameY), 0, 0); } }
+                    Point place = new Point(w * (n % wide), h * (n / wide)); Art.Put(to, ground, new Rectangle(place, new Size(w, h)), whole); Action draw = () => { c.Begin(stage, k, ground); l.Move(c, s); }; draw(); double each = Quickest(s, draw); slow = Math.Max(slow, each); if (size == 100) Console.WriteLine(s.Act + " " + s.Health + ": " + each.ToString("0.00") + " ms"); bool apart = !l.Stage.Contains(l.Words); if (!apart) l.Say(c, s); c.End(to, place); if (apart) { RectangleF q = l.Words; tiny.Begin(Rectangle.Round(new RectangleF(q.X * k, q.Y * k, q.Width * k, q.Height * k)), k, ground); l.Say(tiny, s); tiny.End(to, place); }
+                    if (l.Pace(s) == 0) { byte[] one = Points(c, stage, k, ground, l, s, 6), two = Points(c, stage, k, ground, l, s, 9.7); Is(one.SequenceEqual(two), s.Act + " stands still"); }
+                    s.Mini = true; Bitmap bar = Canvas.New((int)(340 * k), (int)(56 * k)); using (Graphics g = Graphics.FromImage(bar)) { g.Clear(Ink.Back); Ink.Smooth(g); g.ScaleTransform(k, k); l.Bar(g, s); } tiny.Begin(new Rectangle(0, 0, t, t), k, bar); l.Tiny(tiny, s); tiny.End(to, new Point((t + 4) * (n % (w * wide / (t + 4))), h * rows + 4)); s.Mini = false; Canvas.Forget(bar);
+                }
+                foreach (Bitmap b in grounds.Values) Canvas.Forget(b); sheet.Save(Path.Combine(dir, "fights" + theme0 + "-" + size + ".png"), ImageFormat.Png); Is(slow < 5 * macro + 2, "each picture is quick at " + size + ": " + slow.ToString("0.0") + " ms at most, and a macro takes " + macro.ToString("0.0")); Console.WriteLine(size + ": " + slow.ToString("0.00") + " ms at most, a macro " + macro.ToString("0.00"));
+            }
+        }
+    }
+    /// <summary>The shortest time of many, because something else may run on this PC.</summary>
+    static double Quickest(Scene s, Action draw) { double best = 1e9; for (int i = 0; i < 14; i++) { s.Turn += .001; Stopwatch time = Stopwatch.StartNew(); draw(); best = Math.Min(best, time.Elapsed.TotalMilliseconds); } return best; }
+    /// <summary>What it draws at this time.</summary>
+    static byte[] Points(Canvas c, Rectangle stage, float k, Bitmap ground, Look l, Scene s, double turn)
+    {
+        s.Turn = turn; using (Bitmap b = new Bitmap(stage.Width, stage.Height, PixelFormat.Format24bppRgb)) using (MemoryStream m = new MemoryStream()) { using (Graphics g = Graphics.FromImage(b)) { c.Begin(stage, k, ground); l.Move(c, s); c.End(g, new Point(-stage.X, -stage.Y)); } b.Save(m, ImageFormat.Bmp); return m.ToArray(); }
     }
 }
