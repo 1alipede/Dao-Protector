@@ -41,14 +41,16 @@ namespace Bosses
                 return blind < 40;
             }
             m = new Map { Middle = m.Middle, Gate = new PointF(m.Middle.X + gate.Value.X, m.Middle.Y + gate.Value.Y) };
-            blind = 0; PointF to = Goal(m), me = new PointF(pic.W * .5f, pic.H * .495f); double far = Far(m), x = (to.X - me.X) / far, y = (to.Y - me.Y) / far, way = Math.Sqrt(x * x + y * y);
+            blind = 0; PointF to = Goal(m, To), me = new PointF(pic.W * .5f, pic.H * .495f); double far = Far(m), x = (to.X - me.X) / far, y = (to.Y - me.Y) / far, way = Math.Sqrt(x * x + y * y);
             // The prompt should be in sight long before that. It may take a moment.
             if (way < Near) { stage.Rest(.2, false); return ++close < 10; }
             close = 0; Go(x, y, way); return true;
         }
         int close;
         static double Far(Map m) { double x = m.Middle.X - m.Gate.X, y = m.Middle.Y - m.Gate.Y; return Math.Max(1, Math.Sqrt(x * x + y * y)); }
-        internal static PointF Goal(Map m) { return new PointF((float)(m.Middle.X + (m.Middle.X - m.Gate.X) * Off), (float)(m.Middle.Y + (m.Middle.Y - m.Gate.Y) * Off)); }
+        /// <summary>Where it goes, in the measure of `Off`. A test tool goes to the gate with -.9.</summary>
+        public double To = Off;
+        internal static PointF Goal(Map m, double off) { return new PointF((float)(m.Middle.X + (m.Middle.X - m.Gate.X) * off), (float)(m.Middle.Y + (m.Middle.Y - m.Gate.Y) * off)); }
 
         /// <summary>Which of the eight ways, as the keys W, A, S and D.</summary>
         internal static Keys[] Way(double x, double y)

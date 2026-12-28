@@ -23,7 +23,7 @@ namespace Bosses
             using (Cultivation.GameWindow window = new Cultivation.GameWindow(process))
             {
                 Func<System.Drawing.Bitmap> look = () => { Cultivation.View none; for (int n = 0; n < 10; n++) { System.Drawing.Bitmap b = window.Take(out none); if (b != null) return b; Thread.Sleep(150); } return null; };
-                Cultivation.PityVisit v = Cultivation.Trip.Bestiary(game, look, reader, wanted, name); return v == null || !v.Opened || v.Boss == "" ? null : v.Rows;
+                Cultivation.PityVisit v = Cultivation.Trip.Bestiary(game, look, reader, wanted, name); if (v != null && v.Unclear > 0 && wanted()) { Cultivation.PityVisit w = Cultivation.Trip.Bestiary(game, look, reader, wanted, name); if (w != null && w.Rows.Length > v.Rows.Length) v = w; } return v == null || !v.Opened || v.Boss == "" ? null : v.Rows;
             }
         }
         /// <summary>Makes what reads the gate, or null.</summary>
