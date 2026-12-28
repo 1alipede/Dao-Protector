@@ -170,6 +170,9 @@ namespace Bosses
         [MethodImpl(MethodImplOptions.AggressiveInlining)] static int Sum(int c) { return R(c) + G(c) + B(c); }
         static double Part(double v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
 
+        /// <summary>The next picture has nothing to do with the last one.</summary>
+        public void Forget() { lastCheck = null; lastRing = null; ringNone = ringTurn = ticketWait = skipWait = 0; signed = false; signKey = '?'; light.Clear(); }
+
         public Seen Look(Pic game)
         {
             Take(game);
@@ -567,9 +570,9 @@ namespace Bosses
                     wide = l - (int)(6 * v); while (l > 0 && l > wide && Cream(px[middle + l - 1])) l--;
                     v = (r - l + 1) / 166.0; c = (int)(r - 2.5 * v);
                     while (up > 0 && y - up < 9 * v && Cream(px[(up - 1) * w + c])) up--;
-                    while (low < h - 1 && low - up < 45 * v && Cream(px[(low + 1) * w + c])) low++;
+                    for (int n = low + 1; n < h && n - low <= 3 * v && low - up < 45 * v; n++) if (Cream(px[n * w + c])) low = n;       // the thin line at its lower edge is no cream
                     double high = (low - up + 1) / 33.0;
-                    if (high > .85 * v && high < 1.15 * v && Box(l - 2 * v, r + 2 * v, up - v, high, s)) return;
+                    if (high > .85 * v && high < 1.15 * v && Box(l - 2 * v, r + 2 * v, up - v, Math.Max(high, v * .99), s)) return;
                 }
         }
         bool Box(double l, double r, double t, double v, Seen s)
@@ -577,13 +580,18 @@ namespace Bosses
             if (t + 36 * v >= h) return false;
             // Its circle: dark in the middle, cream around it.
             double cx = l + 17 * v, cy = t + 17.5 * v; int dark = 0, cream = 0;
+            // Its real middle and size, out of its dark points: in a sharp picture one point more or less counts.
+            double mx = 0, my = 0; int many = 0;
+            for (int y = (int)(cy - 16 * v); y <= cy + 16 * v; y++) for (int x = (int)(cx - 15 * v); x <= cx + 17 * v; x++) if (Max(Px(x, y)) < 90) { mx += x; my += y; many++; }
+            double wide = Math.Sqrt(many / Math.PI) / v; if (wide < 10 || wide > 16) return false;
+            cx = mx / many; cy = my / many; double outside = Math.Min(16.2, wide + 1.7);
             for (int i = 0; i < Turn; i += 6)
             {
                 if (Max(Px(cx + 8.5 * v * Cos[i], cy + 8.5 * v * Sin[i])) < 85) dark++;
-                if (Min(Px(cx + 14.6 * v * Cos[i], cy + 14.6 * v * Sin[i])) > 150) cream++;
+                if (Min(Px(cx + outside * v * Cos[i], cy + outside * v * Sin[i])) > 150) cream++;
             }
             Debug += " [" + l.ToString("0") + " " + r.ToString("0") + " " + t.ToString("0") + " " + v.ToString("0.00") + "] disc " + dark + " " + cream;
-            if (dark < 11 || cream < 9) return false;
+            if (dark < 11 || cream < 5) return false;
             circle = 24 * v; circleX = cx; circleY = cy;
             // Between the circle and the words, and above the words, it is empty.
             int empty = 0, all = 0;
@@ -592,12 +600,6 @@ namespace Bosses
             Debug += " empty " + empty + "/" + all;
             if (empty < .85 * all) return false;
             if (!Words(l + 34 * v, t + 5 * v, r - 5 * v, t + 28.5 * v, 26 / (8 * v))) return false;
-            // The middle of the circle, and its letter.
-            double sx = 0, sy = 0; int n = 0;
-            for (int y = (int)(cy - 14 * v); y <= cy + 14 * v; y++)
-                for (int x = (int)(cx - 15 * v); x <= cx + 14 * v; x++)
-                    if (Max(Px(x, y)) < 90) { sx += x; sy += y; n++; }
-            if (n > 0) { cx = sx / n; cy = sy / n; }
             s.Ticket = new Point((int)(cx + .5), (int)(cy + .5));
             int side = (int)(7.5 * v + .5), size = 2 * side + 1, ax = (int)(cx + .5) - side, ay = (int)(cy + .5) - side;
             if (ink.Length < size * size) ink = new float[size * size];
