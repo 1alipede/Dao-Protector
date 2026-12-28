@@ -27,7 +27,7 @@ public partial class App
 
     /// <summary>The page Fight, and the four keys of the page Skills.</summary>
     internal readonly Toggle locks = new Toggle { Text = "Lock On", AccessibleName = "Lock On: keeps the camera on the boss" }, burns = new Toggle { Text = "Use Tickets", AccessibleName = "Use Tickets: burns Boss Summon Tickets to call the boss" };
-    internal readonly Slider most = new Slider(1, Settings.MostTickets, 1, "") { AccessibleName = "Tickets at Most: how many are burnt after each start", Words = n => n == 1 ? "1 Ticket" : n + " Tickets", Beside = 88 };
+    internal readonly Slider most = new Slider(1, Settings.MostTickets, 1, "") { AccessibleName = "Tickets at Most: how many are burnt after each start", Words = n => n == 1 ? "1 Ticket" : n + " Tickets", Beside = 93 };
     /// <summary>The difficulty that is chosen at the gate. The first choice leaves it as it is in the game.</summary>
     internal readonly Picker grades = new Picker { What = "Difficulty" };
     static readonly string[] Grades0 = new[] { "" }.Concat(BossWishes.Difficulties).ToArray();
@@ -35,7 +35,7 @@ public partial class App
     internal readonly KeyChip[] skills = { new KeyChip(), new KeyChip(), new KeyChip(), new KeyChip() };
     /// <summary>The page Discord: the cards about the bosses, and after how many of them one goes out.</summary>
     internal readonly Toggle trophies = new Toggle { Text = "Boss Cards", AccessibleName = "Boss Cards to Discord, with the bosses, the tickets and the pity" };
-    internal readonly Slider every = new Slider(1, Settings.MostEvery, 1, "") { AccessibleName = "Card Every: bosses between two cards", Words = n => n == 1 ? "1 Boss" : n + " Bosses", Beside = 88 };
+    internal readonly Slider every = new Slider(1, Settings.MostEvery, 1, "") { AccessibleName = "Card Every: bosses between two cards", Words = n => n == 1 ? "1 Boss" : n + " Bosses", Beside = 93 };
     /// <summary>It brings the cards. The one of alchemy belongs to its pills.</summary>
     internal readonly Courier herald;
     string BossGoal { get { return settings.BossCards ? settings.Link : ""; } }

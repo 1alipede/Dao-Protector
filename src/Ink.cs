@@ -780,7 +780,9 @@ class Picker : GlowButton
             { float x = way < 0 ? 17 * k : Width - 17 * k; g.DrawLines(p, new[] { new PointF(x - way * 2.5f * k, y - 5.5f * k), new PointF(x + way * 2.5f * k, y), new PointF(x - way * 2.5f * k, y + 5.5f * k) }); }
         // In the middle, or from the left with dots at its end when it is too long.
         float left = (More ? 36 : 14) * k, room = Width - 2 * left; Color c = about == "" && What == "Macro" ? Ink.Dim : Ink.Text;
-        using (Font f = Ink.Font(15 * k)) if (Ink.Wide(g, Text, f, 0) <= room) Ink.Spaced(g, Text, f, c, Width / 2f, Ink.Middle(f, y), 0, .5f); else Ink.Dots(g, Text, 15 * k, false, c, new RectangleF(left, y - 12 * k, room, 24 * k));
+        // A difficulty is always seen whole.
+        float size = 15; for (; What != "Macro" && size > 12; size -= .5f) using (Font f = Ink.Font(size * k)) if (Ink.Wide(g, Text, f, 0) <= room) break;
+        using (Font f = Ink.Font(size * k)) if (Ink.Wide(g, Text, f, 0) <= room) Ink.Spaced(g, Text, f, c, Width / 2f, Ink.Middle(f, y), 0, .5f); else Ink.Dots(g, Text, 15 * k, false, c, new RectangleF(left, y - 12 * k, room, 24 * k));
     }
 }
 
