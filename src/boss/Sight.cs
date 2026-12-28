@@ -403,7 +403,9 @@ namespace Bosses
                     double ox = x + size * u * Cos[i], oy = y + size * u * Sin[i], ex = ox - discX, ey = oy - discY; all++;
                     if (oy >= h - 1 || ox < 0 || ox >= w || ex * ex + ey * ey < 44 * 44 * u * u) continue;
                     int o = Px(ox, oy), c = Px(x + (size - 5) * u * Cos[i], y + (size - 5) * u * Sin[i]);
-                    if (R(c) > G(c) + 8) s += Math.Max(-20, Math.Min(60, G(c) - G(o)));
+                    // Further inside it is pink too: the thin circles at home, which flash once, are empty.
+                    int e = Px(x + (size - 12) * u * Cos[i], y + (size - 12) * u * Sin[i]);
+                    if (R(c) > G(c) + 8 && R(e) > G(e) + 8 && Math.Abs(G(c) - G(e)) < 42) s += Math.Max(-20, Math.Min(60, G(c) - G(o)));
                     n++;
                 }
                 if (3 * n < all) continue;
