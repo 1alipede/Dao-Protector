@@ -124,13 +124,38 @@ public partial class App
         if (m != MacroMode.Idle) { Aside("A macro is " + (m == MacroMode.Playing ? "playing" : "being recorded") + ". " + Then); Tick(); return; }
         if (player.On) { Aside("Alchemy is running. " + Then); Tick(); return; }
         if (player.LookOnly) End();
-        bossSaid = ""; before0 = 0; blood = -1; struckAt = -99; arena.Forget(); boss.On = true; foe = boss.Now; trip = new BossRun(); fights0 = TimeSpan.Zero; timed = 0; reported = foe.Reports; slain = foe.Kills; played = foe.Checks; strikes = foe.Kills + foe.Checks; fought = true; Put("Boss", "Started."); Tick();
+        bossSaid = ""; before0 = 0; blood = -1; struckAt = -99; arena.Forget(); boss.On = true; foe = boss.Now; trip = new BossRun(); fights0 = TimeSpan.Zero; timed = 0; reported = foe.Reports; slain = foe.Kills; played = foe.Checks; strikes = foe.Kills + foe.Checks; fought = true; Put("Boss", "Started."); Rectangle ground = Field0(); goal0 = Room(Bounds, ground, ground.IsEmpty ? Bounds : Screen.FromRectangle(ground).WorkingArea); Tick();
+    }
+    /// <summary>Where the window slides to, so that it does not lie on the fight. Null: nowhere.</summary>
+    Point? goal0;
+    /// <summary>The window of the game on the screen, or empty while there is none.</summary>
+    internal virtual Rectangle Field0()
+    {
+        IntPtr h = Cultivation.GameWindow.Find("RobloxPlayerBeta"); Edges r; if (h == IntPtr.Zero || IsIconic(h) || !GetWindowRect(h, out r)) return Rectangle.Empty;
+        return Rectangle.FromLTRB(r.Left, r.Top, r.Right, r.Bottom);
+    }
+    struct Edges { public int Left, Top, Right, Bottom; }
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out Edges r);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
+    /// <summary>Where this window belongs during a fight: not on the middle of the game, where the camera turns and the checks are, and not on Skip at the lower right. Beside the game when there is room, or else at the left edge.</summary>
+    internal static Point Room(Rectangle window, Rectangle game, Rectangle screen)
+    {
+        Rectangle middle = new Rectangle(game.X + game.Width * 3 / 10, game.Y, game.Width * 4 / 10, game.Height), skip = new Rectangle(game.X + game.Width * 9 / 10, game.Y + game.Height * 8 / 10, game.Width / 10, game.Height * 2 / 10);
+        if (game.IsEmpty || !window.IntersectsWith(middle) && !window.IntersectsWith(skip)) return window.Location;
+        int x = game.Right + window.Width <= screen.Right ? game.Right : game.Left - window.Width >= screen.Left ? game.Left - window.Width : screen.Left;
+        return new Point(x, Math.Max(screen.Top, Math.Min(window.Y, screen.Bottom - window.Height)));
+    }
+    void Slide(double past)
+    {
+        if (goal0 == null) return; Point to = goal0.Value; double part = Still ? 1 : 1 - Math.Exp(-12 * past); int x = to.X - Left, y = to.Y - Top;
+        if (Math.Abs(x) < 3 && Math.Abs(y) < 3 || part >= 1) { Location = to; goal0 = null; return; }
+        Location = new Point(Left + (int)Math.Ceiling(Math.Abs(x) * part) * Math.Sign(x), Top + (int)Math.Ceiling(Math.Abs(y) * part) * Math.Sign(y));
     }
 
     /// <summary>Takes in the newest moment of the fight.</summary>
     void MindBoss(double t, double past)
     {
-        foe = boss.Now; int now = foe.Kills + foe.Checks; if (now > strikes) struckAt = t; strikes = now; Tally();
+        Slide(past); foe = boss.Now; int now = foe.Kills + foe.Checks; if (now > strikes) struckAt = t; strikes = now; Tally();
         if (fought && !boss.On && foe.StoppedWhy != "") { fought = false; Put("Boss", (Ready ? "" : "Stopped by itself. ") + foe.StoppedWhy); }
         Spare(Enders); bool fights = boss.On && (foe.Stage == BossStage.Fight || foe.Stage == BossStage.Check || foe.Stage == BossStage.Scene);
         if (boss.On && (foe.Stage == BossStage.Fight || foe.Stage == BossStage.Check || foe.Stage == BossStage.Won)) before0 = foe.Tickets;
@@ -167,6 +192,7 @@ public partial class App
         else if (!s.GameInFront) { Say("WAITING", "FOR THE GAME", "Roblox is not in front. Click on it to go on."); noteBad = true; }
         else if (s.Stage == BossStage.Gate) Say("ENTERING", "AT THE GATE", s.Text);
         else if (s.Stage == BossStage.Book) Say("READING", "THE BESTIARY", s.Text);
+        else if (s.Text.Contains("covers")) Say("WAITING", "GAME IS COVERED", s.Text);
         else if (s.Stage == BossStage.Walk) Say("WALKING", "TO THE TICKET", s.Text);
         else if (s.Stage == BossStage.Summon) Say("CALLING", "TICKET " + Math.Min(before0 + 1, boss.Wishes.Most) + " OF " + boss.Wishes.Most, s.Text);
         else if (s.Stage == BossStage.Scene) Say("WATCHING", "A SCENE OF THE GAME", s.Text);

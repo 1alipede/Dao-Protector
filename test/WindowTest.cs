@@ -177,6 +177,8 @@ class Hidden : App
 {
     public static readonly List<Keys> Taken = new List<Keys>();
     public static bool RealKeys, Holding;
+    /// <summary>Where the pretend game is.</summary>
+    public Rectangle Field; internal override Rectangle Field0() { return Field; }
     /// <summary>The hotkeys that it holds now, and what it did with them.</summary>
     Dictionary<int, Keys> held; List<string> did;
     public Dictionary<int, Keys> Held { get { return held ?? (held = new Dictionary<int, Keys>()); } }
@@ -802,11 +804,22 @@ static class WindowTest
     /// <summary>What it says in each moment, and the two buttons.</summary>
     static void BossWork()
     {
+        // The window must not lie on the middle of the game or on Skip.
+        Rectangle full = new Rectangle(0, 0, 1920, 1040), w0 = new Rectangle(740, 151, 440, 738), none = Rectangle.Empty;
+        Same(App.Room(w0, full, full), new Point(0, 151), "over the middle: to the left edge"); Same(App.Room(w0, none, full), w0.Location, "no game: it stays"); Same(App.Room(new Rectangle(60, 300, 440, 738), full, full), new Point(60, 300), "beside the middle: it stays");
+        Same(App.Room(new Rectangle(1480, 0, 440, 738), full, full), new Point(1480, 0), "at the upper right: it stays"); Same(App.Room(new Rectangle(1480, 280, 440, 738), full, full), new Point(0, 280), "on Skip: to the left");
+        Same(App.Room(w0, new Rectangle(100, 100, 1200, 700), full), new Point(1300, 151), "room at the right of a small game"); Same(App.Room(w0, new Rectangle(600, 100, 1300, 700), full), new Point(160, 151), "or at its left");
+        Same(App.Room(new Rectangle(2600, 900, 440, 738), new Rectangle(1920, 0, 1920, 1040), new Rectangle(1920, 0, 1920, 1040)), new Point(1920, 302), "on a second screen, and all of it to be seen");
+        using (Hidden a = OpenBoss("boss tickets on"))
+        {
+            a.Location = new Point(740, 151); a.Field = full; a.start.PerformClick(); for (int n = 0; n < 40; n++) a.After(.05); Same(a.Left, App.Room(new Rectangle(740, 151, a.Width, a.Height), full, Screen.FromHandle(a.Handle).WorkingArea).X, "Start moves it aside");
+        }
         using (Hidden a = OpenBoss("boss tickets on"))
         {
             Same(Words(a), "IDLE, ", "off"); Is(a.Note.Contains("press Start") && a.start.Text == "Start" && !a.reset.Enabled, "says what to do: " + a.Note); Same(a.modes[App.Fight].Light, Light.Off, "no lamp");
             a.start.PerformClick(); Is(a.B.On && a.B.Starts == 1, "Start fights"); Same(Words(a), "WAITING, FOR THE BOSS", "no boss yet"); Same(a.start.Text + " " + a.modes[App.Fight].Light + " " + a.modes[App.Fight].AccessibleName, "Stop On Boss, running, open", "it runs"); Same(a.Note, "Waiting for a boss.", "the words of the engine"); Look(a, BossStage.Summon, s => s.Tickets = 0); Same(a.Small, "TICKET 1 OF 5", "the first ticket"); Look(a, BossStage.Summon); Same(a.Small, "TICKET 1 OF 5", "it is burnt, and the boss is on its way"); Look(a, BossStage.Scene); Look(a, BossStage.Summon); Same(a.Small, "TICKET 1 OF 5", "also after a scene"); Look(a, BossStage.Won);
             Look(a, BossStage.Gate); Same(Words(a), "ENTERING, AT THE GATE", "goes in"); Look(a, BossStage.Book); Same(Words(a), "READING, THE BESTIARY", "reads the pity");
+            Look(a, BossStage.Walk, s => s.Text = "Waiting. Something covers the middle of the game."); Same(Words(a), "WAITING, GAME IS COVERED", "covered");
             Look(a, BossStage.Walk); Same(Words(a), "WALKING, TO THE TICKET", "walks"); Look(a, BossStage.Summon); Same(Words(a), "CALLING, TICKET 2 OF 5", "the second ticket"); Look(a, BossStage.Fight, s => s.Tickets = 5); Look(a, BossStage.Summon, s => s.Tickets = 5); Same(a.Small, "TICKET 5 OF 5", "never one more than there may be"); Look(a, BossStage.Scene); Same(a.Big, "WATCHING", "a scene");
             Look(a, BossStage.Fight); Same(Words(a), "62%, Han Bi-Ryeong, Nightmare", "a fight: the life, and a short name"); Same(string.Join(", ", a.Facts()), "1, 7, 1 / 5", "the counts"); Look(a, BossStage.Fight, s => { s.Health = .004; s.Name = "A Boss"; s.Grade = ""; }); Same(Words(a), "1%, A Boss", "a little life is not none"); Look(a, BossStage.Fight, s => { s.Health = -1; s.Name = s.Grade = ""; }); Same(Words(a), "FIGHTING, The boss", "nothing could be read");
             Look(a, BossStage.Check, s => { s.Key = 'F'; s.Far = .6; }); Same(Words(a), "F, PRESS IT", "a check"); Same(a.BigColor.ToArgb(), Ink.Gold.ToArgb(), "in gold"); Look(a, BossStage.Check, s => { s.Key = 'E'; s.Mash = true; }); Same(Words(a), "E, SPAM IT", "the other kind"); Look(a, BossStage.Check, s => s.Key = '?'); Same(Words(a), "?, TRYING F AND E", "a letter that could not be read"); Look(a, BossStage.Check, s => s.Key = '.'); Same(Words(a), "..., DO NOT MOVE", "three points: nothing may be pressed"); Look(a, BossStage.Won, s => s.Last = TimeSpan.FromSeconds(104)); Same(Words(a), "WON, IN 1:44", "won");

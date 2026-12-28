@@ -154,6 +154,8 @@ static class Tests
             };
             d.Run(15); Same(went + " " + chosen, "1 " + (want == "" ? "Nightmare" : want), "goes in on " + (want == "" ? "what is chosen" : want)); Is(d.S.Wrong.Count == 0 && d.S.Down.Count == 0, "clean"); Is(d.F.Now.Stage == BossStage.Fight, "then it fights");
         }
+        // Another window lies over the middle of the game: the camera cannot turn there. It says so and waits, and goes on when the window is gone.
+        Dummy v = new Dummy { X = .6, Y = .2, Hit = 0 }; v.W = new BossWishes { Tickets = true }; v.Is("prompt"); v.S.Covered = (x, y) => x > 700 && x < 1200; v.Run(60); Same(v.F.Why, "", "covered: it does not give up"); Is(v.F.Now.Text.Contains("covers"), "covered: says so: " + v.F.Now.Text); v.S.Covered = (x, y) => false; v.Run(40, () => v.Burnt > 0); Same(v.Burnt, 1, "uncovered: it goes on");
         // Put out of the arena, with the gate behind it.
         Dummy o = new Dummy { Lost = true, Hit = 0 }; o.W = new BossWishes { Tickets = true }; o.Is("none"); int turns = 0, from = 0, enter = 0; o.F.Gates = p => { for (; from < o.S.All.Count; from++) { Act a = o.S.All[from].A; if (a.Do == Do.Turn && a.X != 0) turns += a.X; if (a.Do == Do.Down && a.Code == 'E') { enter++; o.Is("fight"); } } return new Gate { Prompt = turns >= 520 && enter == 0 }; };
         o.Run(60, () => enter > 0); Same(enter, 1, "it turns around until it sees the gate: " + turns + " " + o.F.Why); o.Run(1); Is(o.F.Now.Stage == BossStage.Fight && o.S.Down.Count == 0, "and goes in");

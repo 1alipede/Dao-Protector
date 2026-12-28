@@ -184,6 +184,8 @@ namespace Bosses
                 Summon(s, g, t); return;
             }
             if (t - over < PromptAfter) { Tell(BossStage.Look, "Waiting until a ticket can be used.", s, true); return; }
+            // The camera turns with the mouse in the middle of the game. This does not count as a try.
+            if (!stage.Free(g.X + g.W / 2, g.Y + g.H / 2)) { walker.Forget(); Tell(BossStage.Walk, "Waiting. Something covers the middle of the game. Move it to the side.", s, true); Pace = .2; return; }
             if (walks >= WalkTries) { Why = "I cannot find the place for the ticket. Go there, then press Start."; return; }
             // It may stand outside of the arena, with the gate behind it: the game puts everybody out after a while without a boss.
             if (around > 0) { around--; Tell(BossStage.Walk, "Looking around for the gate.", s, true); if (walker.Aside1(g)) stage.Rest(.4, false); gated = -99; return; }
