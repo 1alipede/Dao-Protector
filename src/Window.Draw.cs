@@ -266,7 +266,8 @@ public partial class App
     /// <summary>The text in as few rows as it needs, all about as long, so that no word is left alone in the last one.</summary>
     internal static List<string> Rows0(Graphics g, string text, Font f, float wide)
     {
-        Func<float, List<string>> cut = most => { List<string> rows = new List<string>(); string row = ""; foreach (string w in text.Split(' ')) { string more = row == "" ? w : row + " " + w; if (row != "" && Ink.Wide(g, more, f, 0) > most) { rows.Add(row); more = w; } row = more; } rows.Add(row); return rows; };
+        // The number of a skill stays with its word.
+        text = text.Replace("Skill ", "Skill\u00A0"); Func<float, List<string>> cut = most => { List<string> rows = new List<string>(); string row = ""; foreach (string w in text.Split(' ')) { string more = row == "" ? w : row + " " + w; if (row != "" && Ink.Wide(g, more, f, 0) > most) { rows.Add(row); more = w; } row = more; } rows.Add(row); return rows.Select(s => s.Replace('\u00A0', ' ')).ToList(); };
         List<string> best = cut(wide); if (best.Count == 1) return best;
         for (float w = wide - 4; w > wide / 3; w -= 4) { List<string> less = cut(w); if (less.Count > best.Count || less.Any(s => Ink.Wide(g, s, f, 0) > wide)) break; best = less; }
         return best;
@@ -325,6 +326,7 @@ public partial class App
         if (!field) { Ink.Mark(g, 145, 551, 5, 1, Ink.Good, Ink.Dim); using (Font f = Ink.Font(14.5f)) Ink.Spaced(g, "Connected", f, Ink.Text, 158, Ink.Middle(f, 551), 0, 0); }
         if (mode == Fight && settings.BossCards) using (Font f = Ink.Font(14)) Ink.Spaced(g, "Card Every", f, Ink.Text, 22, Ink.Middle(f, 633), 0, 0);
         bool bad; string note = DiscordNote(out bad);
-        Fit(g, note, 11.4f, false, bad ? Ink.Warn : Ink.Dim, new RectangleF(20, 656, 402, 19)); g.Restore(was);
+        float size = 11.4f; for (; size > 10; size -= .2f) using (Font f = Ink.Font(size)) if (Ink.Wide(g, note, f, 0) <= 394) break;
+        Fit(g, note, size, false, bad ? Ink.Warn : Ink.Dim, new RectangleF(20, 656, 402, 19)); g.Restore(was);
     }
 }

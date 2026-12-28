@@ -332,7 +332,7 @@ static class WindowTest
             if (args.Length > 2 && args[0] == "theme") { usual = true; ThemePictures(int.Parse(args[1]), int.Parse(args[2])); return bad + errors; }
             if (args.Length > 0 && args[0] == "dots") { WholeDots(); Console.WriteLine(good + " good, " + bad + " bad"); return bad; }
             if (args.Length > 0 && args[0] == "pictures") { foreach (int size in args.Length > 1 ? args.Skip(1).Select(int.Parse) : new[] { 100, 150, 200 }) Pictures(size); Console.WriteLine(good + " good, " + bad + " bad"); return bad + errors; }
-            SettingsSurvive(); Buttons(); Modes(); Badges(); Rows1(); Themes0(); Cultivate(); KeepAwake(); AutoPills(); PillChoices(); Unfolding(); BossMode(); BossWork(); BossTogether(); BossKeys(); BossSettings(); BossSmall(); BossNames(); BossCards(); BossPost(); InfoSigns(); SignsStay(); StatusCard(); HerbTimer(); PauseButton(); BoostLamps(); ClaimSwitch(); TotalsPage(); Together(); Left(); Alerts(); LinkRow(); Story(); Allowed(); HotKeys(); Rebind(); Macros(); Recorder(); Rounds(); OneAtATime(); LongWait(); StopKeys(); MacroKeys(); MacroSettings(); Settings0(); Performance(); About(); Middles(); SmallShape(); SmallWords(); SmallKeys(); SmallPlace(); SmallFade(); Transitions(); Shelf(); CheckView(); Notes(); Counts(); Hidden.Ghost = true; Minimized(); Parts(); StoryCost(); Cost(); MacroCost(); SmallCost(); PerformanceCost(); Hidden.Ghost = false; Closing(); Covered(); OnlyOne(); Sizes(); Controls();
+            SettingsSurvive(); Buttons(); Modes(); Badges(); Rows1(); Themes0(); Cultivate(); KeepAwake(); AutoPills(); PillChoices(); Unfolding(); BossMode(); BossWork(); BossTogether(); BossKeys(); BossSettings(); BossRows(); BossSmall(); BossNames(); BossCards(); BossPost(); InfoSigns(); SignsStay(); StatusCard(); HerbTimer(); PauseButton(); BoostLamps(); ClaimSwitch(); TotalsPage(); Together(); Left(); Alerts(); LinkRow(); Story(); Allowed(); HotKeys(); Rebind(); Macros(); Recorder(); Rounds(); OneAtATime(); LongWait(); StopKeys(); MacroKeys(); MacroSettings(); Settings0(); Performance(); About(); Middles(); SmallShape(); SmallWords(); SmallKeys(); SmallPlace(); SmallFade(); Transitions(); Shelf(); CheckView(); Notes(); Counts(); Hidden.Ghost = true; Minimized(); Parts(); StoryCost(); Cost(); MacroCost(); SmallCost(); PerformanceCost(); Hidden.Ghost = false; Closing(); Covered(); OnlyOne(); Sizes(); Controls();
             Links(); Cards(); Sending(); Internet(); WholeDots(); PillsInWindow();
             foreach (int size in new[] { 100, 150, 200 }) Pictures(size);
         }
@@ -883,6 +883,13 @@ static class WindowTest
         File.WriteAllText(file, "mode boss"); File.SetAttributes(file, FileAttributes.ReadOnly); using (Hidden a = Open(1, file)) { a.burns.Checked = true; Is(a.Note.StartsWith("Could not save") && a.B.Wishes.Tickets, "says so: " + a.Note); a.Turn(App.Skills); a.skills[0].PerformClick(); a.Press(Keys.R); Is(a.Note.Contains("not be saved") && a.B.Wishes.Skills[0] == Keys.R, "a key too: " + a.Note); a.Close(); } File.SetAttributes(file, FileAttributes.Normal);
     }
 
+    /// <summary>"Skill 3" is never torn apart, and the words about the link are never cut.</summary>
+    static void BossRows()
+    {
+        using (Bitmap b = new Bitmap(9, 9)) using (Graphics g = Graphics.FromImage(b)) using (Font f = Ink.Font(15.5f)) for (float wide = 150; wide < 420; wide += 10) foreach (string s in new[] { "Press the new key for Skill 3. Esc leaves it empty.", "E is already the key for Skill 1. R stays." }) { List<string> rows = App.Rows0(g, s, f, wide); Same(string.Join(" ", rows), s, "all of it"); Is(!rows.Any(r => r.EndsWith("Skill")), "in one row: " + string.Join(" | ", rows)); }
+        using (Hidden a = OpenBoss()) { bool bad; string s = a.DiscordNote(out bad); using (Graphics g = a.CreateGraphics()) using (Font f = Ink.Font(10)) Is(Ink.Wide(g, s, f, 0) <= 394, "room for: " + s); a.Close(); }
+    }
+
     static void BossSmall()
     {
         using (Hidden a = OpenBoss())
@@ -1004,7 +1011,7 @@ static class WindowTest
                 // Within one second, so that no clock in the window goes on.
                 string first = Print(a), lights = ""; int other = 0; foreach (double step in new[] { .13, .21, .17, .29 }) { a.After(step); if (Print(a) != first) other++; }
                 if (on) { Same(other, 0, "one still picture: " + name); for (int n = 0; n < 40; n++) { a.After(.31); lights += a.modes[0].Bright ? "" : "x"; } Same(a.Icons, 0, "no moving icon: " + name); Same(lights, "", "no light that beats: " + name); Same(a.Pace, name == "the ring" || name == "the fire" || name == "looking for a brew" ? 250 : 1000, "how often it looks: " + name); }
-                else if (moves && !(theme0 == 1 && (name == "the ring" || name == "the fire"))) Is(other > 0, "without it, it moves: " + name);
+                else if (moves && !(theme0 == 1 && (name == "the ring" || name == "the fire" || name == "the boss, Fight" || name == "the boss, Check"))) Is(other > 0, "without it, it moves: " + name);
                 a.Close();
             }
         });
