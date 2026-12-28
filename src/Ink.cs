@@ -161,8 +161,8 @@ class GlowButton : Button
     public Color Fill { get { return fill; } set { if (fill != value) { Soft(); fill = value; Invalidate(); } } }
     Color fill = Color.Empty;
     /// <summary>What stands on the stamp, and the line below the name.</summary>
-    string Stamp { get { string s = Text.Split(' ')[0].ToLowerInvariant(); return s == "check" ? "look" : s == "send" ? "test" : new[] { "stop", "start", "pause", "resume", "record" }.Contains(s) ? s : "start"; } }
-    string Below { get { return Key != "" ? "Key " + Key : Text == "Stop" ? "End it" : Text == "Start" ? "Begin" : Text == "Pause" ? "Take a break" : Text.StartsWith("Resume ") ? Text.Substring(7) + " left" : Text == "Send a Test" ? "To Discord" : ""; } }
+    string Stamp { get { string s = Text.Split(' ')[0].ToLowerInvariant(); return s == "check" ? "look" : s == "send" ? "test" : new[] { "stop", "start", "pause", "resume", "record", "reset" }.Contains(s) ? s : "start"; } }
+    string Below { get { return Key != "" ? "Key " + Key : Text == "Stop" ? "End it" : Text == "Start" ? "Begin" : Text == "Pause" ? "Take a break" : Text.StartsWith("Resume ") ? Text.Substring(7) + " left" : Text == "Send a Test" ? "To Discord" : Text == "Reset" ? "Back to zero" : ""; } }
     /// <summary>How it looks now.</summary>
     protected virtual void Draw(PaintEventArgs e)
     {
@@ -421,7 +421,7 @@ class KeyChip : GlowButton
         string big = Waiting ? "Press a Key" : Text, hint = Waiting ? "Esc" : Taken ? "Taken" : "Change";
         // A long name needs the whole chip, and smaller letters.
         bool all = big.Length > 12; float size = !all ? 14.5f : big.Length < 20 ? 14 : big.Length < 27 ? 12.2f : 11;
-        using (Font f = Ink.Font(size * k)) Ink.Spaced(g, big, f, Waiting ? Ink.Gold : Ink.Text, 11 * k, Ink.Middle(f, Height / 2f), 0, 0);
+        using (Font f = Ink.Font(size * k)) Ink.Spaced(g, big, f, Waiting ? Ink.Gold : big == "None" ? Ink.Dim : Ink.Text, 11 * k, Ink.Middle(f, Height / 2f), 0, 0);
         if (!all) using (Font f = Ink.Font(11.5f * k)) Ink.Spaced(g, hint, f, Taken && !Waiting ? Ink.Warn : over || Focused ? Ink.Text : Ink.Dim, Width - 10 * k, Ink.Middle(f, Height / 2f), 0, 1);
     }
 }

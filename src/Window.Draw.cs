@@ -60,7 +60,7 @@ public partial class App
         feed.Bounds = Area(22, 532 + D, 396, 34); for (int n = 0; n < 4; n++) { wishes[n].Bounds = Area(n % 2 == 0 ? 22 : 228, 574 + 38 * (n / 2) + D, 190, 30); needs[n].Bounds = Rectangle.FromLTRB(P(22 + 100.5f * n), P(651 + D), n == 3 ? wishes[1].Right : P(116.5f + 100.5f * n), P(673 + D)); }
         story.Bounds = Area(22, 534 + D, 396, 102); copy.Bounds = Area(334, 643 + D, 84, 26);
         back.Bounds = Area(22, 48, 76, 26);
-        Control[] row = { calm, themes, minutes, often, pauseFor, chips[0], chips[1], record, chips[2], chips[3] }; for (int n = 0; n < row.Length; n++) row[n].Bounds = row[n] == themes ? Area(100, Rows[n] - 18, 318, 36) : Area(228, Rows[n] - 18, 190, 36); web.Bounds = Area(22, Rows[10] - 18, 190, 36); maker.Bounds = Area(228, Rows[10] - 18, 190, 36);
+        Control[] row = Lines; for (int n = 0; n < row.Length; n++) row[n].Bounds = row[n] == themes ? Area(100, Rows[n] - 18, 318, 36) : Area(228, Rows[n] - 18, 190, 36); web.Bounds = Area(22, Rows[11] - 18, 190, 36); maker.Bounds = Area(228, Rows[11] - 18, 190, 36);
         Letters(link, 15 * k); Letters(ping, 15 * k);
         link.Bounds = Area(138, 541 + D, 272, 20); ping.Bounds = Area(138, 583 + D, 272, 20); link.Top = (int)Math.Round(Ink.Middle(link.Font, (551 + D) * k)); ping.Top = (int)Math.Round(Ink.Middle(ping.Font, (593 + D) * k)); change.Bounds = Area(334, 538 + D, 78, 26);
         // Only as wide as its whole dots, so that none is cut in half at an edge.
@@ -73,17 +73,21 @@ public partial class App
         picker.Bounds = Area(22, 540 + D, 396, 36); rounds.Bounds = Area(22, 608 + D, 190, 36); speed.Bounds = Area(228, 608 + D, 190, 36);
         Named(true); Letters(title, 13.5f * k);
         shelf.Bounds = Area(22, 532 + D, 396, 104); rename.Bounds = Area(22, 643 + D, 96, 26); remove.Bounds = Area(322, 643 + D, 96, 26);
+        LayBoss();
         Signs();
-        start.Bounds = Area(Ink.Look.Start); check.Bounds = trial.Bounds = rec.Bounds = pause.Bounds = Area(Ink.Look.Second);
+        start.Bounds = Area(Ink.Look.Start); check.Bounds = trial.Bounds = rec.Bounds = pause.Bounds = reset.Bounds = Area(Ink.Look.Second);
     }
+    /// <summary>What stands in the rows of the settings.</summary>
+    Control[] Lines { get { return new Control[] { calm, themes, record, minutes, often, pauseFor, chips[0], chips[1], chips[2], chips[3], chips[4] }; } }
     /// <summary>The signs that explain. On the window each one stands behind the name that is drawn there.</summary>
     void Signs()
     {
-        Control[] lines = { calm, themes, minutes, often, pauseFor, chips[0], chips[1], record, chips[2], chips[3] }; about.K = tip.K = k; using (Graphics g = Graphics.FromHwnd(IntPtr.Zero)) using (Font name = Ink.Font(14 * k)) using (Font small = Ink.Font(12.5f * k)) foreach (Info i in Infos)
+        Control[] lines = Lines; about.K = tip.K = k; using (Graphics g = Graphics.FromHwnd(IntPtr.Zero)) using (Font name = Ink.Font(14 * k)) using (Font small = Ink.Font(12.5f * k)) foreach (Info i in Infos)
         {
             i.K = k; if (i.Parent != this) { i.Place(); continue; }
             int row = Array.IndexOf(lines, i.Of); Slider s = i.Of as Slider;
             if (row >= 0) i.Bounds = Area(22 + (int)(Ink.Wide(g, RowNames[row], name, 0) / k) + 5, Rows[row] - 10, 20, 20);
+            else if (s == most || skills.Contains(i.Of)) i.Bounds = Area(i.Of.Left / k + 4 + Ink.Wide(g, i.Title, name, 0) / k, i.Of.Top / k - 20, 20, 18);
             else if (s != null) i.Bounds = Area(s.Left / k + 4 + Ink.Wide(g, i.Title, name, 0) / k, (s == seconds ? 556 : 588) + D, 20, 18);
             else i.Bounds = Area(34 + Ink.Wide(g, i.Title, small, 0) / k, (i.Of == link ? 541 : 583) + D, 20, 20);
         }
@@ -144,15 +148,15 @@ public partial class App
     void IGround.Under(Graphics g, Rectangle part) { Art.Put(g, Ground(), new Rectangle(0, 0, part.Width, part.Height), part); }
 
     /// <summary>The middle of each row of the settings, and what stands there. The controls are on the right.</summary>
-    static readonly int[] Rows = { 128, 166, 232, 270, 308, 374, 412, 450, 516, 554, 620 }, FirstRows = { 0, 2, 5, 8, 10 };
-    static readonly string[] RowNames = { "Performance Mode", "Theme", "Anti AFK Clicks Every", "Status Card Every", "Pause For", "Start / Stop", "Check View", "Log", "Record", "Play" };
-    static readonly string[] Heads = { "General", "Cultivation", "Alchemy", "Macro", "About" };
+    static readonly int[] Rows = { 128, 166, 204, 270, 308, 346, 412, 450, 488, 526, 564, 630 }, FirstRows = { 0, 3, 6, 11 };
+    static readonly string[] RowNames = new[] { "Performance Mode", "Theme", "Log", "Anti AFK Clicks Every", "Status Card Every", "Pause For" }.Concat(KeyWords).ToArray();
+    static readonly string[] Heads = { "General", "Cultivation", "Keys", "About" };
     void SetupGround(Graphics g)
     {
         using (Font f = Ink.Font(20)) Ink.Spaced(g, "Settings", f, Ink.Text, W / 2, Ink.Middle(f, 61), 0, .5f);
-        Color[] of = { Ink.Dim, Ink.Cult, Ink.Jade, Ink.Violet, Ink.Dim };
+        Color[] of = { Ink.Dim, Ink.Cult, Ink.Dim, Ink.Dim };
         for (int n = 0; n < FirstRows.Length; n++) using (Font f = Ink.Font(12.5f)) Ink.Spaced(g, Heads[n], f, of[n], 22, Ink.Middle(f, Rows[FirstRows[n]] - 30), 0, 0);
-        using (Font f = Ink.Font(12)) Ink.Spaced(g, Release, f, Ink.Dim, W - 22, Ink.Middle(f, Rows[10] - 30), 0, 1);
+        using (Font f = Ink.Font(12)) Ink.Spaced(g, Release, f, Ink.Dim, W - 22, Ink.Middle(f, Rows[11] - 30), 0, 1);
         for (int n = 0; n < RowNames.Length; n++) using (Font f = Ink.Font(14)) Ink.Spaced(g, RowNames[n], f, Ink.Text, 22, Ink.Middle(f, Rows[n]), 0, 0);
         using (Pen line = new Pen(Ink.Mix(Ink.Back, Ink.Line, .8), 1)) foreach (int n in FirstRows.Skip(1)) g.DrawLine(line, 22, Rows[n] - 45, 418, Rows[n] - 45);
     }
@@ -182,7 +186,7 @@ public partial class App
         }
         if (clip.IntersectsWith(NoteArea)) DrawNote(g, Ink.Look.Note);
         for (int n = 0; n < 3; n++) if (clip.IntersectsWith(FactArea(n))) Fact(g, n);
-        if (clip.IntersectsWith(PageArea)) { if (page == Pills) PillPage(g); else if (page == Discord) DiscordPage(g); else if (page == Watching) Above(g, seconds, "Alert After", 22, 396, 559 + D); else if (page == Replay) { Above(g, rounds, "Repeat", 22, 190, 591 + D); Above(g, speed, "Speed", 228, 190, 591 + D); } }
+        if (clip.IntersectsWith(PageArea)) { if (page == Pills) PillPage(g); else if (page == Discord) DiscordPage(g); else if (page == Watching) Above(g, seconds, "Alert After", 22, 396, 559 + D); else if (page == Replay) { Above(g, rounds, "Repeat", 22, 190, 591 + D); Above(g, speed, "Speed", 228, 190, 591 + D); } else if (mode == Fight) BossPage(g); }
     }
 
     /// <summary>Where `level` goes to.</summary>

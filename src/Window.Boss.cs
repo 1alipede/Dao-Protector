@@ -19,11 +19,80 @@ public partial class App
     /// <summary>How much life the boss has. It follows softly, and stays while the game hides the bar. -1: nobody knows.</summary>
     double blood = -1;
 
+    internal double Blood { get { return blood; } }
+    /// <summary>It runs, and its end is not in the log yet.</summary>
+    bool fought;
+
+    /// <summary>The page Fight, and the four keys of the page Skills.</summary>
+    internal readonly Toggle locks = new Toggle { Text = "Lock On", AccessibleName = "Lock On: keeps the camera on the boss" }, burns = new Toggle { Text = "Use Tickets", AccessibleName = "Use Tickets: burns Boss Summon Tickets to call the boss" };
+    internal readonly Slider most = new Slider(1, Settings.MostTickets, 1, "") { AccessibleName = "Tickets at Most: how many are burnt after each start", Words = n => n == 1 ? "1 Ticket" : n + " Tickets" };
+    internal readonly KeyChip[] skills = { new KeyChip(), new KeyChip(), new KeyChip(), new KeyChip() };
+    /// <summary>Beside Start.</summary>
+    internal readonly GlowButton reset = new GlowButton { Text = "Reset", AccessibleName = "Reset the Counts" };
+    /// <summary>So many hotkeys there are. In `waiting` the skills come after them.</summary>
+    const int Hots = 5;
+
+    void ExplainBoss()
+    {
+        Explain(locks, locks.Text, "Keeps the camera on the boss: it clicks the middle mouse button whenever the boss is not locked.\nTurn it off if you want to turn the camera yourself.");
+        Explain(burns, burns.Text, "Burns a Boss Summon Ticket when there is no boss, so that the next fight begins by itself.\nIt uses up your real tickets, but never more than you allow below.\nWithout it, the app waits until a boss is there.");
+        Explain(most, "Tickets at Most", "After each Start it burns no more tickets than this.");
+        for (int n = 0; n < skills.Length; n++) Explain(skills[n], "Skill " + (n + 1), "This key is pressed again and again while you fight. Choose the one that your skill has in the game.\nTo change it, click it, then press a letter or a number. Backspace leaves the place empty.");
+        Hint(reset, "Sets the kills and the skill checks back to zero.");
+    }
+    void HearBoss0()
+    {
+        reset.Click += (s, e) => { boss.ClearCounts(); Tick(); };
+        locks.CheckedChanged += (s, e) => { settings.LockOn = locks.Checked; Want(); Save(); Tick(); };
+        // The number comes and goes with its switch.
+        burns.CheckedChanged += (s, e) => { settings.Tickets = burns.Checked; Want(); Save(); if (page == Arena && !Setup && !Mini) Blend(() => { ShowPage(); Tick(); }); else Tick(); };
+        most.Moved += () => { settings.Most = most.Number; Want(); Tick(); }; most.Chosen += () => Save();
+        for (int i = 0; i < skills.Length; i++)
+        {
+            int n = i, at = Hots + i; skills[n].Pressed = Press;
+            skills[n].Click += (s, e) => Ask(waiting == at ? -1 : at); skills[n].LostFocus += (s, e) => { if (waiting == at) Ask(-1); };
+        }
+    }
+    /// <summary>The fighter gets a new object each time, because it reads it from its own thread.</summary>
+    void Want() { boss.Wishes = new BossWishes { Skills = settings.Skills.ToArray(), LockOn = settings.LockOn, Tickets = settings.Tickets, Most = settings.Most }; }
+
+    void LayBoss()
+    {
+        locks.Bounds = Area(22, 530 + D, 396, 34); burns.Bounds = Area(22, 572 + D, 396, 34); most.Bounds = Area(22, 634 + D, 396, 36);
+        for (int n = 0; n < skills.Length; n++) skills[n].Bounds = Area(n % 2 == 0 ? 22 : 228, 554 + 70 * (n / 2) + D, 190, 36);
+    }
+    void BossPage(Graphics g)
+    {
+        if (page == Arena && settings.Tickets) Above(g, most, "Tickets at Most", 22, 396, 617 + D);
+        if (page == Skills) for (int n = 0; n < skills.Length; n++) using (Font f = Ink.Font(14)) Ink.Spaced(g, "Skill " + (n + 1), f, Ink.Text, n % 2 == 0 ? 22 : 228, Ink.Middle(f, 543 + 70 * (n / 2) + D), 0, 0);
+    }
+
+    // ---- The keys of the skills
+
+    string SkillNote(int n) { Keys k = settings.Skills[n]; return "Press the new key for Skill " + (n + 1) + ". " + (k == Keys.None ? "Esc leaves it empty." : "Backspace empties it, Esc keeps " + SkillKey.Name(k) + "."); }
+    /// <summary>A key came while a skill waits. It becomes the skill, or the old one stays and the note says why.</summary>
+    void PressSkill(Keys k)
+    {
+        int n = waiting - Hots, hot = Array.IndexOf(keys, k), other = k == Keys.None ? -1 : Array.IndexOf(settings.Skills, k); Keys old = settings.Skills[n]; bool clear = k == Keys.Back || k == Keys.Delete;
+        waiting = -1; keyBad = false; string stays = old == Keys.None ? "It stays empty." : SkillKey.Name(old) + " stays.";
+        string no = clear ? null : hot >= 0 ? HotKey.Name(k) + " is already the key for " + KeyWords[hot] + "." : SkillKey.Refuse(k) ?? (other >= 0 && other != n ? SkillKey.Name(k) + " is already the key for Skill " + (other + 1) + "." : null);
+        if (k == Keys.Escape || k == old) keyNote = stays;
+        else if (no != null) { keyNote = no + " " + stays; keyBad = true; }
+        else
+        {
+            settings.Skills[n] = clear ? Keys.None : k; Want(); keyNote = clear ? "Skill " + (n + 1) + " is empty now." : SkillKey.Name(k) + " is now the key for Skill " + (n + 1) + ".";
+            if (!Save()) { aside = ""; keyBad = true; keyNote += " It could not be saved, so it is gone after closing."; }
+        }
+        keyUntil = Seconds() + 6; ShowKeys(); Tick();
+    }
+
+    // ---- Start and Stop
+
     /// <summary>It stopped by itself, and the user has not been told anything else since then.</summary>
     bool Downed { get { return !boss.On && foe.StoppedWhy != "" && bossSaid == ""; } }
 
     void BossStop() { if (boss.On) EndBoss("Stopped."); else BeginBoss(); }
-    void EndBoss(string why) { Quiet(); boss.On = false; bossSaid = why; Tick(); }
+    void EndBoss(string why) { Quiet(); boss.On = fought = false; bossSaid = why; Put("Boss", why); Tick(); }
     internal void BeginBoss()
     {
         const string Then = "Stop it first, then start the boss.";
@@ -32,14 +101,15 @@ public partial class App
         if (m != MacroMode.Idle) { Aside("A macro is " + (m == MacroMode.Playing ? "playing" : "being recorded") + ". " + Then); Tick(); return; }
         if (player.On) { Aside("Alchemy is running. " + Then); Tick(); return; }
         if (player.LookOnly) End();
-        bossSaid = ""; blood = -1; struckAt = -99; arena.Forget(); boss.On = true; foe = boss.Now; strikes = foe.Kills + foe.Checks; Tick();
+        bossSaid = ""; blood = -1; struckAt = -99; arena.Forget(); boss.On = true; foe = boss.Now; strikes = foe.Kills + foe.Checks; fought = true; Put("Boss", "Started."); Tick();
     }
 
     /// <summary>Takes in the newest moment of the fight.</summary>
     void MindBoss(double t, double past)
     {
         foe = boss.Now; int now = foe.Kills + foe.Checks; if (now > strikes) struckAt = t; strikes = now;
-        bool fights = boss.On && (foe.Stage == BossStage.Fight || foe.Stage == BossStage.Check || foe.Stage == BossStage.Scene);
+        if (fought && !boss.On && foe.StoppedWhy != "") { fought = false; Put("Boss", "Stopped by itself. " + foe.StoppedWhy); }
+        Spare(Enders); bool fights = boss.On && (foe.Stage == BossStage.Fight || foe.Stage == BossStage.Check || foe.Stage == BossStage.Scene);
         if (!fights) blood = boss.On && foe.Stage == BossStage.Won ? 0 : -1;
         else if (foe.Health >= 0) blood = Still || blood < 0 || foe.Health > blood ? foe.Health : blood + (foe.Health - blood) * (1 - Math.Exp(-9 * past));
     }
@@ -55,7 +125,7 @@ public partial class App
         if (!boss.On)
         {
             if (Downed) { Say("STOPPED", "BY ITSELF", s.StoppedWhy); noteBad = true; }
-            else { Say("IDLE", "", bossSaid != "" ? bossSaid : "Go to the boss in the game, then press Start."); noteBad = bossSaid.StartsWith("Something"); }
+            else { Say("IDLE", "", bossSaid != "" ? bossSaid : "Go to the boss in the game, then press Start."); noteBad = bossSaid.StartsWith("Something"); if (bossSaid == "") TakenNote(4); }
         }
         else if (!s.On) Say("LOOKING", "FOR THE GAME", "Looking for the game...");
         else if (!s.GameInFront) { Say("WAITING", "FOR THE GAME", "Roblox is not in front. Click on it to go on."); noteBad = true; }
