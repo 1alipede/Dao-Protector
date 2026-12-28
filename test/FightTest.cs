@@ -87,6 +87,9 @@ static class Tests
         Dummy d = new Dummy(); d.Hit = 0; d.Is("fight"); d.Run(5);
         Is(d.Taps('E') > 15 && d.Taps('Q') > 15 && Math.Abs(d.Taps('E') - d.Taps('Q')) < 2, "both skills in turn: " + d.Taps('E') + " " + d.Taps('Q'));
         Is(d.Longest('E') < .06 && d.Longest('Q') < .06, "only short taps: " + d.Longest('E')); Same(d.F.Now.Stage, BossStage.Fight, "stage"); Same(d.F.Now.Name, "Han Bi-Ryeong, the Dawn Sky", "name"); Same(d.F.Now.Text, "Fighting Han Bi-Ryeong.", "text"); Same(d.Names, 1, "the name is read once");
+        string kn, kg; foreach (string[] c in new[] { new[] { "Elan theDawn Sky  Nightmare", "Han Bi-Ryeong, the Dawn Sky", "Nightmare" }, new[] { "Han Bi Ryeong the Dawn Sky Heaven Defying", "Han Bi-Ryeong, the Dawn Sky", "Heaven-Defying" }, new[] { "Sun Wukonq, the Midniqht Sky Hard", "Sun Wukong, the Midnight Sky", "Hard" }, new[] { "Dan Mu-Gyeol, the Ninth Bell", "Dan Mu-Gyeol, the Ninth Bell", "" }, new[] { "the Sky", "", "" }, new[] { "", "", "" } })
+        { Names.Find(c[0], out kn, out kg); Same(kn + "|" + kg, c[1] + "|" + c[2], "known: " + c[0]); }
+        Dummy odd = new Dummy { Hit = 0, Named = "xx", Rank = "" }; odd.Is("fight"); odd.Run(3); odd.Named = "Han Bi-Ryeong, the Dawn Sky"; odd.Run(3); Same(odd.F.Now.Name, "Han Bi-Ryeong, the Dawn Sky", "it reads again until it knows the name");
         d.W = new BossWishes { Skills = new[] { Keys.R, Keys.None, Keys.D1, Keys.G } }; int before = d.Taps('E'); d.Run(3); Same(d.Taps('E'), before, "E is no skill any more"); Is(d.Taps('R') > 5 && d.Taps('1') > 5 && d.Taps('G') > 5, "the new ones");
         d.W = new BossWishes { Skills = new Keys[] { 0, 0, 0, 0 } }; int all = d.S.Of(Do.Down).Length; d.Run(2); Same(d.S.Of(Do.Down).Length, all, "without skills nothing is tapped");
         foreach (string what in new[] { "none", "scene", "dead", "prompt" })

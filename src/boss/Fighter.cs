@@ -44,7 +44,7 @@ namespace Bosses
         public double Pace = .066;
 
         double began = -1, seen = -99, lastLock = -99, lastClick = -99, lastSkill = -99, ended = -99, called = -99, named = -99;
-        double health = -1; int skill, tries, walks, names; string name = "", grade = ""; bool fighting; TimeSpan last;
+        double health = -1; int skill, tries, walks, names; string name = "", grade = ""; bool fighting, sure; TimeSpan last;
         // The check that is open now.
         /// <summary>For a letter that cannot be read: F and E in turn.</summary>
         bool turn;
@@ -91,11 +91,13 @@ namespace Bosses
         void Fight(Seen s, Box g, double t, BossWishes w)
         {
             walker.Forget(); tries = walks = 0; seen = t; if (s.Health >= 0) health = s.Health;
-            if (!fighting) { fighting = true; began = t; names = 0; named = -99; name = grade = ""; lastLock = t; Log(LogKind.Info, "A fight begins."); }
+            if (!fighting) { fighting = true; began = t; names = 0; named = -99; sure = false; name = grade = ""; lastLock = t; Log(LogKind.Info, "A fight begins."); }
             Came(); called = -99;
-            if (name == "" && names < 4 && t - named > 1.5)
+            if (!sure && names < 6 && t - named > 1.2)
             {
-                names++; named = t; string n, r; sight.Name(pic, out n, out r); if (n != "") { name = n; grade = r; Log(LogKind.Info, "It is " + n + (r == "" ? "." : ", " + r + ".")); }
+                names++; named = t; string n, r, known, rank; sight.Name(pic, out n, out r);
+                if (Names.Find(n + " " + r, out known, out rank)) { sure = true; name = known; grade = rank != "" ? rank : r; Log(LogKind.Info, "It is " + name + (grade == "" ? "." : ", " + grade + ".")); }
+                else if (n != "" && name == "") { name = n; grade = r; }
                 t = stage.Clock();
             }
             if (s.Lock != null) lastLock = t;
