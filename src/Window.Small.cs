@@ -176,6 +176,7 @@ public partial class App
         if (t < asideUntil && aside != "" && asideMode == mode) Put1(aside);
         else if (mode == Cultivate) LineWatch(t);
         else if (mode == Refine) LineBrew();
+        else if (mode == Fight) LineBoss();
         else LineMacro();
         // One line, whatever the sentence was.
         line = line.Replace('\n', ' ');
@@ -188,7 +189,7 @@ public partial class App
         else if (s == null) Put1("Finding the game");
         else if (watcher.PausedUntil != null) { Put1(Small.ToLowerInvariant()); LineBad = false; }
         else if (s.Alarm || s.Text.StartsWith("Could not")) Put1(s.Text);
-        else if (s.Held) Put1("During alchemy");
+        else if (s.Held) Put1(boss.On ? "During the fight" : "During alchemy");
         else if (s.Gain != null) Put1(s.Kind ?? "Gain", ", " + Third.ToLowerInvariant());
         else Put1(Calm(Small));
         if (on && !(s != null && s.Alarm) && testNote == "") LineBad = told != "" && toldBad && t < toldUntil || s != null && s.Text.StartsWith("Could not");
@@ -258,8 +259,8 @@ public partial class App
     /// <summary>The part of Show that is only for the small window. True while the ring moves.</summary>
     bool ShowBar(bool seen, bool live, Light[] lights)
     {
-        Other = Light.Off; for (int n = 1; n < 3; n++) { int i = (mode + n) % 3; if (lights[i] > Other) { Other = lights[i]; other = i; } }
-        int next = (mode + 1) % 3; string[] names = modes.Select(m => m.Text).ToArray();
+        Other = Light.Off; for (int n = 1; n < modes.Length; n++) { int i = (mode + n) % modes.Length; if (lights[i] > Other) { Other = lights[i]; other = i; } }
+        int next = (mode + 1) % modes.Length; string[] names = modes.Select(m => m.Text).ToArray();
         string busy = Other == Light.Off ? "" : names[other] + (Other == Light.Look ? " needs a look." : " is running."), name = names[mode] + (busy == "" ? "" : ", " + busy.TrimEnd('.'));
         Say1(wheel, (busy == "" ? "" : busy + "\n") + "Click for " + names[next] + "."); if (wheel.AccessibleName != name) wheel.AccessibleName = name;
         if (!seen) return false;

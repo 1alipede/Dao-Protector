@@ -18,7 +18,7 @@ class TalismanLook : Look
     public TalismanLook() : base("Talisman")
     {
         Small = "font-talisman.ttf"; Large = "font-talisman-large.ttf"; Corner = 0; Knob = 41;
-        Title = ""; Modes = new[] { new RectangleF(168, 52, 126, 27), new RectangleF(168, 79, 126, 27), new RectangleF(168, 106, 126, 27) }; ModeHigh = 27; ModeSide = new float[3]; ModeSize = 16;
+        Title = ""; Modes = new[] { new RectangleF(168, 44, 126, 24), new RectangleF(168, 69, 126, 24), new RectangleF(168, 94, 126, 24), new RectangleF(168, 119, 126, 24) }; ModeHigh = 24; ModeSide = new float[4]; ModeSize = 16;
         Stage = new RectangleF(0, 0, 166, 478); Words = new RectangleF(167, 144, 252, 104); WordSide = 0; WordSize = 54;
         Note = new RectangleF(168, 249, 250, 62); NoteSide = 0; NoteSize = 15.5f; Page = 512; Tabs = 491; TabSize = 14.2f; LogSize = 11.1f;
         Facts = new[] { Spot.Row(168, 418, 328), Spot.Row(168, 418, 362), Spot.Row(168, 418, 396) };
@@ -26,19 +26,19 @@ class TalismanLook : Look
 
     public override void Colors()
     {
-        Ink.Back = night; Ink.Panel = Hex(0x131824); Ink.Line = Hex(0x30374a); Ink.Text = Hex(0xf3ead2); Ink.Dim = Hex(0x8d93a3); Ink.Jade = Hex(0xf0b35c); Ink.Violet = Hex(0xe6dec9);
+        Ink.Back = night; Ink.Panel = Hex(0x131824); Ink.Line = Hex(0x30374a); Ink.Text = Hex(0xf3ead2); Ink.Dim = Hex(0x8d93a3); Ink.Jade = Hex(0xf0b35c); Ink.Violet = Hex(0xe6dec9); Ink.Foe = Hex(0xc4a6ee);
         Ink.Qi = Hex(0x6f9ee0); Ink.Physique = Hex(0xe8b33c); Ink.Gold = Hex(0xf0c060); Ink.Good = Hex(0xa9cf94); Ink.Bad = Hex(0xff7d55); Ink.Warn = Hex(0xff9a66); Ink.Paper = Ink.Mix(Ink.Back, Ink.Text, .035);
     }
     public override Color Cult(bool cold) { return Hex(cold ? 0x92b8f0 : 0xe8b33c); }
     /// <summary>The button that ends a recording asks for the color of cultivation, but among the white papers it is white too.</summary>
-    public override Color Deep(int mode) { return Hex(mode == 2 || open == 2 ? 0xe1d8c2 : mode == 1 ? 0xa8281c : Ink.Cold ? 0x2b5291 : 0xe8b33c); }
+    public override Color Deep(int mode) { return Hex(mode == 3 || open == 3 ? 0x6a45a0 : mode == 2 || open == 2 ? 0xe1d8c2 : mode == 1 ? 0xa8281c : Ink.Cold ? 0x2b5291 : 0xe8b33c); }
     public override Color Rest { get { return Deep(open); } }
 
     // ---- The ground: nothing but the name, two lines, and the ash when all is burnt
 
     public override string Sky(Scene s)
     {
-        open = s.Mode; string own = s.Mode + " " + s.Act + (s.Mode == 0 && s.Cold ? " cold" : "");
+        open = s.Mode; if (s.Mode == 3) s = s.AsMacro(); string own = s.Mode + " " + s.Act + (s.Mode == 0 && s.Cold ? " cold" : "");
         return s.Mode != 2 ? own : s.Act == Act.Off ? own + " " + s.Macros + " " + s.Chosen : s.Act == Act.Play || s.Act == Act.Seek ? own + " " + s.Rounds : own;
     }
     public override void Ground(Graphics g, Scene s)
@@ -141,10 +141,10 @@ class TalismanLook : Look
     /// <summary>The embers fall slowly, so few pictures are enough. The games and a new paper need more.</summary>
     public override int Pace(Scene s)
     {
-        if (s.Act == Act.Off || s.Act == Act.Done && s.Flash <= 0) return 0; if (s.Act == Act.Ring || s.Act == Act.Fire) return 33;
+        if (s.Mode == 3) s = s.AsMacro(); if (s.Act == Act.Off || s.Act == Act.Done && s.Flash <= 0) return 0; if (s.Act == Act.Ring || s.Act == Act.Fire) return 33;
         return s.Mode == 0 ? s.Act == Act.Stop ? 66 : s.Act == Act.Seek || s.Flash > 0 ? 50 : 70 : s.Act == Act.Seek ? 50 : s.Flash > 0 ? 40 : s.Act == Act.Play || s.Act == Act.Tape ? 60 : 90;
     }
-    public override void Move(Canvas c, Scene s) { if (s.Mode == 0) Watch(c, s); else if (s.Mode == 1) Brew(c, s); else Shadow(c, s); }
+    public override void Move(Canvas c, Scene s) { if (s.Mode == 3) s = s.AsMacro(); if (s.Mode == 0) Watch(c, s); else if (s.Mode == 1) Brew(c, s); else Shadow(c, s); }
     static void At(Canvas c, Bitmap b, float x, float y, double strong = 1) { c.Put(b, c.P(x), c.P(y), strong); }
     static double Frac(double n) { return n - Math.Floor(n); }
     static float Height0(double level) { return (float)(Least + (Whole - Least) * Math.Max(0, Math.Min(1, level))); }
@@ -331,7 +331,7 @@ class TalismanLook : Look
     /// <summary>A name in the list. A small triangle stands before the open one.</summary>
     public override void Mode(Graphics g, int mode, string name, RectangleF r, float k, bool lit, bool over, int state, Color own, Color lamp)
     {
-        float x = lit ? 16 * k : 0, y = 13.5f * k; if (lit) using (SolidBrush b = new SolidBrush(own)) g.FillPolygon(b, new[] { new PointF(.5f * k, y - 5.2f * k), new PointF(9.5f * k, y), new PointF(.5f * k, y + 5.2f * k) });
+        float x = lit ? 16 * k : 0, y = 12.3f * k; if (lit) using (SolidBrush b = new SolidBrush(own)) g.FillPolygon(b, new[] { new PointF(.5f * k, y - 5.2f * k), new PointF(9.5f * k, y), new PointF(.5f * k, y + 5.2f * k) });
         using (Font f = Ink.Font(ModeSize * k)) { Ink.Spaced(g, name, f, lit || over ? Ink.Text : Ink.Dim, x, Ink.Middle(f, y), 0, 0); if (state > 0) { float at = x + Ink.Wide(g, name, f, 0) + 10 * k; Lamp(g, at, y + .5f * k, k, lamp); } }
     }
     /// <summary>A small paper. When it is off, only the upper end of it hangs there.</summary>
@@ -361,12 +361,12 @@ class TalismanLook : Look
     }
     public override void Bar(Graphics g, Scene s)
     {
-        string paper; int sign; double shade; if (Small0(s, out paper, out sign, out shade) == "") return; Charm c = Tiny0(s, paper, sign, shade);
+        if (s.Mode == 3) s = s.AsMacro(); string paper; int sign; double shade; if (Small0(s, out paper, out sign, out shade) == "") return; Charm c = Tiny0(s, paper, sign, shade);
         Art.Put(g, c.All, new Rectangle(P(4, s) + P(6, s), 0, c.All.Width, P(4, s)), new Rectangle(0, 0, c.All.Width, P(4, s)));
     }
     public override void Tiny(Canvas c, Scene s)
     {
-        string paper; int sign; double shade; string any = Small0(s, out paper, out sign, out shade); int x = c.P(6), y = -c.P(4); Graphics g = c.G;
+        if (s.Mode == 3) s = s.AsMacro(); string paper; int sign; double shade; string any = Small0(s, out paper, out sign, out shade); int x = c.P(6), y = -c.P(4); Graphics g = c.G;
         if (any == "")
         {
             int d = c.P(48); c.Put(Art.Picture("talisman-core.png", c.P(26), c.P(26)), c.P(24) - c.P(26) / 2, c.P(24) - c.P(26) / 2); if (s.Closing < 0) return; float r = (float)(12 + 9 * Math.Min(1, s.Closing));

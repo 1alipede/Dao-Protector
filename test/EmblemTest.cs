@@ -90,6 +90,9 @@ static class EmblemTest
         v = new PillVisit { Now = new Running { Times = 9.1, Left = TimeSpan.FromMinutes(153) }, Back = true, Fortune = false, Rests = true, Wait = TimeSpan.FromMinutes(153) }; card("back", Notice.Pills("Qi", v, false, "1"));
         v = new PillVisit { Now = new Running(), Fortune = true }; card("fortune", Notice.Pills("Qi", v, true, "1"));
         card("test-watch", Cultivation.Webhook.WithPicture(Cultivation.Webhook.Body("🔔 The Test Works", "Alerts from Dao Protector will come to this channel.", 0x4FD8FF, "1"), null)); card("test-brew", global::Webhook.Named(global::Webhook.Test()));
+        BossRun fights = new BossRun { Checks = 34, Tickets = 5, Ran = TimeSpan.FromMinutes(23.5), Fight = TimeSpan.FromSeconds(104), PityRead = true, Pity = new[] { new Pity { Boss = "Han Bi-Ryeong", Drop = "Immortal Inheritance", Now = 37, Most = 100 } } };
+        for (int n = 0; n < 5; n++) fights.Beat("Han Bi-Ryeong, the Dawn Sky", "Nightmare"); card("boss", global::Webhook.Named(BossCard.Body(fights, false, "")));
+        for (int n = 0; n < 2; n++) fights.Beat("Han Bi-Ryeong, the Dawn Sky", "Nightmare"); fights.Checks = 47; fights.Tickets = 7; fights.Ran = TimeSpan.FromMinutes(33); fights.Pity[0].Now = 39; card("boss-end", global::Webhook.Named(BossCard.Body(fights, true, "The ticket could not be used. Do you have one left?")));
         Pill[] some = new[] { 910, 1000, 910, 0, 910, 1000, 725 }.Select(n => new Pill { Times = n, Name = "Refined Lightning Pill", Grade = "Flawless", Purity = 99, Lasts = "6:30" }).ToArray();
         Pill other = new Pill { Times = 500, Name = "Calm Mind Pill", Grade = "Fine", Purity = 71, Lasts = "12:00" };
         File.WriteAllText(Path.Combine(folder, "card-refining.json"), global::Webhook.Named(global::Webhook.Card(some, "77%", TimeSpan.FromMinutes(65.5), false, "")));

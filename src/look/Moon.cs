@@ -11,22 +11,22 @@ class MoonLook : Look
 
     public override void Colors()
     {
-        Ink.Back = Hex(0x0a0a0b); Ink.Panel = Hex(0x1a1718); Ink.Line = Hex(0x3e3536); Ink.Text = Hex(0xe9dfd0); Ink.Dim = Hex(0x9a8f85); Ink.Jade = Hex(0xdda94f); Ink.Violet = Hex(0xcfd3d8);
+        Ink.Back = Hex(0x0a0a0b); Ink.Panel = Hex(0x1a1718); Ink.Line = Hex(0x3e3536); Ink.Text = Hex(0xe9dfd0); Ink.Dim = Hex(0x9a8f85); Ink.Jade = Hex(0xdda94f); Ink.Violet = Hex(0xcfd3d8); Ink.Foe = Hex(0xa88fd8);
         Ink.Qi = Hex(0x93b6ba); Ink.Physique = Hex(0xc8412e); Ink.Gold = Hex(0xdda94f); Ink.Good = Hex(0x9dba72); Ink.Bad = Hex(0xe0604a); Ink.Warn = Hex(0xe08a5c); Ink.Paper = Ink.Mix(Ink.Back, Ink.Text, .035);
     }
     public override Color Cult(bool cold) { return Hex(cold ? 0x7fb0b4 : 0xc8412e); }
-    public override Color Deep(int mode) { return Hex(mode == 2 ? 0xd9d6ce : mode == 1 ? 0x8a5c1c : Ink.Cold ? 0x2f5a60 : 0x9c2a1e); }
+    public override Color Deep(int mode) { return Hex(mode == 3 ? 0x5b3f91 : mode == 2 ? 0xd9d6ce : mode == 1 ? 0x8a5c1c : Ink.Cold ? 0x2f5a60 : 0x9c2a1e); }
 
     public override string Sky(Scene s)
     {
-        string own = s.Cold ? "silver" : "red";
+        if (s.Mode == 3) s = s.AsMacro(); string own = s.Cold ? "silver" : "red";
         if (s.Mode == 0) return s.Act == Act.Off ? "dark" : s.Act == Act.Pause ? own + " pause" : s.Act == Act.Stop ? own + " stop" : own;
         if (s.Mode == 2) return s.Act == Act.Off ? "shadow idle" : "shadow";
         return s.Act == Act.Off || s.Act == Act.Stop ? "dark" : s.Act == Act.Fire ? "gold fire" : "gold";
     }
     public override void Ground(Graphics g, Scene s)
     {
-        string[] now = Sky(s).Split(' '); string more = now.Length > 1 ? now[1] : ""; Art.Put(g, Art.Sky(now[0], P(440, s), P(400, s)), 0, 0);
+        if (s.Mode == 3) s = s.AsMacro(); string[] now = Sky(s).Split(' '); string more = now.Length > 1 ? now[1] : ""; Art.Put(g, Art.Sky(now[0], P(440, s), P(400, s)), 0, 0);
         double dim = more == "stop" ? .42 : more == "pause" ? .5 : more == "idle" ? .45 : 0; if (dim > 0) using (SolidBrush b = new SolidBrush(Ink.Fade(Ink.Back, dim))) g.FillRectangle(b, 0, 0, 440, 400);
         if (more == "fire") using (SolidBrush b = new SolidBrush(Ink.Fade(Ink.Back, .74))) g.FillEllipse(b, Round(R + .5f));
         Art.Put(g, Front(s), 0, P(FrontAt, s)); using (Pen line = new Pen(Ink.Mix(Ink.Back, Ink.Line, .75), 1)) g.DrawLine(line, 22, 473.5f, 418, 473.5f);
@@ -75,7 +75,7 @@ class MoonLook : Look
     /// <summary>The clouds drift slowly, so few pictures are enough while nothing else moves. A gain shines a little quicker.</summary>
     public override int Pace(Scene s)
     {
-        if (s.Act == Act.Off) return 0; int p = base.Pace(s); if (s.Mode == 0 && s.Act != Act.Seek && s.Flash > 0) p = 50;
+        if (s.Mode == 3) s = s.AsMacro(); if (s.Act == Act.Off) return 0; int p = base.Pace(s); if (s.Mode == 0 && s.Act != Act.Seek && s.Flash > 0) p = 50;
         return s.Act == Act.Stop ? 50 : p == 0 ? 100 : p;
     }
     /// <summary>The shadow with its soft edge. It is the same for some seconds, so it is kept.</summary>
@@ -96,7 +96,7 @@ class MoonLook : Look
 
     public override void Move(Canvas c, Scene s)
     {
-        bool alarm = s.Act == Act.Stop; string sky = Sky(s); if (Veil(s)) c.Put(Cover(s), c.P(97), c.P(89));
+        if (s.Mode == 3) s = s.AsMacro(); bool alarm = s.Act == Act.Stop; string sky = Sky(s); if (Veil(s)) c.Put(Cover(s), c.P(97), c.P(89));
         // The light answers to each gain, and beats while something is wrong.
         double glow = Math.Max(s.Flash * .8, alarm ? .25 + .55 * s.Beat(s.Mode == 0 ? 5 : 1.6) : 0); if (glow > 0) c.Put(Halo(s, s.Mode == 1 && s.Graded ? s.Mood : alarm ? Ink.Bad : Ink.Mix(s.Mode == 0 ? Ink.Cult : s.Mood, Color.White, .25)), c.P(83), c.P(75), glow);
         Graphics g = c.G; if (s.Act == Act.Seek) Seek(g, s, s.Mode == 0 ? Ink.Mix(Ink.Cult, Color.White, .4) : Color.White);
@@ -172,7 +172,7 @@ class MoonLook : Look
     }
     public override void Tiny(Canvas c, Scene s)
     {
-        const float C = 24, R0 = 19; RectangleF ring = new RectangleF(C - R0, C - R0, 2 * R0, 2 * R0); string sky = Sky(s).Split(' ')[0]; int side = c.P(2 * R0); Graphics g = c.G;
+        if (s.Mode == 3) s = s.AsMacro(); const float C = 24, R0 = 19; RectangleF ring = new RectangleF(C - R0, C - R0, 2 * R0, 2 * R0); string sky = Sky(s).Split(' ')[0]; int side = c.P(2 * R0); Graphics g = c.G;
         c.Put(Art.Made("small " + sky, side, side, to => { using (TextureBrush sun = new TextureBrush(Art.Sky(sky, side * 440 / 236, side * 400 / 236))) { sun.TranslateTransform(-side * 102f / 236, -side * 94f / 236); to.FillEllipse(sun, .5f, .5f, side - 1, side - 1); } }), c.P(C - R0), c.P(C - R0));
         if (Veil(s)) using (GraphicsPath p = Shade(new PointF(C, C), R0, new PointF(C + (float)(3 + 36 * s.Level / Whole) * .87f, C - (float)(3 + 36 * s.Level / Whole) * .49f), R0 + .4f)) using (SolidBrush b = new SolidBrush(Color.FromArgb(235, 9, 8, 9))) g.FillPath(b, p);
         if (s.Act == Act.Ring) { Dot(g, Ink.Back, C, C, 10.5f); if (s.Closing >= 0) using (Pen p = new Pen(Color.White, 1.6f)) { float r = (float)(10.5 + 8 * Math.Min(1, s.Closing)); g.DrawEllipse(p, C - r, C - r, 2 * r, 2 * r); } }

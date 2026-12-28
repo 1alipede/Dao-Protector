@@ -11,7 +11,7 @@ class BrushLook : Look
     {
         Small = "font-ink.ttf"; Large = "font-ink-large.ttf"; Size = 1; LargeSize = 1.05f; PlainNumbers = true; Corner = 4; Knob = 20;
         Title = "Dao Protector"; TitleSize = 14.5f; TitleGap = 0;
-        Modes = new[] { new RectangleF(12, 88, 96, 80), new RectangleF(12, 178, 96, 80), new RectangleF(12, 268, 96, 80) }; ModeHigh = 80;
+        Modes = new[] { new RectangleF(12, 54, 96, 80), new RectangleF(12, 136, 96, 80), new RectangleF(12, 218, 96, 80), new RectangleF(12, 300, 96, 80) }; ModeHigh = 80;
         Stage = new RectangleF(100, 90, 292, 292); Words = new RectangleF(139, 186, 214, 100); WordSize = 36;
         Note = new RectangleF(22, 382, 396, 46); NoteSide = 0; NoteSize = 21; Page = 494; Tabs = 475; TabGap = 24; TabSize = 14.5f;
         Facts = new[] { Fact(22, 122), Fact(156, 132), Fact(290, 130) }; Start = new RectangleF(22, 650, 190, 64); Second = new RectangleF(228, 650, 190, 64);
@@ -20,11 +20,11 @@ class BrushLook : Look
 
     public override void Colors()
     {
-        Ink.Back = Hex(0x141311); Ink.Panel = Hex(0x201e1a); Ink.Line = Hex(0x4c463c); Ink.Text = Hex(0xece4d4); Ink.Dim = Hex(0x9c9486); Ink.Jade = Hex(0xc08a2e); Ink.Violet = Hex(0x7d8f9d);
+        Ink.Back = Hex(0x141311); Ink.Panel = Hex(0x201e1a); Ink.Line = Hex(0x4c463c); Ink.Text = Hex(0xece4d4); Ink.Dim = Hex(0x9c9486); Ink.Jade = Hex(0xc08a2e); Ink.Violet = Hex(0x7d8f9d); Ink.Foe = Hex(0xa07ba5);
         Ink.Qi = Hex(0xb9d3d3); Ink.Physique = Hex(0xb93226); Ink.Gold = Hex(0xd8a657); Ink.Good = Hex(0xa3b57c); Ink.Bad = Hex(0xdd5a46); Ink.Warn = Hex(0xe0925e); Ink.Paper = Ink.Back;
     }
     public override Color Cult(bool cold) { return Hex(0xb93226); }
-    public override Color Deep(int mode) { return Hex(mode == 2 ? 0x7d8f9d : mode == 1 ? 0xc08a2e : 0xb93226); }
+    public override Color Deep(int mode) { return Hex(mode == 3 ? 0x957099 : mode == 2 ? 0x7d8f9d : mode == 1 ? 0xc08a2e : 0xb93226); }
 
     public override string Sky(Scene s) { return "ink"; }
     public override void Ground(Graphics g, Scene s) { Paper(g); }
@@ -44,10 +44,10 @@ class BrushLook : Look
     static void Brushed(Canvas c, BrushRing r, Color color, double part, double strong = 1, float dx = 0, float dy = 0) { if (part <= 0) return; int side = 2 * c.P(144); c.Put(r.Cut(side, color, part), c.P(Core.X + dx) - side / 2, c.P(Core.Y + dy) - side / 2, strong); }
 
     /// <summary>The stroke rests while nothing changes: it is drawn anew when a part of it goes.</summary>
-    public override int Pace(Scene s) { return s.Mode == 0 && s.Act != Act.Seek ? s.Act == Act.Stop ? 66 : 0 : s.Act == Act.Pill || s.Act == Act.Done ? 0 : base.Pace(s); }
+    public override int Pace(Scene s) { if (s.Mode == 3) s = s.AsMacro(); return s.Mode == 0 && s.Act != Act.Seek ? s.Act == Act.Stop ? 66 : 0 : s.Act == Act.Pill || s.Act == Act.Done ? 0 : base.Pace(s); }
     public override void Move(Canvas c, Scene s)
     {
-        Graphics g = c.G; Color bone = Ink.Text, pale = Ink.Mix(Ink.Back, bone, .28), gray = Ink.Mix(Ink.Back, bone, .5), wrong = Ink.Mix(Ink.Bad, Ink.Back, .35), blue = Ink.Mix(Ink.Back, Ink.Violet, .6);
+        if (s.Mode == 3) s = s.AsMacro(); Graphics g = c.G; Color bone = Ink.Text, pale = Ink.Mix(Ink.Back, bone, .28), gray = Ink.Mix(Ink.Back, bone, .5), wrong = Ink.Mix(Ink.Bad, Ink.Back, .35), blue = Ink.Mix(Ink.Back, Ink.Violet, .6);
         if (s.Mode == 0)
         {
             if (s.Act == Act.Off || s.Act == Act.Seek) Brushed(c, hair, pale, 1); else { using (Pen p = new Pen(Ink.Mix(Ink.Back, s.Act == Act.Stop ? Ink.Bad : bone, s.Act == Act.Stop ? .45 : .24), 1.5f) { DashPattern = new[] { 1.3f, 4.6f } }) if (s.Level < .98 || s.Act == Act.Stop) g.DrawEllipse(p, Round(118)); }
@@ -94,8 +94,8 @@ class BrushLook : Look
     /// <summary>The character of the mode, and beside it the stroke that gets shorter.</summary>
     public override void Tiny(Canvas c, Scene s)
     {
-        bool on = s.Act != Act.Off; int side = c.P(42), high = c.P(44), top = c.P(2); double part = s.Act == Act.Run || s.Act == Act.Pause ? s.Level : s.Act == Act.Play ? s.Swept : s.Act == Act.Tape ? s.Ms % 60000 / 60000.0 : s.Act == Act.Ring ? 1 - Math.Max(0, Math.Min(1, s.Closing)) : on && s.Act != Act.Seek ? 1 : 0; int left = (int)(high * part);
-        c.Put(Art.Of("mode" + s.Mode, side, side, s.Act == Act.Stop ? Ink.Bad : on ? Ink.Text : Ink.Dim), c.P(8), c.P(2), s.Act == Act.Stop ? .55 + .45 * s.Beat(5) : 1); Bitmap b = Art.Of("bar", c.P(6), high, s.Act == Act.Stop ? Ink.Bad : s.Mode == 0 ? Ink.Cult : on ? s.Mood : Ink.Dim);
+        int sign = s.Mode; if (s.Mode == 3) s = s.AsMacro(); bool on = s.Act != Act.Off; int side = c.P(42), high = c.P(44), top = c.P(2); double part = s.Act == Act.Run || s.Act == Act.Pause ? s.Level : s.Act == Act.Play ? s.Swept : s.Act == Act.Tape ? s.Ms % 60000 / 60000.0 : s.Act == Act.Ring ? 1 - Math.Max(0, Math.Min(1, s.Closing)) : on && s.Act != Act.Seek ? 1 : 0; int left = (int)(high * part);
+        c.Put(Art.Of("mode" + sign, side, side, s.Act == Act.Stop ? Ink.Bad : on ? Ink.Text : Ink.Dim), c.P(8), c.P(2), s.Act == Act.Stop ? .55 + .45 * s.Beat(5) : 1); Bitmap b = Art.Of("bar", c.P(6), high, s.Act == Act.Stop ? Ink.Bad : s.Mode == 0 ? Ink.Cult : on ? s.Mood : Ink.Dim);
         c.Put(Art.Of("bar", c.P(6), high, Ink.Mix(Ink.Back, Ink.Text, .2)), c.P(1), top); if (left > 0) c.Put(b, new Rectangle(c.P(1), top + high - left, b.Width, left), new Rectangle(0, high - left, b.Width, left));
         if (s.Act == Act.Seek) Dot(c.G, Ink.Text, 4, (float)(24 + 19 * Math.Sin(s.Turn * 2.4)), 2.6f);
         if (s.Act == Act.Fire && s.Ball >= 0) Dot(c.G, s.Inside ? Ink.Good : Ink.Bad, 4, (float)(4 + 40 * s.Ball), 3);
