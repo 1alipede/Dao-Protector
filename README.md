@@ -8,7 +8,7 @@
 ![C#](https://img.shields.io/badge/C%23-.NET%20Framework%204-D9A441?style=flat-square&labelColor=0A0808)
 ![Dependencies](https://img.shields.io/badge/dependencies-none-F2E8D8?style=flat-square&labelColor=0A0808)
 
-[**Download 1.4.0**](https://github.com/1alipede/Dao-Protector/releases/latest) · [Quick Start](#quick-start) · [Themes](#themes) · [Cultivation](#cultivation) · [Alchemy](#alchemy) · [Macro](#macro) · [Boss](#boss) · [Tips](#tips-and-fixes) · [Working Together](#working-together) · [Discord](#discord) · [Frame Rate and Ping](#frame-rate-and-ping) · [Privacy](#privacy-and-safety) · [Fonts](#fonts) · [Build](#build-from-source)
+[**Download 1.4.1**](https://github.com/1alipede/Dao-Protector/releases/latest) · [Quick Start](#quick-start) · [Themes](#themes) · [Cultivation](#cultivation) · [Alchemy](#alchemy) · [Macro](#macro) · [Boss](#boss) · [Tips](#tips-and-fixes) · [Working Together](#working-together) · [Discord](#discord) · [Frame Rate and Ping](#frame-rate-and-ping) · [Privacy](#privacy-and-safety) · [Fonts](#fonts) · [Build](#build-from-source)
 
 <img src="docs/preview.webp" alt="The window in each of its six themes" width="352">
 
@@ -92,7 +92,7 @@ A **Dao Protector** (护道者) is the one who stands guard while someone else c
 > [!IMPORTANT]
 > Close Cultivation Watcher and Cauldron Keeper first. If one of them runs next to this app, you get double alerts and double key presses.
 
-1. Download [**Dao Protector 1.4.0**](https://github.com/1alipede/Dao-Protector/releases/latest) and put it in a folder of its own. There is nothing to install.
+1. Download [**Dao Protector 1.4.1**](https://github.com/1alipede/Dao-Protector/releases/latest) and put it in a folder of its own. There is nothing to install.
 2. For messages on your phone, [create a webhook](#create-a-webhook) in Discord and paste its link into **Webhook** on the **Discord** page. To be pinged, also enter [your Discord ID](#get-your-discord-id) into **ID to Ping**.
 3. **To watch your training:** start Roblox and begin to train. Choose **Cultivation** at the top of the app and press **Start**.
 4. **To brew:** go to the cauldron. Choose **Alchemy** at the top of the app, then **Minigame Only** or **Repeat**. Press **F6** or **Start**, then start the brew in the game. Press **F6** again to stop.
@@ -105,7 +105,7 @@ A **Dao Protector** (护道者) is the one who stands guard while someone else c
 The app is not signed, so Windows may show a warning when you open it for the first time.
 
 > [!WARNING]
-> **Some antivirus programs flag this app**, among them BitDefender. On December 28, 2026, Microsoft Defender found nothing in 1.4.0, but it did flag 1.3.0 Beta and 1.1.0, so Windows may still block or delete a download. This looks like a false alarm. [Why, and what you can do](#why-antivirus-programs-flag-it).
+> **Some antivirus programs flag this app**, among them BitDefender. **Microsoft Defender flags 1.4.1** (`Trojan:Win32/Wacatac.C!ml`), but found nothing in [1.4.0](https://github.com/1alipede/Dao-Protector/releases/tag/v1.4.0), which is the same app without **All Tickets**. So Windows may block or delete the download. This looks like a false alarm. [Why, and what you can do](#why-antivirus-programs-flag-it).
 
 ## The Window
 
@@ -626,7 +626,7 @@ For the best result:
 
 ## Why Antivirus Programs Flag It
 
-On VirusTotal, 10 of 69 engines flag version **1.4.0**. The other 59 detected nothing, including Microsoft, Kaspersky, ESET, Malwarebytes, Avast and Sophos. Scanned on December 28, 2026.
+On VirusTotal, 11 of 69 engines flag version **1.4.1**. The other 58 detected nothing, including Kaspersky, ESET, Malwarebytes, Avast and Sophos. Scanned on December 28, 2026.
 
 | Engine | Label |
 |---|---|
@@ -634,15 +634,16 @@ On VirusTotal, 10 of 69 engines flag version **1.4.0**. The other 59 detected no
 | Emsisoft | `IL:Trojan.MSILZilla.277366 (B)` |
 | Arcabit | `IL:Trojan.MSILZilla.D43B76` |
 | CTX | `Exe.trojan.msilzilla` |
+| Microsoft | `Trojan:Win32/Wacatac.C!ml` |
 | SecureAge | `Malicious` |
 | Trapmine | `Malicious.moderate.ml.score` |
 
-Version 1.3.0 Beta was flagged by 11 of 70 on December 28, 2026, with Microsoft (`Trojan:Win32/Wacatac.C!ml`). Version 1.2.1 Beta was flagged by 10 of 67 on December 27, 2026, without Microsoft. Version 1.1.0 was flagged by 10 of 68 on December 25, 2026, with Microsoft.
+Version 1.4.0 was flagged by 10 of 69 on the same day, without Microsoft. Only the ticket limit changed between the two. Version 1.3.0 Beta was flagged by 11 of 70 on December 28, 2026, with Microsoft. Version 1.2.1 Beta was flagged by 10 of 67 on December 27, 2026, without Microsoft. Version 1.1.0 was flagged by 10 of 68 on December 25, 2026, with Microsoft.
 
 **Why this looks like a false alarm**
 
-- Eight of the ten give almost the same label. Several of these programs use the engine of BitDefender, so this is mostly one opinion that is counted many times.
-- The `ml` in the label of Trapmine, and in the one Microsoft gave to older versions, stands for machine learning: a model rated the file as suspicious. It is not a match with a known virus.
+- Eight of the eleven give almost the same label. Several of these programs use the engine of BitDefender, so this is mostly one opinion that is counted many times.
+- The `ml` in the labels of Microsoft and Trapmine stands for machine learning: a model rated the file as suspicious. It is not a match with a known virus.
 - `MSIL` is the kind of code that every C# program is made of. The label names a broad family, not something that this app does.
 - The app is new and not signed. It also takes pictures of a window, sends them to Discord, presses keys and clicks, and records them for a macro. Harmful programs do such things too. Here they are the features of the app, and they only do what this page describes.
 
@@ -681,6 +682,7 @@ Only files with these SHA-256 values are the original:
 
 | Version | SHA-256 | Report |
 |---|---|---|
+| **1.4.1** | `84ae0c6158d8261f13803b1b98382df75bdac7d15d205421bcd94a61ebb94637` | [VirusTotal](https://www.virustotal.com/gui/file/84ae0c6158d8261f13803b1b98382df75bdac7d15d205421bcd94a61ebb94637) |
 | **1.4.0** | `9b0aa98cbca453ceb6a80b796353c2bfedc20973498a1a7fcdffb46dcd72423f` | [VirusTotal](https://www.virustotal.com/gui/file/9b0aa98cbca453ceb6a80b796353c2bfedc20973498a1a7fcdffb46dcd72423f) |
 | **1.3.0 Beta** | `9179135c7160ece21dd42d306ac3cac3d61b72e0e9d5fa45f88829af8ca4a1b1` | [VirusTotal](https://www.virustotal.com/gui/file/9179135c7160ece21dd42d306ac3cac3d61b72e0e9d5fa45f88829af8ca4a1b1) |
 | **1.2.1 Beta** | `ae68d5e07d09f382ca24481c7e93c1d6beaa65bb101c80a76e2332cdf2d4d3ce` | [VirusTotal](https://www.virustotal.com/gui/file/ae68d5e07d09f382ca24481c7e93c1d6beaa65bb101c80a76e2332cdf2d4d3ce) |
