@@ -291,7 +291,7 @@ namespace Cultivation
         /// <summary>One way from the top of the page down. True when it surely reached the end.</summary>
         bool Down(Fit f, int start, List<Drop> all, Votes slain, ref int look)
         {
-            PointF page; using (Sight s = Glance()) page = f.At(s, 1085, 700); int step = start == 0 ? 2 : 1, still = 0, bad = 0, turns = 0; double down = 0; List<Verse> before = null; bool turn = false, up = start > 0;
+            PointF page; using (Sight s = Glance()) page = f.At(s, 1085, 700); int step = start == 0 ? 2 : 1, still = 0, bad = 0, turns = 0; double down = 0; List<Verse> before = null; bool turn = false, up = start > 0; begins = null;
             for (int n = 0; n < 60; n++)
             {
                 if (up) { if (!hands.Turn(page, 20)) throw new Back(); Rest(400); up = false; }
@@ -312,6 +312,8 @@ namespace Cultivation
             }
             return false;
         }
+        /// <summary>Where the first line of the table can stand when the page is not turned, as soon as that is known. Above it is text without any pity.</summary>
+        double? begins;
         /// <summary>Adds what this look at the page says. `lines`: read from it already. What is not sure yet is read again at other sizes. `last`: the page does not go on below.</summary>
         void Table(Bitmap game, Fit f, List<Verse> lines, double down, bool last, List<Drop> all, Votes slain)
         {
@@ -322,7 +324,8 @@ namespace Cultivation
                 for (int n = 0; n < 3 && slain.Sure == null; n++) foreach (string said in Alone(game, f, 934, 48, kills.Y, n * .5, w => { string text = string.Concat(w.Select(x => x.Text)), d = Digits(text); return d == null || Math.Abs(w.Last().Right - w[0].Left - 8 * d.Length - 4 * (text.Length - d.Length)) > 5 ? null : d; })) slain.Add(said);
             }
             Verse head = lines.FirstOrDefault(l => l.Words.Any(w => w.X > 1110 && (w.Text == "pity" || w.Text == "chance")));
-            double from = head != null ? head.Y + 12 : down > 2 ? ClearTop : kills != null ? kills.Y + 40 : Lower, to = last ? Lower : ClearLow; Func<double, bool> inside = y => y > from && y < to;
+            if (head != null) begins = head.Y + 12 + down; else if (kills != null && begins == null) begins = kills.Y + 58 + down;
+            double from = begins == null ? down > 2 ? ClearTop : Lower : down > 2 ? Math.Max(ClearTop, begins.Value - down) : begins.Value, to = last ? Lower : ClearLow; Func<double, bool> inside = y => y > from && y < to;
             Func<double, Drop> at = y => all.FirstOrDefault(d => Math.Abs(d.Y - y - down) < 12); Func<double, bool> sure = y => at(y) != null && at(y).Count.Pity != null;
             Action<double, string> count = (y, said) => { if (said == null || !inside(y)) return; Drop d = at(y); if (d == null) all.Add(d = new Drop { Y = y + down }); d.Count.Add(said); };
             Action<List<Verse>, Drop> name = (read, d) =>
