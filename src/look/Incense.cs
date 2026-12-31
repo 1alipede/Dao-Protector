@@ -6,8 +6,7 @@ using System.Drawing.Imaging;
 using System.Linq;
 using System.Runtime.InteropServices;
 
-/// <summary>A stick of incense burns down while no gain comes, and its smoke rises: gray for Physique, a pale blue spiral for Qi. A cauldron stands there for alchemy, and a hanging coil for the macros.
-/// For the boss the smoke itself is somebody: a tall figure with two embers as its eyes, who comes apart with every wound.</summary>
+/// <summary>A stick of incense burns down while no gain comes, and its smoke rises: gray for Physique, a pale blue spiral for Qi. A cauldron stands there for alchemy, and a hanging coil for the macros.</summary>
 class IncenseLook : Look
 {
     /// <summary>The middle of the stick, the cauldron and the coil. A new stick begins at `Top` and ends in the ash.</summary>
@@ -17,7 +16,7 @@ class IncenseLook : Look
     public IncenseLook() : base("Incense")
     {
         Small = "font-incense.ttf"; Large = "font-incense-large.ttf"; Size = 1.13f; LargeSize = 1.2f; Corner = 13; Knob = 38; TitleSize = 11.6f; TitleGap = 3;
-        Modes = new[] { new RectangleF(22, 46, 104, 40), new RectangleF(128, 46, 84, 40), new RectangleF(214, 46, 68, 40), new RectangleF(285, 46, 46, 40) }; ModeSide = new float[4]; ModeSize = 14.6f;
+        Modes = new[] { new RectangleF(22, 46, 104, 40), new RectangleF(128, 46, 84, 40), new RectangleF(214, 46, 78, 40) }; ModeSide = new float[3]; ModeSize = 14.6f;
         Stage = new RectangleF(284, 44, 156, 433); Words = new RectangleF(21, 118, 258, 116); WordSide = 0; WordSize = 56;
         Note = new RectangleF(22, 254, 254, 84); NoteSide = 0; NoteSize = 17; Tabs = 491; TabSize = 14;
         Facts = new[] { Spot.Below(22, 384, 0, 80), Spot.Below(105, 384, 0, 82), Spot.Below(196, 384, 0, 86) };
@@ -26,24 +25,24 @@ class IncenseLook : Look
 
     public override void Colors()
     {
-        Ink.Back = Hex(0x252321); Ink.Panel = Hex(0x302d2a); Ink.Line = Hex(0x5a554f); Ink.Text = Hex(0xf1ece4); Ink.Dim = Hex(0xaaa299); Ink.Jade = Hex(0xe9b65e); Ink.Violet = Hex(0xe6dfd3); Ink.Foe = Hex(0xc9a5dc);
+        Ink.Back = Hex(0x252321); Ink.Panel = Hex(0x302d2a); Ink.Line = Hex(0x5a554f); Ink.Text = Hex(0xf1ece4); Ink.Dim = Hex(0xaaa299); Ink.Jade = Hex(0xe9b65e); Ink.Violet = Hex(0xe6dfd3);
         Ink.Qi = Hex(0x93b7c4); Ink.Physique = Hex(0xe07434); Ink.Gold = Hex(0xe9b65e); Ink.Good = Hex(0xa9c08a); Ink.Bad = Hex(0xff7a55); Ink.Warn = Hex(0xffa05c); Ink.Paper = Hex(0x1d1b1a);
     }
     public override Color Cult(bool cold) { return Hex(cold ? 0x9cc6d6 : 0xff8a3d); }
-    public override Color Deep(int mode) { return Hex(mode == 3 ? 0x77508f : mode == 2 ? 0xdcd5c9 : mode == 1 ? 0x9a6a1e : Ink.Cold ? 0x3f6f80 : 0xc4571f); }
+    public override Color Deep(int mode) { return Hex(mode == 2 ? 0xdcd5c9 : mode == 1 ? 0x9a6a1e : Ink.Cold ? 0x3f6f80 : 0xc4571f); }
     public override Color Rest { get { return Hex(0x6d665f); } }
 
     // ---- What does not move
 
     public override string Sky(Scene s)
     {
-        if (s.Mode == 3) return s.Act == Act.Off || s.Act == Act.Stop ? "hollow" : s.Act == Act.Done ? "after" : "foe"; if (s.Act == Act.Off) return "idle"; if (s.Mode == 2) return "macro"; if (s.Mode == 1) return s.Act == Act.Stop ? "idle" : "gold";
+        if (s.Act == Act.Off) return "idle"; if (s.Mode == 2) return "macro"; if (s.Mode == 1) return s.Act == Act.Stop ? "idle" : "gold";
         return s.Act == Act.Stop ? "stop" : s.Act == Act.Pause ? "pause" : s.Cold ? "qi" : "warm";
     }
     /// <summary>The light, from the top to the bottom.</summary>
     static Color[] Air(string sky)
     {
-        int[] c = sky == "warm" ? new[] { 0x4a4743, 0x2f2d2b, 0x1b1a19 } : sky == "qi" ? new[] { 0x434c51, 0x2a3034, 0x171b1d } : sky == "stop" ? new[] { 0x33292a, 0x231d1c, 0x141110 } : sky == "gold" ? new[] { 0x4b4438, 0x2f2a23, 0x1a1713 } : sky == "macro" ? new[] { 0x474645, 0x2d2d2c, 0x191919 } : sky == "foe" ? new[] { 0x453e4d, 0x2a2531, 0x17141b } : sky == "after" ? new[] { 0x4e4a50, 0x312e33, 0x1a191b } : sky == "hollow" ? new[] { 0x3c393f, 0x28262a, 0x181719 } : new[] { 0x403f3d, 0x2a2928, 0x191918 };
+        int[] c = sky == "warm" ? new[] { 0x4a4743, 0x2f2d2b, 0x1b1a19 } : sky == "qi" ? new[] { 0x434c51, 0x2a3034, 0x171b1d } : sky == "stop" ? new[] { 0x33292a, 0x231d1c, 0x141110 } : sky == "gold" ? new[] { 0x4b4438, 0x2f2a23, 0x1a1713 } : sky == "macro" ? new[] { 0x474645, 0x2d2d2c, 0x191919 } : new[] { 0x403f3d, 0x2a2928, 0x191918 };
         return c.Select(Hex).ToArray();
     }
     /// <summary>The light with a little grain, so that it has no steps. Each row is worked out once, which is much quicker than a brush.</summary>
@@ -64,7 +63,7 @@ class IncenseLook : Look
     }
     public override void Ground(Graphics g, Scene s)
     {
-        string sky = Sky(s); Fill(g, s, sky); if (sky == "gold") Light(g, Color.FromArgb(56, 217, 154, 58), 366, 160, 170); if (sky == "stop") Light(g, Color.FromArgb(110, 184, 44, 26), X, 444, 190); if (sky == "foe") Light(g, Color.FromArgb(64, 150, 96, 196), FaceX, 200, 210);
+        string sky = Sky(s); Fill(g, s, sky); if (sky == "gold") Light(g, Color.FromArgb(56, 217, 154, 58), 366, 160, 170); if (sky == "stop") Light(g, Color.FromArgb(110, 184, 44, 26), X, 444, 190);
     }
     public override void Setup(Graphics g, Scene s) { Fill(g, s, "idle"); Light(g, Ink.Fade(Ink.Cult, .16), 220, 790, 300); }
     public override void Bar(Graphics g, Scene s) { Color[] c = Air(Sky(s)); using (SolidBrush b = new SolidBrush(c[1])) g.FillRectangle(b, 0, 0, 340, 56); if (s.Act != Act.Off) Light(g, Ink.Fade(s.Act == Act.Stop ? Ink.Bad : Ink.Own(s.Mode), .3), 28, 30, 74); }
@@ -83,7 +82,7 @@ class IncenseLook : Look
     /// <summary>The smoke drifts slowly. A gain and an alarm are a little quicker, the games as quick as they need it.</summary>
     public override int Pace(Scene s)
     {
-        if (s.Mode == 3) return s.Act == Act.Off || s.Act == Act.Stop || s.Act == Act.Done && s.Flash <= 0 ? 0 : s.Act == Act.Check ? s.Mini ? 50 : 33 : s.Flash > 0 ? 50 : s.Act == Act.Summon ? 66 : s.Mini ? 100 : 90; if (s.Act == Act.Off) return 0; if (s.Act == Act.Ring || s.Act == Act.Fire) return 33; if (s.Act == Act.Stop) return s.Mode == 0 ? 60 : 100; return s.Flash > 0 || s.Act == Act.Seek ? 50 : 100;
+        if (s.Act == Act.Off) return 0; if (s.Act == Act.Ring || s.Act == Act.Fire) return 33; if (s.Act == Act.Stop) return s.Mode == 0 ? 60 : 100; return s.Flash > 0 || s.Act == Act.Seek ? 50 : 100;
     }
     static int P(float n, Scene s) { return (int)Math.Round(n * s.K); }
     static double Clamp(double n) { return Math.Max(0, Math.Min(1, n)); }
@@ -100,7 +99,7 @@ class IncenseLook : Look
 
     public override void Move(Canvas c, Scene s)
     {
-        smoke.Begin(s.K); if (s.Mode == 3) { double turn = s.Turn; if (Pace(s) == 0) s.Turn = 4; try { Shade(c, s); } finally { s.Turn = turn; } return; } if (s.Mode == 0) Stick(c, s); else if (s.Mode == 1) Pot(c, s); else Hang(c, s);
+        smoke.Begin(s.K); if (s.Mode == 0) Stick(c, s); else if (s.Mode == 1) Pot(c, s); else Hang(c, s);
     }
     void Show(Canvas c, Color thin, Color thick, double strong) { c.Put(smoke.Colored(thin, thick, strong), c.P(Stage.X), c.P(Stage.Y)); }
     /// <summary>Smoke that rises from this place and spreads out. `wide`: also the two veils beside the first one.</summary>
@@ -238,123 +237,6 @@ class IncenseLook : Look
         if (broken || seek) Dot(g, broken ? Ink.Bad : Ink.Fade(Hex(0xffb067), .4 + .6 * s.Beat(2.2)), end.X, end.Y, 3.8f);
     }
 
-    // ---- The boss
-
-    /// <summary>The middle of its face, and the circle around that.</summary>
-    const float FaceX = 364, FaceY = 160, Eye = 34, Out = 32;
-    static readonly Color Shadow = Color.FromArgb(150, 150, 96, 196), Spark = Color.FromArgb(210, 255, 112, 46);
-    /// <summary>How far each row of the figure drifts to the side: the higher, the further.</summary>
-    static double Drift(double r, double t) { double up = Clamp((375 - r) / 330); return up * (2.6 * Math.Sin(r / 64 + t * .8) + 1.3 * Math.Sin(r / 27 + t * 1.45)); }
-    /// <summary>The figure. What is loose goes first when it loses its life, and in the end only its face is left on a thin thread of smoke. `power`: how much smoke it is.</summary>
-    void Figure(Scene s, double life, double power)
-    {
-        double t = s.Turn, gone = .84 * (1 - life); int[] w = new int[256]; for (int n = 0; n < 256; n++) w[n] = (int)(256 * Soft((n / 255.0 - gone + .05) / .2));
-        smoke.Add("boss", 404, r => r, r => Drift(r, t), r => power * (.95 + .13 * Math.Sin(r / 34 + t * 1.5) + .06 * Math.Sin(r / 13 + t * 2.6)), w);
-        // Loose smoke goes up around it. It is less when there is less of the figure.
-        smoke.Add("boss-aura", 404, r => r - (float)(5 * Math.Sin(r / 80 + t * .7)), r => Drift(r, t * 1.2 + 2) * 2.2, r => power * (.35 + .65 * life) * (.62 + .3 * Math.Sin(r / 36 + t * 1.7)) * Clamp((372 - r) / 30), null);
-    }
-    /// <summary>Its eyes: two embers that never close while it lives.</summary>
-    static void Eyes(Canvas c, Scene s, double strong)
-    {
-        Bitmap b = Art.Made("boss eyes", c.P(64), c.P(40), g =>
-        {
-            g.ScaleTransform(s.K, s.K); foreach (int side in new[] { -1, 1 })
-            {
-                Light(g, Color.FromArgb(235, 255, 86, 30), 32 + side * 6.4f, 20, 15); GraphicsState was = g.Save(); g.TranslateTransform(32 + side * 6.4f, 20); g.ScaleTransform(side, 1); g.RotateTransform(-24);
-                using (GraphicsPath p = Art.Shape("M -4.800 .300 C -2 -2.600 2 -2.700 5.200 -.800 C 2.600 2 -1.800 2.300 -4.800 .300 Z")) using (SolidBrush f = new SolidBrush(Hex(0xff7a34))) g.FillPath(f, p);
-                using (GraphicsPath p = Art.Shape("M -3 .200 C -1.200 -1.500 1.200 -1.600 3.400 -.500 C 1.600 1.100 -1 1.300 -3 .200 Z")) using (SolidBrush f = new SolidBrush(Hex(0xfff0d0))) g.FillPath(f, p); g.Restore(was);
-            }
-        }); c.Put(b, c.P((float)(FaceX + Drift(116, s.Turn) - 32)), c.P(FaceY - 20.5f), Math.Min(1, strong));
-    }
-    static RectangleF Circle(float r) { return new RectangleF(FaceX - r, FaceY - r, 2 * r, 2 * r); }
-    void Shade(Canvas c, Scene s)
-    {
-        Graphics g = c.G; Color thin = Hex(0x9a80b8), thick = Hex(0xf3e9fb), pale = Hex(0xdcd4e2);
-        if (s.Act == Act.Off || s.Act == Act.Stop)
-        {
-            // The ticket stands in the cold ash. When something went wrong, its fire has gone out.
-            if (s.Act == Act.Stop) Glow(c, Red, X, 416, 54, .5); Thing(c, "bowl", 312, 408, 120, 68); Slip(c, s, s.Act == Act.Stop ? .42 : 0, false, s.Act == Act.Stop ? .95 : .8); return;
-        }
-        double life = s.Health < 0 ? 1 : Clamp(s.Health);
-        if (s.Act == Act.Seek) { double near = s.Beat(1.1); Rise(s, X, Ash - 2, .42, false); Figure(s, .42, .1 + .26 * near); Show(c, thin, thick, .7); Eyes(c, s, .1 + .75 * near * near); Thing(c, "bowl", 312, 408, 120, 68); Glow(c, Warm, X, Ash, 24, .35 + .3 * near); return; }
-        if (s.Act == Act.Summon)
-        {
-            double at = s.Still ? .5 : s.Turn / 4.2 % 1, burnt = Clamp(at / .84), leave = at > .84 ? 1 - (at - .84) / .16 : 1; float y = (float)(Tip + (Ash - Tip) * burnt);
-            Rise(s, X, Math.Min(Ash - 2, y + 2), .5 + .2 * burnt, false); Figure(s, .25 + .5 * burnt, .62 * Soft(burnt * 1.2) * leave); if (burnt < 1) Glow(c, Warm, X, y, 58, .8 + .12 * s.Beat(5)); Show(c, thin, thick, .78); Eyes(c, s, Soft((burnt - .45) * 2) * leave);
-            Thing(c, "bowl", 312, 408, 120, 68); if (burnt < 1) Slip(c, s, burnt, true, 1); Embers(c, s, X, y, 6, 15); return;
-        }
-        if (s.Act == Act.Done)
-        {
-            // One clean cut, and both halves drift apart.
-            double f = s.Flash, apart = f * f; smoke.Add("boss-cut", 404, r => r, r => (25 * Soft((r - 165) / 62) - 13) * apart * Clamp((375 - r) / 120) + Drift(r, s.Turn * .8) * 1.8, r => (.62 + .4 * f) * (.94 + .1 * Math.Sin(r / 30 + s.Turn)), null); Show(c, Hex(0xa99bb4), Hex(0xf4eef8), .62);
-            Thing(c, "bowl", 312, 408, 120, 68); if (f <= 0) return; double way = 1 - f; float x0 = 294, y0 = 272, x1 = 434, y1 = 207, to = (float)Clamp(way * 5); using (Pen p = new Pen(Ink.Fade(Hex(0xffe9c4), .34 * f * f * f), 9) { StartCap = LineCap.Triangle, EndCap = LineCap.Triangle }) g.DrawLine(p, x0, y0, x0 + (x1 - x0) * to, y0 + (y1 - y0) * to); using (Pen p = new Pen(Ink.Fade(Color.White, f * f), (float)(.4 + 2.8 * f)) { StartCap = LineCap.Triangle, EndCap = LineCap.Triangle }) g.DrawLine(p, x0, y0, x0 + (x1 - x0) * to, y0 + (y1 - y0) * to); return;
-        }
-        bool check = s.Act == Act.Check; float far = (float)Clamp(s.Far), ring = Eye + Out * (1 - far); double wild = s.Still ? .4 : Math.Pow(.5 + .5 * Math.Sin(s.Turn * 1.9), 3);
-        Figure(s, life, (.62 + .38 * life) * (check ? .8 : 1) * (1 + .1 * wild) + .25 * s.Flash); if (check) smoke.Ring(FaceX - 284, FaceY - 44, s.Mash ? Eye : ring, s.Turn, s.Mash ? far : 1);
-        Glow(c, Shadow, FaceX, 194, 78, (.25 + .5 * life) * (check ? .7 : 1)); Glow(c, Warm, X, Ash - 2, 52, .45 + .12 * s.Beat(1.3)); if (s.Flash > 0) Glow(c, Honey, FaceX, FaceY, 74, s.Flash); Show(c, thin, thick, .86);
-        Eyes(c, s, (.62 + .2 * life + .3 * wild) * (check ? .85 : 1)); Thing(c, "hot", 312, 408, 120, 68); Embers(c, s, X, Ash - 6, 5, 20);
-        if (s.Flash > 0) for (int n = 0; n < 11; n++) { double a = n * 2.399, way = 1 - Math.Pow(s.Flash, 2.2); Dot(g, Ink.Fade(Hex(0xffc887), .95 * s.Flash), FaceX + (float)((14 + (24 + n * 13 % 30) * way) * Math.Cos(a)), FaceY + (float)((14 + (24 + n * 13 % 30) * way) * Math.Sin(a)), 1.8f - (float)way); }
-        if (!check)
-        {
-            Bitmap b = Art.Made("boss lock" + s.Locked, c.P(100), c.P(100), to =>
-            {
-                to.ScaleTransform(s.K, s.K); to.TranslateTransform(50, 50); RectangleF r = new RectangleF(-Eye, -Eye, 2 * Eye, 2 * Eye); if (!s.Locked) { using (Pen p = new Pen(Hex(0xf1ece4), 1.2f)) for (int n = 0; n < 4; n++) to.DrawArc(p, r, 35 + 90 * n, 20); return; }
-                using (Pen p = new Pen(Color.FromArgb(110, 18, 14, 22), 3.4f)) to.DrawEllipse(p, r); using (Pen p = new Pen(Hex(0xf6efe4), 1.4f)) to.DrawEllipse(p, r); using (Pen p = new Pen(Hex(0xfff8ec), 2.4f) { StartCap = LineCap.Round, EndCap = LineCap.Round }) for (int n = 0; n < 4; n++) { to.DrawLine(p, Eye - 4, 0, Eye + 6, 0); to.RotateTransform(90); }
-            }); c.Put(b, c.P(FaceX - 50), c.P(FaceY - 50), s.Locked ? .95 : .42); return;
-        }
-        using (Pen p = new Pen(Color.FromArgb(120, 18, 14, 22), 6)) g.DrawEllipse(p, Circle(Eye)); using (Pen p = new Pen(s.Mash ? Ink.Fade(Ink.Gold, .4) : Ink.Gold, s.Mash ? 4 : 2.8f)) g.DrawEllipse(p, Circle(Eye));
-        if (!s.Mash) { using (Pen p = new Pen(Hex(0xfff6e2), 3.2f)) g.DrawEllipse(p, Circle(ring)); return; }
-        if (far <= 0) return; using (Pen p = new Pen(Hex(0xffd98f), 5.2f)) g.DrawArc(p, Circle(Eye), -90, 360 * far); double end = (360 * far - 90) * Math.PI / 180; Glow(c, Honey, FaceX + Eye * (float)Math.Cos(end), FaceY + Eye * (float)Math.Sin(end), 15, 1); Dot(g, Hex(0xfff6e2), FaceX + Eye * (float)Math.Cos(end), FaceY + Eye * (float)Math.Sin(end), 3.6f);
-    }
-    /// <summary>A few sparks over a place that burns. `wide`: how far to the sides.</summary>
-    static void Embers(Canvas c, Scene s, float x, float y, int many, float wide) { for (int n = 0; n < many; n++) { double t = (s.Turn * .4 + n * .381) % 1; Dot(c.G, Ink.Fade(n % 2 == 0 ? Hex(0xffc887) : Hex(0xff8a48), .9 * (1 - t) * Clamp(t * 6)), x + (float)((n * 37 % 41 / 20.0 - 1) * wide * (.5 + .5 * t) + 3 * Math.Sin(n + t * 5)), y - (float)(46 * t), 1.6f - (float)t * .7f); } }
-    /// <summary>Where the ticket begins, and how wide it is.</summary>
-    const float Tip = 300, Paper = 34;
-    /// <summary>The ticket stands in the ash and burns from its upper end. `burnt`: 0 to 1. `glows`: it burns now.</summary>
-    static void Slip(Canvas c, Scene s, double burnt, bool glows, double seen)
-    {
-        const float H = Ash - Tip; float gone = H * (float)burnt; Bitmap paper = Art.Made("boss slip", c.P(Paper), c.P(H), g =>
-        {
-            g.ScaleTransform(s.K, s.K); using (LinearGradientBrush b = new LinearGradientBrush(new RectangleF(0, -1, Paper, H + 2), Hex(0xeee4d2), Hex(0x9c8f86), 78f)) g.FillRectangle(b, .5f, .5f, Paper - 1, H);
-            Color ink = Hex(0x5a3a72); using (Pen p = new Pen(ink, 1.1f)) { g.DrawLines(p, new[] { new PointF(4, H), new PointF(4, 4), new PointF(Paper - 4, 4), new PointF(Paper - 4, H) }); g.DrawLine(p, Paper / 2, 38, Paper / 2, H - 14); }
-            // A face with two eyes, and three strokes below it.
-            using (Pen p = new Pen(ink, 1.9f) { StartCap = LineCap.Round, EndCap = LineCap.Round }) { g.DrawBezier(p, 9.5f, 12, 7, 24, 11, 32, 17, 35); g.DrawBezier(p, 24.5f, 12, 27, 24, 23, 32, 17, 35); g.DrawLine(p, 11.5f, 20, 15, 22); g.DrawLine(p, 22.5f, 20, 19, 22); foreach (float y in new[] { 48f, 60, 72, 84 }) g.DrawBezier(p, 10, y, 14, y + 4, 20, y + 4, 24, y - 1); }
-            using (LinearGradientBrush low = new LinearGradientBrush(new RectangleF(0, H - 27, Paper, 28), Color.FromArgb(0, 30, 26, 28), Color.FromArgb(150, 30, 26, 28), 90f)) g.FillRectangle(low, 0, H - 26, Paper, 26);
-        });
-        int x = c.P(X - Paper / 2), top = c.P(Tip + gone), cut = top - c.P(Tip), high = paper.Height - cut; if (high > 0) c.Put(paper, new Rectangle(x, top, paper.Width, high), new Rectangle(0, cut, paper.Width, high), seen);
-        // A little ash lies around its foot.
-        c.Put(Art.Made("boss ash", c.P(48), c.P(10), g => { g.ScaleTransform(s.K, s.K); using (LinearGradientBrush b = new LinearGradientBrush(new RectangleF(0, 0, 48, 10), Hex(0xa69f96), Hex(0x8a837b), 90f)) using (GraphicsPath p = Art.Shape("M 3 8 C 6 4 12 5 15 3 C 20 1 27 3 31 2 C 37 3 41 4 45 8 C 36 10 12 10 3 8 Z")) g.FillPath(b, p); }), c.P(X - 24), c.P(Ash - 5)); if (burnt <= 0) return;
-        for (int n = 0; n < (glows ? 2 : 1); n++)
-        {
-            int own = n; Bitmap edge = Art.Made("boss burn" + n + glows, c.P(Paper), c.P(14), g =>
-            {
-                g.ScaleTransform(s.K, s.K); Random r = new Random(4 + own); PointF[] line = new PointF[13]; for (int i = 0; i < line.Length; i++) line[i] = new PointF(i * Paper / 12, 7 + (float)(2.2 * Math.Sin(i * .95 + own * 2) + 2 * r.NextDouble() - 1));
-                using (Pen p = new Pen(Hex(0x1d171b), glows ? 6 : 7.5f) { LineJoin = LineJoin.Round }) { g.TranslateTransform(0, glows ? 1.2f : -.6f); g.DrawLines(p, line); g.TranslateTransform(0, glows ? -1.2f : .6f); } if (!glows) return;
-                using (Pen p = new Pen(Hex(0xff7a34), 3.4f) { LineJoin = LineJoin.Round }) g.DrawLines(p, line); using (Pen p = new Pen(Hex(0xffeccb), 1.2f) { LineJoin = LineJoin.Round }) g.DrawLines(p, line);
-            }); c.Put(edge, x, top - c.P(7), n == 0 ? 1 : .5 + .5 * Math.Sin(s.Turn * 6));
-        }
-    }
-    /// <summary>Only its head and its shoulders over the bowl.</summary>
-    static void TinyShade(Canvas c, Scene s)
-    {
-        Graphics g = c.G; const float C = 24, Y = 17, R = 11; bool cold = s.Act == Act.Off || s.Act == Act.Stop, check = s.Act == Act.Check; double life = s.Health < 0 ? 1 : Clamp(s.Health);
-        if (cold || s.Act == Act.Summon)
-        {
-            double at = cold ? s.Act == Act.Stop ? .45 : 0 : s.Still ? .4 : s.Turn / 4.2 % 1; float top = 5 + 31 * (float)at; if (s.Act == Act.Stop) Glow(c, Red, C, 34, 20, .7); Thing(c, "bowl", 0, 27, 48, 27.2f); using (SolidBrush b = new SolidBrush(cold ? Hex(0xb3a99d) : Hex(0xe6dccb))) g.FillRectangle(b, C - 6, top, 12, 36 - top);
-            using (Pen p = new Pen(Hex(0x5a3a72), 1.2f)) for (float y = 11; y < 34; y += 6) if (y > top + 3) g.DrawLine(p, C - 3, y, C + 3, y); if (!cold) Glow(c, Warm, C, top, 15, .9); if (at > 0) using (Pen p = new Pen(cold ? Hex(0x1d171b) : Hex(0xff9a50), 2)) g.DrawLine(p, C - 6, top, C + 6, top); return;
-        }
-        bool won = s.Act == Act.Done; double seen = s.Act == Act.Seek ? .25 + .4 * s.Beat(1.1) : won ? .7 : .35 + .6 * life; if (!won) Glow(c, Shadow, C, Y + 2, 23, .4 + .6 * seen);
-        Bitmap b0 = Art.Made("tiny shade" + won, c.P(48), c.P(40), to =>
-        {
-            to.ScaleTransform(s.K, s.K); if (won) to.TranslateTransform(2, -1); using (GraphicsPath p = Art.Shape("M 15 11 C 9 9 7 5 9 0 C 11 5 14 6 18 6.500 C 21 3 27 3 30 6.500 C 34 6 37 5 39 0 C 41 5 39 9 33 11 C 35 16 35 19 37 21 C 43 22 47 26 46 31 C 42 30 39 32 34 38 L 14 38 C 9 32 6 30 2 31 C 1 26 5 22 11 21 C 13 19 13 16 15 11 Z")) using (LinearGradientBrush f = new LinearGradientBrush(new RectangleF(0, -1, 48, 41), Hex(0xd9c6ea), Color.FromArgb(70, 122, 96, 150), 90f)) to.FillPath(f, p);
-            using (SolidBrush f = new SolidBrush(Hex(0x1b1620))) to.FillEllipse(f, 18, 8.5f, 12, 17); if (!won) return; to.CompositingMode = CompositingMode.SourceCopy; using (Pen p = new Pen(Color.Transparent, 5)) to.DrawLine(p, -3, 32, 48, 13);
-        }); c.Put(b0, 0, c.P(1), seen); Thing(c, "bowl", 0, 27, 48, 27.2f); if (won) { if (s.Flash > 0) using (Pen p = new Pen(Ink.Fade(Color.White, s.Flash), 2)) g.DrawLine(p, 1, 31, 47, 14); return; }
-        double eyes = s.Act == Act.Seek ? s.Beat(1.1) : 1; foreach (int side in new[] { -1, 1 }) { Glow(c, Spark, C + side * 3, Y, 6, eyes); using (Pen p = new Pen(Ink.Fade(Hex(0xffe0b0), eyes), 1.7f) { StartCap = LineCap.Round, EndCap = LineCap.Round }) g.DrawLine(p, C + side * 1.7f, Y + .5f, C + side * 4.2f, Y - .8f); }
-        if (s.Flash > 0) Glow(c, Honey, C, Y, 20, s.Flash); if (s.Act == Act.Fight && s.Locked) using (Pen p = new Pen(Hex(0xfff8ec), 1.2f)) { g.DrawEllipse(p, C - R, Y - R, 2 * R, 2 * R); foreach (int n in new[] { -1, 1 }) { g.DrawLine(p, C + n * (R - 2), Y, C + n * (R + 3), Y); g.DrawLine(p, C, Y + n * (R - 2), C, Y + n * (R + 3)); } }
-        if (!check) return; float far = (float)Clamp(s.Far); using (Pen p = new Pen(Color.FromArgb(150, 18, 14, 22), 4)) g.DrawEllipse(p, C - R, Y - R, 2 * R, 2 * R); using (Pen p = new Pen(s.Mash ? Ink.Fade(Ink.Gold, .4) : Ink.Gold, 2)) g.DrawEllipse(p, C - R, Y - R, 2 * R, 2 * R);
-        if (s.Mash) { if (far > 0) using (Pen p = new Pen(Hex(0xffd98f), 2.8f)) g.DrawArc(p, C - R, Y - R, 2 * R, 2 * R, -90, 360 * far); } else { float r = R + 5.4f * (1 - far); using (Pen p = new Pen(Hex(0xfff6e2), 1.9f)) g.DrawEllipse(p, C - r, Y - r, 2 * r, 2 * r); }
-    }
-
     /// <summary>The small word is warmer when more than half of the time is over.</summary>
     public override void Say(Canvas c, Scene s)
     {
@@ -384,7 +266,7 @@ class IncenseLook : Look
 
     public override void Tiny(Canvas c, Scene s)
     {
-        if (s.Mode == 3) { TinyShade(c, s); return; } Graphics g = c.G; const float C = 24;
+        Graphics g = c.G; const float C = 24;
         if (s.Mode == 0)
         {
             bool stop = s.Act == Act.Stop, off = s.Act == Act.Off, seek = s.Act == Act.Seek; float y = off || seek ? 13 : (float)(36 - 23 * Clamp(s.Level));
@@ -458,7 +340,7 @@ class Smoke : IDisposable
 {
     /// <summary>A picture in the size of the window. `Way`: how far along the smoke each point is.</summary>
     class Veil { public int W, H; public byte[] Light, Way; }
-    readonly Size at; float k; int w, h; int[] sum, line; Bitmap picture; readonly Dictionary<string, Veil> veils = new Dictionary<string, Veil>(); int first, last, oldFirst, oldLast; byte[] far, angle; float ringAt;
+    readonly Size at; float k; int w, h; int[] sum, line; Bitmap picture; readonly Dictionary<string, Veil> veils = new Dictionary<string, Veil>(); int first, last, oldFirst, oldLast; byte[] far, angle;
     /// <summary>`at`: how large it is at 100 %.</summary>
     public Smoke(Size at) { this.at = at; }
     /// <summary>Nothing is there yet.</summary>
@@ -472,7 +354,7 @@ class Smoke : IDisposable
     {
         Veil v; if (veils.TryGetValue(name, out v)) return v;
         Bitmap b = Art.Picture("incense-" + name + ".png", w, (int)Math.Round(high * k)); v = new Veil { W = b.Width, H = b.Height, Light = Art.Light(b) };
-        if (name == "curl") v.Way = Along(v, 384, 62, 92, 50, 7, 1.72, 150); if (name == "halo") v.Way = Along(v, 350, 72, 106, 57, 45, 1.96, 150); if (name == "boss") v.Way = Art.Light(Art.Picture("incense-boss-way.png", v.W, v.H)); return veils[name] = v;
+        if (name == "curl") v.Way = Along(v, 384, 62, 92, 50, 7, 1.72, 150); if (name == "halo") v.Way = Along(v, 350, 72, 106, 57, 45, 1.96, 150); return veils[name] = v;
     }
     /// <summary>The same line that the smoke was drawn along: up from the ember, and then around.</summary>
     byte[] Along(Veil v, float foot, float cx, float cy, float r0, float r1, double turns, int n)
@@ -502,13 +384,13 @@ class Smoke : IDisposable
     }
     public void Add(string name, int high, Func<float, float> from, Func<float, double> side, Func<float, double> power) { Add(name, high, from, side, power, null); }
 
-    /// <summary>A ring of smoke of any size, for the game. Its hairs wave a little. `part`: how much of it is there, from the top around.</summary>
-    public void Ring(float cx, float cy, float r, double t, double part = 1)
+    /// <summary>A ring of smoke of any size, for the game. Its hairs wave a little.</summary>
+    public void Ring(float cx, float cy, float r, double t)
     {
         int side = Math.Min(w, (int)(156 * k)), top = (int)((cy - 78) * k); double mx = cx * k, my = 78 * k;
-        if (far == null || ringAt != cx) { ringAt = cx; far = new byte[side * side]; angle = new byte[side * side]; for (int y = 0; y < side; y++) for (int x = 0; x < side; x++) { double dx = x + .5 - mx, dy = y + .5 - my; far[y * side + x] = (byte)Math.Min(255, Math.Sqrt(dx * dx + dy * dy) / k * 3); angle[y * side + x] = (byte)((Math.Atan2(dy, dx) / (2 * Math.PI) + 1) % 1 * 255); } }
+        if (far == null) { far = new byte[side * side]; angle = new byte[side * side]; for (int y = 0; y < side; y++) for (int x = 0; x < side; x++) { double dx = x + .5 - mx, dy = y + .5 - my; far[y * side + x] = (byte)Math.Min(255, Math.Sqrt(dx * dx + dy * dy) / k * 3); angle[y * side + x] = (byte)((Math.Atan2(dy, dx) / (2 * Math.PI) + 1) % 1 * 255); } }
         int[] hair = new int[96]; for (int n = 0; n < 96; n++) { double d = (n - 48) / 3.0; hair[n] = (int)(120 * Math.Exp(-d * d / 26) + 70 * Math.Exp(-(d - 5) * (d - 5) / 1.6) + 60 * Math.Exp(-(d + 4.4) * (d + 4.4) / 1.4)); }
-        int[] bend = new int[256], glow = new int[256]; for (int n = 0; n < 256; n++) { double a = n * Math.PI / 127.5; bend[n] = (int)(3 * (r + 1.3 * Math.Sin(3 * a + t * 1.3) + .8 * Math.Sin(5 * a - t * 1.9))) - 48; glow[n] = part < 1 && (n / 255.0 + .25) % 1 > part ? 0 : (int)(256 * (.82 + .2 * Math.Sin(2 * a - t * 2.2))); }
+        int[] bend = new int[256], glow = new int[256]; for (int n = 0; n < 256; n++) { double a = n * Math.PI / 127.5; bend[n] = (int)(3 * (r + 1.3 * Math.Sin(3 * a + t * 1.3) + .8 * Math.Sin(5 * a - t * 1.9))) - 48; glow[n] = (int)(256 * (.82 + .2 * Math.Sin(2 * a - t * 2.2))); }
         for (int y = 0; y < side; y++)
         {
             int to = (top + y) * w; if (top + y < 0 || top + y >= h) continue;

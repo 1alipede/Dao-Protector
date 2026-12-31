@@ -14,10 +14,9 @@ static class Art
     /// <summary>Where the strokes and stamps lie on their sheet, which is twice as large.</summary>
     static readonly Dictionary<string, Rectangle> places = new Dictionary<string, Rectangle>
     {
-        { "mode0", new Rectangle(4, 4, 56, 56) }, { "mode1", new Rectangle(64, 4, 56, 56) }, { "mode2", new Rectangle(124, 4, 56, 56) }, { "mode3", new Rectangle(184, 4, 56, 56) },
+        { "mode0", new Rectangle(4, 4, 56, 56) }, { "mode1", new Rectangle(64, 4, 56, 56) }, { "mode2", new Rectangle(124, 4, 56, 56) },
         { "stop1", new Rectangle(4, 70, 66, 66) }, { "stop0", new Rectangle(4, 140, 66, 66) }, { "start1", new Rectangle(74, 70, 66, 66) }, { "start0", new Rectangle(74, 140, 66, 66) }, { "pause1", new Rectangle(144, 70, 66, 66) }, { "pause0", new Rectangle(144, 140, 66, 66) },
         { "resume1", new Rectangle(214, 70, 66, 66) }, { "resume0", new Rectangle(214, 140, 66, 66) }, { "look1", new Rectangle(284, 70, 66, 66) }, { "look0", new Rectangle(284, 140, 66, 66) }, { "record1", new Rectangle(354, 70, 66, 66) }, { "record0", new Rectangle(354, 140, 66, 66) }, { "test1", new Rectangle(424, 70, 66, 66) }, { "test0", new Rectangle(424, 140, 66, 66) },
-        { "reset1", new Rectangle(284, 284, 66, 66) }, { "reset0", new Rectangle(354, 284, 66, 66) },
         { "under", new Rectangle(4, 214, 120, 12) }, { "line", new Rectangle(130, 214, 240, 10) }, { "mark", new Rectangle(4, 232, 400, 30) }, { "dot", new Rectangle(410, 232, 24, 24) }, { "bar", new Rectangle(440, 214, 10, 66) }, { "brush", new Rectangle(4, 268, 260, 84) }
     };
     static readonly Dictionary<string, Bitmap> kept = new Dictionary<string, Bitmap>();

@@ -121,8 +121,8 @@ def banner():
     im.paste(RED, (left - 6, 122), han)
     for n, word in enumerate(APP.upper().split()):
         im.paste(TEXT, (left, 286 + 124 * n), spaced(word, font(THEME / "font-moon.ttf", 108), 8))
-    for n, line in enumerate(["Watches your training.", "Tends your cauldron.", "Fights your boss."]):
-        im.paste(DIM, (left + 2, 562 + 54 * n), spaced(line, font(THEME / "font-moon.ttf", 42), 1.5))
+    for n, line in enumerate(["Watches your training.", "Tends your cauldron."]):
+        im.paste(DIM, (left + 2, 578 + 56 * n), spaced(line, font(THEME / "font-moon.ttf", 42), 1.5))
     save(im, "banner.png", optimize=True)
 
 
@@ -172,12 +172,9 @@ def macro():
     save(beside([rounded(shot(0, n).resize((660, 1107), Image.LANCZOS), 16) for n in ("macro", "settings")], 2, 24), "macro.png", optimize=True)
 
 
-def boss():
-    save(beside([rounded(shot(n, "boss-fight").resize((400, 671), Image.LANCZOS), 10) for n in range(len(LOOKS))], 6, 16), "boss.png", optimize=True)
-
-
-def bosscard():
-    page("bosscard.png", [("AFTER FIVE BOSSES", "card-boss", "2:36 PM")], 1)
+def lite():
+    """Of the build without alchemy: build WindowTest with -Lite, and let that one write the pictures of the themes first."""
+    save(beside([rounded(shot(n, "watch").resize((400, 671), Image.LANCZOS), 10) for n in range(len(LOOKS))], 6, 16), "lite.png", optimize=True)
 
 
 def small():
@@ -351,6 +348,7 @@ def pills():
 
 
 if __name__ == "__main__":
-    every = {"banner": banner, "preview": preview, "themes": themes, "log": log, "pages": pages, "pillpage": pillpage, "macro": macro, "small": small, "boss": boss, "bosscard": bosscard, "alerts": alerts, "cards": cards, "pills": pills}
-    for name in sys.argv[1:] or every:
+    every = {"banner": banner, "preview": preview, "themes": themes, "log": log, "pages": pages, "pillpage": pillpage, "macro": macro, "small": small, "alerts": alerts, "cards": cards, "pills": pills}
+    every["lite"] = lite
+    for name in sys.argv[1:] or [e for e in every if e != "lite"]:
         every[name]()

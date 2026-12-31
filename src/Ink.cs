@@ -25,16 +25,16 @@ static class Ink
     public static Look Look { get { return Looks[Theme]; } }
     /// <summary>Qi is trained, and not Physique. Most themes have another color then.</summary>
     public static bool Cold;
-    /// <summary>`Cult`, `Jade`, `Violet` and `Foe` are the colors of cultivation, alchemy, the macros and the boss. `Qi` and `Physique` are what is trained. `Paper` is the ground of a field, which Windows can only fill with one color.</summary>
-    public static Color Back, Panel, Paper, Line, Text, Dim, Jade, Violet, Foe, Qi, Physique, Gold, Good, Bad, Warn;
+    /// <summary>`Cult`, `Jade` and `Violet` are the colors of cultivation, alchemy and the macros. `Qi` and `Physique` are what is trained. `Paper` is the ground of a field, which Windows can only fill with one color.</summary>
+    public static Color Back, Panel, Paper, Line, Text, Dim, Jade, Violet, Qi, Physique, Gold, Good, Bad, Warn;
     public static Color Cult { get { return Look.Cult(Cold); } }
     static Ink() { Use(0); }
     static Color Hex(int c) { return Color.FromArgb(255, c >> 16 & 255, c >> 8 & 255, c & 255); }
     public static void Use(int theme) { Drop(); Theme = theme; Look.Colors(); }
     /// <summary>Another size of the window, or another theme.</summary>
     public static void Drop() { Art.Drop(); foreach (Look l in Looks) l.Drop(); }
-    /// <summary>The color of a mode: cultivation, alchemy, macros, boss.</summary>
-    public static Color Own(int mode) { return mode == 0 ? Cult : mode == 1 ? Jade : mode == 2 ? Violet : Foe; }
+    /// <summary>The color of a mode: cultivation, alchemy, macros.</summary>
+    public static Color Own(int mode) { return mode == 0 ? Cult : mode == 1 ? Jade : Violet; }
     /// <summary>The color of a full button of this mode.</summary>
     public static Color Deep(int mode) { return Look.Deep(mode); }
     /// <summary>Letters that can be read on this color.</summary>
@@ -161,8 +161,8 @@ class GlowButton : Button
     public Color Fill { get { return fill; } set { if (fill != value) { Soft(); fill = value; Invalidate(); } } }
     Color fill = Color.Empty;
     /// <summary>What stands on the stamp, and the line below the name.</summary>
-    string Stamp { get { string s = Text.Split(' ')[0].ToLowerInvariant(); return s == "check" ? "look" : s == "send" ? "test" : new[] { "stop", "start", "pause", "resume", "record", "reset" }.Contains(s) ? s : "start"; } }
-    string Below { get { return Key != "" ? "Key " + Key : Text == "Stop" ? "End it" : Text == "Start" ? "Begin" : Text == "Pause" ? "Take a break" : Text.StartsWith("Resume ") ? Text.Substring(7) + " left" : Text == "Send a Test" ? "To Discord" : Text == "Reset" ? "Back to zero" : ""; } }
+    string Stamp { get { string s = Text.Split(' ')[0].ToLowerInvariant(); return s == "check" ? "look" : s == "send" ? "test" : new[] { "stop", "start", "pause", "resume", "record" }.Contains(s) ? s : "start"; } }
+    string Below { get { return Key != "" ? "Key " + Key : Text == "Stop" ? "End it" : Text == "Start" ? "Begin" : Text == "Pause" ? "Take a break" : Text.StartsWith("Resume ") ? Text.Substring(7) + " left" : Text == "Send a Test" ? "To Discord" : ""; } }
     /// <summary>How it looks now.</summary>
     protected virtual void Draw(PaintEventArgs e)
     {
@@ -421,7 +421,7 @@ class KeyChip : GlowButton
         string big = Waiting ? "Press a Key" : Text, hint = Waiting ? "Esc" : Taken ? "Taken" : "Change";
         // A long name needs the whole chip, and smaller letters.
         bool all = big.Length > 12; float size = !all ? 14.5f : big.Length < 20 ? 14 : big.Length < 27 ? 12.2f : 11;
-        using (Font f = Ink.Font(size * k)) Ink.Spaced(g, big, f, Waiting ? Ink.Gold : big == "None" ? Ink.Dim : Ink.Text, 11 * k, Ink.Middle(f, Height / 2f), 0, 0);
+        using (Font f = Ink.Font(size * k)) Ink.Spaced(g, big, f, Waiting ? Ink.Gold : Ink.Text, 11 * k, Ink.Middle(f, Height / 2f), 0, 0);
         if (!all) using (Font f = Ink.Font(11.5f * k)) Ink.Spaced(g, hint, f, Taken && !Waiting ? Ink.Warn : over || Focused ? Ink.Text : Ink.Dim, Width - 10 * k, Ink.Middle(f, Height / 2f), 0, 1);
     }
 }
@@ -482,7 +482,7 @@ class TabButton : GlowButton
 /// <summary>What the light of a mode says.</summary>
 enum Light { Off, On, Look }
 
-/// <summary>One of the four large tabs at the top. Its sign also shows what the mode does while another one is open. Always 40 high, times the scale.</summary>
+/// <summary>One of the three large tabs at the top. Its sign also shows what the mode does while another one is open. Always 40 high, times the scale.</summary>
 class ModeTab : GlowButton
 {
     readonly int side;
@@ -490,7 +490,7 @@ class ModeTab : GlowButton
     Light light;
     public Light Light { get { return light; } }
     internal bool Bright { get { return bright; } }
-    /// <summary>`side`: which of the four signs.</summary>
+    /// <summary>`side`: which of the three signs.</summary>
     public ModeTab(int side) { this.side = side; AccessibleRole = AccessibleRole.PageTab; }
     /// <summary>`words`: what the mode does now, for a screen reader. `bright`: the light beats, and this is the bright half.</summary>
     public void Set(bool lit, Light light, bool bright, string words)
@@ -589,9 +589,7 @@ class Slider : Control
     }
     float Unit { get { return Height / 36f; } }
     float From { get { return 9 * Unit; } }
-    /// <summary>So much room is kept at the right for the number. Without it the number stands somewhere else.</summary>
-    public float Beside;
-    float Long { get { return Width - (Beside > 0 ? Beside : Words == null ? 76 : 18) * Unit; } }
+    float Long { get { return Width - (Words == null ? 76 : 18) * Unit; } }
     void Go(int x) { Number = (int)Math.Round((least + (most - least) * (x - From) / Long) / step) * step; }
     void Done() { if (Chosen != null) Chosen(); }
     protected override void OnMouseDown(MouseEventArgs e) { if (e.Button == MouseButtons.Left) { Focus(); Go(e.X); } base.OnMouseDown(e); }
@@ -618,7 +616,7 @@ class Slider : Control
     {
         Graphics g = e.Graphics; Ink.Clear(g, this); Ink.Smooth(g); float k = Unit, y = Height / 2f, x = From + Long * (number - least) / (most - least), end = From + Long + 8 * k; Color c = Enabled ? glow : Ink.Dim;
         Ink.Look.Slide(g, k, end, x, y, k, c, Enabled, Focused);
-        if (Words == null || Beside > 0) using (Font f = Ink.Font(13.5f * k)) Ink.Spaced(g, Said, f, Enabled ? Ink.Text : Ink.Dim, Width - k, Ink.Middle(f, y), 0, 1);
+        if (Words == null) using (Font f = Ink.Font(13.5f * k)) Ink.Spaced(g, number + unit, f, Enabled ? Ink.Text : Ink.Dim, Width - k, Ink.Middle(f, y), 0, 1);
     }
 }
 
@@ -738,7 +736,7 @@ class LogView : Control
     }
 }
 
-/// <summary>The chosen macro, or the difficulty of the boss. The two arrows go to the next one, and what a click on the name does is up to the window. Always 36 high, times the scale.</summary>
+/// <summary>The chosen macro. The two arrows go to the next one, and a click on the name shows all of them. Always 36 high, times the scale.</summary>
 class Picker : GlowButton
 {
     string about = "";
@@ -749,13 +747,11 @@ class Picker : GlowButton
     /// <summary>What is below the mouse: -1 and 1 the arrows, 0 the name.</summary>
     int part;
 
-    /// <summary>What is chosen, for a screen reader.</summary>
-    public string What = "Macro";
     /// <summary>`about`: how long it is, for a screen reader, or "" while there is no macro.</summary>
     public void Set(string name, string about, bool more)
     {
         if (Text == name && this.about == about && More == more) return;
-        Text = name; this.about = about; More = more; AccessibleName = What != "Macro" ? What + ": " + name : about == "" ? name : "Macro: " + name + ", " + about;
+        Text = name; this.about = about; More = more; AccessibleName = about == "" ? name : "Macro: " + name + ", " + about;
         Invalidate();
     }
     public void Go(int way) { if (More && Enabled && Moved != null) Moved(way); }
@@ -779,10 +775,8 @@ class Picker : GlowButton
             using (Pen p = new Pen(!Enabled ? Ink.Line : on && part == way ? Ink.Text : Ink.Dim, 1.6f * k) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round })
             { float x = way < 0 ? 17 * k : Width - 17 * k; g.DrawLines(p, new[] { new PointF(x - way * 2.5f * k, y - 5.5f * k), new PointF(x + way * 2.5f * k, y), new PointF(x - way * 2.5f * k, y + 5.5f * k) }); }
         // In the middle, or from the left with dots at its end when it is too long.
-        float left = (More ? 36 : 14) * k, room = Width - 2 * left; Color c = about == "" && What == "Macro" ? Ink.Dim : Ink.Text;
-        // A difficulty is always seen whole.
-        float size = 15; for (; What != "Macro" && size > 12; size -= .5f) using (Font f = Ink.Font(size * k)) if (Ink.Wide(g, Text, f, 0) <= room) break;
-        using (Font f = Ink.Font(size * k)) if (Ink.Wide(g, Text, f, 0) <= room) Ink.Spaced(g, Text, f, c, Width / 2f, Ink.Middle(f, y), 0, .5f); else Ink.Dots(g, Text, 15 * k, false, c, new RectangleF(left, y - 12 * k, room, 24 * k));
+        float left = (More ? 36 : 14) * k, room = Width - 2 * left; Color c = about == "" ? Ink.Dim : Ink.Text;
+        using (Font f = Ink.Font(15 * k)) if (Ink.Wide(g, Text, f, 0) <= room) Ink.Spaced(g, Text, f, c, Width / 2f, Ink.Middle(f, y), 0, .5f); else Ink.Dots(g, Text, 15 * k, false, c, new RectangleF(left, y - 12 * k, room, 24 * k));
     }
 }
 

@@ -286,7 +286,7 @@ namespace Cultivation
         /// <summary>The button that closes what is in front, or null when nothing that it knows is open. Never one that does more than that.</summary>
         static PointF? Out(Sight s)
         {
-            Fit f; return Cancel(s) ?? Close(s) ?? ((f = Scroll.On(s)) != null ? f.At(s, 1276, 235) : (f = Page.On(s)) != null ? f.At(s, 1193, 230) : (f = Journey.On(s)) != null ? f.At(s, 960, 553) : Exit(s) ?? Folds(s)
+            Fit f; return Cancel(s) ?? Close(s) ?? ((f = Scroll.On(s)) != null ? f.At(s, 1276, 235) : (f = Page.On(s)) != null ? f.At(s, 1193, 230) : (f = Journey.On(s)) != null ? f.At(s, 960, 553) : Exit(s)
                 // On its other pages the menu has no such button at that place, so first to the page Character.
                 ?? ((f = Menu.On(s)) != null ? f.At(s, 764, 865) : (PointF?)null));
         }

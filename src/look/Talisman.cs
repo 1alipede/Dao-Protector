@@ -5,20 +5,20 @@ using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
 
-/// <summary>Talisman: a paper charm hangs at the left. It is whole right after a gain, and it burns upward until the alert goes out. Yellow paper is Physique, blue paper is Qi. Alchemy has red papers, and the macros have white ones: one for each round. The boss is a demon on black paper.</summary>
+/// <summary>Talisman: a paper charm hangs at the left. It is whole right after a gain, and it burns upward until the alert goes out. Yellow paper is Physique, blue paper is Qi. Alchemy has red papers, and the macros have white ones: one for each round.</summary>
 class TalismanLook : Look
 {
     /// <summary>The picture of the wide paper stands at `Left`, 0. `Whole` and `Least`: where its edge burns right after a gain, and when the alert goes out.</summary>
     const float Left = 14, Wide = 134, High = 436, Mid = 81, Whole = 392, Least = 60;
     static readonly Color night = Color.FromArgb(12, 15, 23), ash = Color.FromArgb(98, 93, 92);
-    static readonly Fire orange = new Fire(0xff7a24, 0xff9a3c, 0xffe6b0, 9, .9, 2.4, .9), blue = new Fire(0x3f86ff, 0x86b8ff, 0xf2f8ff, 9, .9, 2.4, .9), ember = new Fire(0xe0401c, 0xff6a35, 0xffa070, 8, .85, 1.8, .4), soul = new Fire(0x8a4fff, 0xb48cff, 0xf8f0ff, 9, .95, 2.4, 1), cold = new Fire(0, 0x7a6a5c, 0, 0, 0, 1.1, 0);
+    static readonly Fire orange = new Fire(0xff7a24, 0xff9a3c, 0xffe6b0, 9, .9, 2.4, .9), blue = new Fire(0x3f86ff, 0x86b8ff, 0xf2f8ff, 9, .9, 2.4, .9), ember = new Fire(0xe0401c, 0xff6a35, 0xffa070, 8, .85, 1.8, .4), cold = new Fire(0, 0x7a6a5c, 0, 0, 0, 1.1, 0);
     /// <summary>The mode that was seen last. A button that rests has its color.</summary>
     int open;
 
     public TalismanLook() : base("Talisman")
     {
         Small = "font-talisman.ttf"; Large = "font-talisman-large.ttf"; Corner = 0; Knob = 41;
-        Title = ""; Modes = new[] { new RectangleF(168, 44, 126, 24), new RectangleF(168, 69, 126, 24), new RectangleF(168, 94, 126, 24), new RectangleF(168, 119, 126, 24) }; ModeHigh = 24; ModeSide = new float[4]; ModeSize = 16;
+        Title = ""; Modes = new[] { new RectangleF(168, 52, 126, 27), new RectangleF(168, 79, 126, 27), new RectangleF(168, 106, 126, 27) }; ModeHigh = 27; ModeSide = new float[3]; ModeSize = 16;
         Stage = new RectangleF(0, 0, 166, 478); Words = new RectangleF(167, 144, 252, 104); WordSide = 0; WordSize = 54;
         Note = new RectangleF(168, 249, 250, 62); NoteSide = 0; NoteSize = 15.5f; Page = 512; Tabs = 491; TabSize = 14.2f; LogSize = 11.1f;
         Facts = new[] { Spot.Row(168, 418, 328), Spot.Row(168, 418, 362), Spot.Row(168, 418, 396) };
@@ -26,19 +26,19 @@ class TalismanLook : Look
 
     public override void Colors()
     {
-        Ink.Back = night; Ink.Panel = Hex(0x131824); Ink.Line = Hex(0x30374a); Ink.Text = Hex(0xf3ead2); Ink.Dim = Hex(0x8d93a3); Ink.Jade = Hex(0xf0b35c); Ink.Violet = Hex(0xe6dec9); Ink.Foe = Hex(0xc4a6ee);
+        Ink.Back = night; Ink.Panel = Hex(0x131824); Ink.Line = Hex(0x30374a); Ink.Text = Hex(0xf3ead2); Ink.Dim = Hex(0x8d93a3); Ink.Jade = Hex(0xf0b35c); Ink.Violet = Hex(0xe6dec9);
         Ink.Qi = Hex(0x6f9ee0); Ink.Physique = Hex(0xe8b33c); Ink.Gold = Hex(0xf0c060); Ink.Good = Hex(0xa9cf94); Ink.Bad = Hex(0xff7d55); Ink.Warn = Hex(0xff9a66); Ink.Paper = Ink.Mix(Ink.Back, Ink.Text, .035);
     }
     public override Color Cult(bool cold) { return Hex(cold ? 0x92b8f0 : 0xe8b33c); }
     /// <summary>The button that ends a recording asks for the color of cultivation, but among the white papers it is white too.</summary>
-    public override Color Deep(int mode) { return Hex(mode == 3 || open == 3 ? 0x6a45a0 : mode == 2 || open == 2 ? 0xe1d8c2 : mode == 1 ? 0xa8281c : Ink.Cold ? 0x2b5291 : 0xe8b33c); }
+    public override Color Deep(int mode) { return Hex(mode == 2 || open == 2 ? 0xe1d8c2 : mode == 1 ? 0xa8281c : Ink.Cold ? 0x2b5291 : 0xe8b33c); }
     public override Color Rest { get { return Deep(open); } }
 
     // ---- The ground: nothing but the name, two lines, and the ash when all is burnt
 
     public override string Sky(Scene s)
     {
-        open = s.Mode; if (s.Mode == 3) return "3 " + (s.Act == Act.Check ? Act.Fight : s.Act); string own = s.Mode + " " + s.Act + (s.Mode == 0 && s.Cold ? " cold" : "");
+        open = s.Mode; string own = s.Mode + " " + s.Act + (s.Mode == 0 && s.Cold ? " cold" : "");
         return s.Mode != 2 ? own : s.Act == Act.Off ? own + " " + s.Macros + " " + s.Chosen : s.Act == Act.Play || s.Act == Act.Seek ? own + " " + s.Rounds : own;
     }
     public override void Ground(Graphics g, Scene s)
@@ -73,7 +73,7 @@ class TalismanLook : Look
     Bitmap written, before; int inked = -1; double inkedTo; float inkedK;
     public override void Drop()
     {
-        base.Drop(); foreach (Charm c in charms.Values) c.Dispose(); charms.Clear(); behind.Drop();
+        base.Drop(); foreach (Charm c in charms.Values) c.Dispose(); charms.Clear();
         foreach (Bitmap b in new[] { written, before }) if (b != null) { Canvas.Forget(b); b.Dispose(); } written = before = null; inked = -1;
     }
     Charm Keep(string key, Func<Charm> make) { Charm c; if (!charms.TryGetValue(key, out c)) charms[key] = c = make(); return c; }
@@ -124,7 +124,7 @@ class TalismanLook : Look
         float k = s.K; return Keep("tiny" + paper + sign + shade, () =>
         {
             int w = P(36, s), h = P(52, s), all = P(36 * Wide / 118, s), tall = P(High, s), off = P(36 * 8f / 118, s), from = P(426, s) - h; Bitmap b = Canvas.New(w, h);
-            using (Graphics g = Graphics.FromImage(b)) { Art.Put(g, Art.Picture((paper == "black" ? "boss-talisman-paper" : "talisman-" + paper) + ".jpg", all, tall), new Rectangle(-off, 0, all, h), new Rectangle(0, from, all, h)); if (sign >= 0) { int d = P(30, s); Art.Put(g, Art.Tinted("talisman-signs.png", 5 * d, d, Script(paper)), new Rectangle((w - d) / 2, P(11, s), d, d), new Rectangle(sign * d, 0, d, d)); } Shade(g, shade, w, h); }
+            using (Graphics g = Graphics.FromImage(b)) { Art.Put(g, Art.Picture("talisman-" + paper + ".jpg", all, tall), new Rectangle(-off, 0, all, h), new Rectangle(0, from, all, h)); if (sign >= 0) { int d = P(30, s); Art.Put(g, Art.Tinted("talisman-signs.png", 5 * d, d, Script(paper)), new Rectangle((w - d) / 2, P(11, s), d, d), new Rectangle(sign * d, 0, d, d)); } Shade(g, shade, w, h); }
             Charm.Trim(b, Art.Tinted("talisman-edge.png", all, tall, Color.White), off, 0, from); return new Charm(b, k, .5, (x, y) => Way(x, y, 36, 0));
         });
     }
@@ -141,10 +141,10 @@ class TalismanLook : Look
     /// <summary>The embers fall slowly, so few pictures are enough. The games and a new paper need more.</summary>
     public override int Pace(Scene s)
     {
-        if (s.Act == Act.Off || s.Act == Act.Done && s.Flash <= 0) return 0; if (s.Mode == 3) return s.Act == Act.Stop ? 0 : s.Act == Act.Check ? 30 : s.Flash > 0 ? 40 : s.Act == Act.Fight ? 80 : 60; if (s.Act == Act.Ring || s.Act == Act.Fire) return 33;
+        if (s.Act == Act.Off || s.Act == Act.Done && s.Flash <= 0) return 0; if (s.Act == Act.Ring || s.Act == Act.Fire) return 33;
         return s.Mode == 0 ? s.Act == Act.Stop ? 66 : s.Act == Act.Seek || s.Flash > 0 ? 50 : 70 : s.Act == Act.Seek ? 50 : s.Flash > 0 ? 40 : s.Act == Act.Play || s.Act == Act.Tape ? 60 : 90;
     }
-    public override void Move(Canvas c, Scene s) { if (s.Mode == 0) Watch(c, s); else if (s.Mode == 1) Brew(c, s); else if (s.Mode == 2) Shadow(c, s); else Demon(c, s); }
+    public override void Move(Canvas c, Scene s) { if (s.Mode == 0) Watch(c, s); else if (s.Mode == 1) Brew(c, s); else Shadow(c, s); }
     static void At(Canvas c, Bitmap b, float x, float y, double strong = 1) { c.Put(b, c.P(x), c.P(y), strong); }
     static double Frac(double n) { return n - Math.Floor(n); }
     static float Height0(double level) { return (float)(Least + (Whole - Least) * Math.Max(0, Math.Min(1, level))); }
@@ -321,101 +321,6 @@ class TalismanLook : Look
     }
     static PointF Tip(double at) { int n = 1; while (n < line.Length - 1 && far[n] < at) n++; double part = Math.Max(0, Math.Min(1, (at - far[n - 1]) / Math.Max(.001, far[n] - far[n - 1]))); return new PointF((float)(line[n - 1].X + (line[n].X - line[n - 1].X) * part), (float)(line[n - 1].Y + (line[n].Y - line[n - 1].Y) * part)); }
 
-    // ---- The boss: a demon that is sealed on black paper. Its life burns away from below, until only the mask is left.
-
-    /// <summary>The middle of the mask, the circle around it, how far out the ring of a skill check begins, and where the paper burns when no life is left.</summary>
-    const float MaskY = 104, Hold = 55, Out0 = 74, Bare = 166;
-    static readonly Color pale = Color.FromArgb(233, 219, 255), paid = Color.FromArgb(240, 192, 96);
-    /// <summary>When the ticket began to burn.</summary>
-    double called = -1;
-
-    Charm Black(Scene s, double shown, double shade)
-    {
-        float k = s.K; return Keep("black" + shown + " " + shade, () =>
-        {
-            int w = P(Wide, s), h = P(High, s); Bitmap b = Canvas.New(w, h); using (Graphics g = Graphics.FromImage(b)) { Art.Put(g, Art.Picture("boss-talisman-paper.jpg", w, h), 0, 0); Art.Put(g, Art.Tinted("boss-talisman-script.png", w, h, Ink.Fade(Ink.Foe, shown)), 0, 0); Shade(g, shade, w, h); }
-            Charm.Trim(b, Art.Tinted("talisman-edge.png", w, h, Color.White), 0, 0, 0); return new Charm(b, k, 1, (x, y) => Way(x, y, 118, 8));
-        });
-    }
-    Charm Ticket(Scene s, float large)
-    {
-        float k = s.K; return Keep("ticket" + large, () => { int w = P(72 * large, s), h = P(206 * large, s); Bitmap b = Canvas.New(w, h); using (Graphics g = Graphics.FromImage(b)) Art.Put(g, Art.Picture("boss-talisman-ticket.png", w, h), 0, 0); return new Charm(b, k, large < 1 ? .45 : .75, (x, y) => Way(x, y, 72 * large, 0)); });
-    }
-    static void Mask(Canvas c, float x, float y, float large, double strong) { At(c, Art.Picture("boss-talisman-mask.png", c.P(120 * large), c.P(130 * large)), x - 60 * large, y - 68 * large, strong); }
-    static void Eyes(Canvas c, float x, float y, float large, Color own, double strong) { At(c, Art.Tinted("boss-talisman-eyes.png", c.P(120 * large), c.P(130 * large), own), x - 60 * large, y - 68 * large, strong); }
-    /// <summary>A thin ring with four ticks, which are thin at both ends like strokes of a brush.</summary>
-    static void Lock(Canvas c, Scene s, Color own, float wide)
-    {
-        c.Put(Art.Made("lock" + own.ToArgb() + wide, c.P(132), c.P(132), g => { g.ScaleTransform(s.K, s.K); using (Pen p = new Pen(own, wide)) { g.DrawEllipse(p, 66 - Hold, 66 - Hold, 2 * Hold, 2 * Hold); using (SolidBrush b = new SolidBrush(own)) for (int n = 0; n < 4; n++) { float x = n == 0 ? 1 : n == 2 ? -1 : 0, y = n == 1 ? 1 : n == 3 ? -1 : 0, t = 1.2f + wide * .5f; g.FillPolygon(b, new[] { new PointF(66 + x * (Hold - 9), 66 + y * (Hold - 9)), new PointF(66 + x * Hold + y * t, 66 + y * Hold + x * t), new PointF(66 + x * (Hold + 9), 66 + y * (Hold + 9)), new PointF(66 + x * Hold - y * t, 66 + y * Hold - x * t) }); } } }), c.P(Mid - 66), c.P(MaskY - 66));
-    }
-    /// <summary>One bright cut through the mask. `strong`: 1 at once, and then it goes out.</summary>
-    static void Cut(Canvas c, Scene s, double strong)
-    {
-        if (strong <= 0) return; At(c, Art.Made("cut", c.P(164), c.P(130), g => { g.ScaleTransform(s.K, s.K); foreach (float wide in new[] { 6f, 3, 1.3f }) using (SolidBrush b = new SolidBrush(wide > 5 ? Ink.Fade(soul.Glow, .45) : wide > 2 ? Ink.Fade(Ink.Foe, .8) : Color.White)) g.FillPolygon(b, new[] { new PointF(2, 122), new PointF(82 - wide * .6f, 64 - wide), new PointF(162, 8), new PointF(82 + wide * .6f, 64 + wide) }); }), 0, MaskY - 65, strong);
-    }
-
-    void Demon(Canvas c, Scene s)
-    {
-        int x = c.P(Left); if (s.Act != Act.Summon) called = -1;
-        if (s.Act == Act.Off) { At(c, Art.Picture("boss-talisman-roll.png", c.P(76), c.P(330)), Mid - 38, 0); return; }
-        if (s.Act == Act.Summon) { Call(c, s); return; } if (s.Act == Act.Done) { Torn(c, s); return; }
-        if (s.Act == Act.Seek) { c.Put(Black(s, .3, .3).All, x, 0); Look0(c, s, Art.Tinted("boss-talisman-script.png", P(Wide, s), P(High, s), pale), x, 0); Mask(c, Mid, MaskY, 1, .4); return; }
-        if (s.Act == Act.Stop) { Glow(c, s, ember.Glow, Mid, 270, 85, 84, .5); Black(s, .8, .25).Put(c, x, 0, 270, ember, 0); Mask(c, Mid, MaskY, 1, .75); return; }
-        if (s.Act == Act.Check)
-        {
-            Rectangle part = new Rectangle(0, 0, c.P(166), c.P(478)); string what = s.Health < 0 ? "" : s.Health.ToString("0.00"); if (!behind.Put(c, part, s.Turn, what)) { Seal(c, s, x, 0); behind.Keep(c, part, s.Turn, what); }
-            Close(c, s); return;
-        }
-        double hit = s.Flash * s.Flash; Seal(c, s, x, hit); Cut(c, s, hit * 1.4); if (s.Locked) Lock(c, s, Ink.Fade(pale, .9), 1.3f);
-    }
-    readonly Backdrop behind = new Backdrop();
-    /// <summary>The paper with the mask. `hit`: how bright it still is from a skill check.</summary>
-    void Seal(Canvas c, Scene s, int x, double hit)
-    {
-        double life = Math.Max(0, Math.Min(1, s.Health)); float at = (float)(Bare + (Whole - Bare) * life); Charm paper = Black(s, .92, 0); Glow(c, s, soul.Glow, Mid, MaskY, 85, 100, .5 + .12 * s.Beat(1.6) + .4 * hit);
-        // Nobody knows how much life it has: it does not burn yet.
-        if (s.Health < 0) c.Put(paper.All, x, 0);
-        else { Glow(c, s, soul.Glow, Mid, at, 85, 84, .8 + .1 * Math.Sin(s.Turn * 1.7) + .06 * Math.Sin(s.Turn * 4.1)); paper.Put(c, x, 0, at, soul, s.Turn); Embers(c, s, soul, 11, at, 26, 126, 90); }
-        Mask(c, Mid, MaskY, 1, 1); Eyes(c, Mid, MaskY, 1, s.Act == Act.Check ? Hex(0xffe2a0) : pale, .93 + .07 * s.Beat(2.1));
-    }
-    /// <summary>The skill check: a ring closes on the circle, or strokes fill it.</summary>
-    static void Close(Canvas c, Scene s)
-    {
-        Lock(c, s, paid, 2.2f); Graphics g = c.G; float far = (float)Math.Max(0, Math.Min(1, s.Far));
-        if (s.Mash) { if (far > 0) using (Pen p = new Pen(paid, 7)) g.DrawArc(p, Mid - Hold - 8, MaskY - Hold - 8, 2 * Hold + 16, 2 * Hold + 16, -90, 360 * far); return; }
-        float r = Out0 - (Out0 - Hold) * far; using (Pen p = new Pen(Ink.Fade(paid, .35), 8)) g.DrawEllipse(p, Mid - r, MaskY - r, 2 * r, 2 * r); using (Pen p = new Pen(Hex(0xfff3d2), 3.2f)) g.DrawEllipse(p, Mid - r, MaskY - r, 2 * r, 2 * r);
-    }
-    /// <summary>The ticket burns, and the demon looks out of its smoke. When it is burnt, another one comes.</summary>
-    void Call(Canvas c, Scene s)
-    {
-        if (called < 0 || called > s.Turn) called = s.Turn; double way = s.Still ? .4 : Frac((s.Turn - called) / 7 + .06), burnt = Math.Min(1, way / .84), come = s.Still ? 1 : Math.Min(1, way * 14); float at = (float)(200 - 206 * burnt), top = 214;
-        Glow(c, s, soul.Glow, Mid, MaskY, 85, 100, .25 + .5 * burnt); Bitmap b = Art.Tinted("talisman-smoke.png", c.P(90), c.P(190), Color.FromArgb(150, 150, 118, 214));
-        for (int n = 0; n < 2; n++) { double up = Frac(s.Turn / 8 + n * .5); At(c, b, (float)(Mid - 47 + 16 * n + 5 * Math.Sin(s.Turn * .6 + n * 2)), (float)(top + at - 180 - 50 * up), Math.Sin(up * Math.PI) * .9); }
-        Mask(c, Mid, MaskY, 1, .18 + .5 * burnt); Eyes(c, Mid, MaskY, 1, pale, .25 + .75 * burnt);
-        if (at > 4) Glow(c, s, orange.Glow, Mid, top + at, 80, 60, .7 * come); if (come < 1) At(c, Ticket(s, 1).All, Mid - 36, top, come); else Ticket(s, 1).Put(c, c.P(Mid - 36), c.P(top), at, orange, s.Turn); if (at > 4) Embers(c, s, orange, 10, top + at, Mid - 34, Mid + 28, 80);
-    }
-    static readonly PointF[] tear = { new PointF(-4, 164), new PointF(12, 151), new PointF(21, 153), new PointF(33, 138), new PointF(44, 135), new PointF(52, 122), new PointF(63, 119), new PointF(74, 103), new PointF(86, 100), new PointF(95, 87), new PointF(108, 82), new PointF(119, 68), new PointF(138, 58) };
-    /// <summary>One half of the torn paper with its half of the mask. `low`: the lower one, which hangs down a little to one side.</summary>
-    Bitmap Half(Scene s, bool low)
-    {
-        return Art.Made("half" + low, P(166, s), P(High + 4, s), g =>
-        {
-            using (Bitmap all = new Bitmap(P(166, s), P(High, s), PixelFormat.Format32bppPArgb))
-            {
-                using (Graphics to = Graphics.FromImage(all)) { Art.Put(to, Black(s, .34, .12).All, P(Left, s), 0); Art.Put(to, Art.Picture("boss-talisman-mask.png", P(120, s), P(130, s)), P(Mid - 60, s), P(MaskY - 68, s)); }
-                List<PointF> edge = new List<PointF>(); foreach (PointF p in tear) edge.Add(new PointF(p.X + Left, p.Y)); List<PointF> part = new List<PointF>(edge); float end = low ? High + 10 : -10; part.Add(new PointF(Left + 150, end)); part.Add(new PointF(-10, end));
-                using (TextureBrush b = new TextureBrush(all, WrapMode.Clamp)) using (Matrix m = new Matrix(1 / s.K, 0, 0, 1 / s.K, 0, 0)) { b.Transform = m; g.ScaleTransform(s.K, s.K); if (low) { g.TranslateTransform(Mid, 250); g.RotateTransform(-2.6f); g.TranslateTransform(-Mid, -250); } g.FillPolygon(b, part.ToArray()); }
-                using (GraphicsPath paper = Plain(new RectangleF(Left + 12, 0, 110, High))) { g.SetClip(paper, CombineMode.Intersect); using (Pen p = new Pen(Hex(0xb49ad8), 1.7f) { LineJoin = LineJoin.Round }) g.DrawLines(p, edge.ToArray()); g.ResetClip(); }
-            }
-        });
-    }
-    void Torn(Canvas c, Scene s)
-    {
-        double left = s.Still ? 0 : s.Flash, fall = 1 - left * left; At(c, Half(s, false), 0, (float)(-2 * fall)); At(c, Half(s, true), (float)(-2 * fall), (float)(20 * fall)); Cut(c, s, 1.6 * left - .4);
-        // The stamp comes down a little later.
-        double hit = Math.Max(0, Math.Min(1, (.62 - left) * 4)); if (hit > 0) At(c, Art.Picture("boss-talisman-won.png", c.P(96), c.P(96)), Mid - 50, (float)(249 - 22 * (1 - hit) * (1 - hit)), hit);
-    }
-
     // ---- The words and the parts
 
     public override void Say(Canvas c, Scene s)
@@ -426,7 +331,7 @@ class TalismanLook : Look
     /// <summary>A name in the list. A small triangle stands before the open one.</summary>
     public override void Mode(Graphics g, int mode, string name, RectangleF r, float k, bool lit, bool over, int state, Color own, Color lamp)
     {
-        float x = lit ? 16 * k : 0, y = 12.3f * k; if (lit) using (SolidBrush b = new SolidBrush(own)) g.FillPolygon(b, new[] { new PointF(.5f * k, y - 5.2f * k), new PointF(9.5f * k, y), new PointF(.5f * k, y + 5.2f * k) });
+        float x = lit ? 16 * k : 0, y = 13.5f * k; if (lit) using (SolidBrush b = new SolidBrush(own)) g.FillPolygon(b, new[] { new PointF(.5f * k, y - 5.2f * k), new PointF(9.5f * k, y), new PointF(.5f * k, y + 5.2f * k) });
         using (Font f = Ink.Font(ModeSize * k)) { Ink.Spaced(g, name, f, lit || over ? Ink.Text : Ink.Dim, x, Ink.Middle(f, y), 0, 0); if (state > 0) { float at = x + Ink.Wide(g, name, f, 0) + 10 * k; Lamp(g, at, y + .5f * k, k, lamp); } }
     }
     /// <summary>A small paper. When it is off, only the upper end of it hangs there.</summary>
@@ -452,7 +357,6 @@ class TalismanLook : Look
     /// <summary>The paper of the small window hangs from its upper edge.</summary>
     static string Small0(Scene s, out string paper, out int sign, out double shade)
     {
-        if (s.Mode == 3) { paper = s.Act == Act.Off || s.Act == Act.Summon ? "" : "black"; sign = -1; shade = 0; return paper; }
         shade = s.Act == Act.Off ? .42 : s.Act == Act.Pause ? .45 : 0; paper = s.Mode == 0 ? s.Cold ? "blue" : "yellow" : s.Mode == 1 ? "red" : "white"; sign = s.Mode == 0 ? s.Cold ? 1 : 0 : s.Mode == 1 ? s.Act == Act.Fire || s.Act == Act.Pill ? -1 : 2 : s.Act == Act.Tape ? 4 : 3; return s.Act == Act.Ring ? "" : paper;
     }
     public override void Bar(Graphics g, Scene s)
@@ -462,7 +366,7 @@ class TalismanLook : Look
     }
     public override void Tiny(Canvas c, Scene s)
     {
-        if (s.Mode == 3) { TinyDemon(c, s); return; } string paper; int sign; double shade; string any = Small0(s, out paper, out sign, out shade); int x = c.P(6), y = -c.P(4); Graphics g = c.G;
+        string paper; int sign; double shade; string any = Small0(s, out paper, out sign, out shade); int x = c.P(6), y = -c.P(4); Graphics g = c.G;
         if (any == "")
         {
             int d = c.P(48); c.Put(Art.Picture("talisman-core.png", c.P(26), c.P(26)), c.P(24) - c.P(26) / 2, c.P(24) - c.P(26) / 2); if (s.Closing < 0) return; float r = (float)(12 + 9 * Math.Min(1, s.Closing));
@@ -485,17 +389,6 @@ class TalismanLook : Look
             if (s.Zone) { float a = (float)(4 + 40 * s.Top), b1 = (float)(4 + 40 * s.Bottom); using (SolidBrush b = new SolidBrush(Ink.Fade(Hex(0x4fae7c), s.Inside ? .8 : .5))) g.FillRectangle(b, 1, a, 46, b1 - a); using (SolidBrush b = new SolidBrush(Hex(0xc9f5d6))) { g.FillRectangle(b, 1, a, 46, 1.4f); g.FillRectangle(b, 1, b1 - 1.4f, 46, 1.4f); } }
             if (s.Ball >= 0) Flame(c, s, 24, (float)(4 + 40 * s.Ball), .5f);
         }
-    }
-    /// <summary>The mask on its black paper, which burns up to its chin.</summary>
-    void TinyDemon(Canvas c, Scene s)
-    {
-        Graphics g = c.G; const float Y = 24; if (s.Act == Act.Off) { At(c, Art.Made("rolled", c.P(48), c.P(48), to => { Bitmap b = Art.Picture("boss-talisman-roll.png", c.P(76), c.P(330)); Art.Put(to, b, new Rectangle(c.P(24) - b.Width / 2, 0, b.Width, c.P(48)), new Rectangle(0, c.P(156), b.Width, c.P(48))); }), 0, 0, .8); return; }
-        if (s.Act == Act.Summon) { double way = s.Still ? .35 : Frac(s.Turn / 5); float at = (float)(46 - 46 * Math.Min(1, way / .85)); if (at > 2) Glow(c, s, orange.Glow, 24, at, 22, 18, .7); Ticket(s, .22f).Put(c, c.P(16), c.P(1.5f), at, orange, s.Turn); return; }
-        Charm own = Tiny0(s, "black", -1, 0); int x = c.P(6), y = -c.P(4); bool fire = s.Health >= 0 && (s.Act == Act.Fight || s.Act == Act.Check) || s.Act == Act.Stop, check = s.Act == Act.Check;
-        if (fire) { double at = s.Act == Act.Stop ? 40 : 28 + 20 * Math.Min(1, s.Health); Fire f = s.Act == Act.Stop ? ember : soul; Glow(c, s, f.Glow, 24, (float)at - 4, 23, 22, s.Act == Act.Stop ? .5 : .85); own.Put(c, x, y, at, f, s.Turn); } else c.Put(own.All, x, y);
-        Mask(c, 24, Y, .36f, s.Act == Act.Seek ? .35 + .3 * s.Beat(2) : s.Act == Act.Done ? .5 : 1); if (s.Act == Act.Fight || check) Eyes(c, 24, Y, .36f, check ? Hex(0xffe2a0) : pale, .93 + .07 * s.Beat(2.1)); if (s.Act == Act.Done) c.Put(Art.Picture("boss-talisman-won.png", c.P(38), c.P(38)), c.P(5), c.P(7));
-        if (!check) return; float far = (float)Math.Max(0, Math.Min(1, s.Far)); using (Pen p = new Pen(Ink.Fade(paid, s.Mash ? .4 : 1), 1.6f)) g.DrawEllipse(p, 7, 7, 34, 34); if (s.Mash) { if (far > 0) using (Pen p = new Pen(paid, 3)) g.DrawArc(p, 7, 7, 34, 34, -90, 360 * far); return; }
-        float r = 23 - 6 * far; using (Pen p = new Pen(Hex(0xfff3d2), 2)) g.DrawEllipse(p, 24 - r, 24 - r, 2 * r, 2 * r);
     }
     /// <summary>Half of each paper, with the lower end burnt off.</summary>
     public override void Sample(Graphics g, float x, float y, float r)
@@ -563,7 +456,7 @@ class TalismanLook : Look
         void Burn(Edge e, double at, double time)
         {
             int high = e.Picture.Height, top = e.Top = round ? 0 : Math.Max(0, Math.Min(h - 1, (int)Math.Floor((at - Deep * fine - most) * k))); int[] of = Colors(e.Fire), flick = new int[w]; float reach = (float)(Out * fine), deep = (float)(Deep * fine), unit = (float)(Fineness / fine), sharp = k * (float)Math.Max(1, .6 / fine), fire = (float)at;
-            for (int x = 0; x < w; x++) { double n = x / k / fine; flick[x] = (int)(256 * Math.Max(0, Math.Min(1, .93 + .07 * Math.Sin(n * .23 + time * 2.3 + 1.7 * Math.Sin(n * .07 - time * 1.1))))); }
+            for (int x = 0; x < w; x++) { double n = x / k / fine; flick[x] = (int)(256 * Math.Max(0, Math.Min(1, .84 + .16 * Math.Sin(n * .23 + time * 2.3 + 1.7 * Math.Sin(n * .07 - time * 1.1))))); }
             BitmapData d = e.Picture.LockBits(new Rectangle(0, 0, w, high), ImageLockMode.WriteOnly, PixelFormat.Format32bppPArgb);
             for (int y = 0; y < high; y++)
             {

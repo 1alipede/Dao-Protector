@@ -11,7 +11,7 @@ class Tip
     Tip(bool fix, string head, string text) { Fix = fix; Head = head; Text = text; }
 
     /// <summary>The pages of the tips: one for the whole app, and one for each part in the order of the tabs at the top.</summary>
-    public static readonly string[] Pages = { "General", "Cultivation", "Alchemy", "Macro", "Boss" };
+    public static readonly string[] Pages = { "General", "Cultivation", "Alchemy", "Macro" };
     public const string Use = "Use it right", Mend = "If something does not work";
     static Tip Do(string head, string text) { return new Tip(false, head, text); }
     static Tip If(string head, string text) { return new Tip(true, head, text); }
@@ -24,9 +24,9 @@ class Tip
             Do("Keep Roblox open, not minimized", "While you train it may lie behind other windows. The app cannot see a minimized game."),
             Do("Use UI Scale 100% in the game", "From 80% to 120% works too, but 100% is the safest."),
             If("The app reads nothing", "Windows needs English for that. Add it under Settings > Time & language > Language."),
-            If("Everything comes twice", "Close Cultivation Watcher and Cauldron Keeper. This app does their work."),
+            If("Everything comes twice", Kind.Lite ? "Close Cultivation Watcher. This app does its work." : "Close Cultivation Watcher and Cauldron Keeper. This app does their work."),
             If("No message in Discord", "Press Send a Test on a Discord page. If it fails, copy the webhook link again."),
-            If("A key does nothing", "Another program may use it, so choose another one. A key that parts share works only for the part that is open."),
+            If("A key does nothing", Kind.Lite ? "Another program may use it. Choose another one in the settings." : "Another program may use it, so choose another one. A key that parts share works only for the part that is open."),
             If("The PC gets slow", "Turn on Performance Mode in the settings."),
         },
         new[]
@@ -58,17 +58,6 @@ class Tip
             If("It clicks beside the button", "Make the game as large as it was, or record again."),
             If("It only waits", "Roblox must be in front, and nothing may cover the place of the next click."),
             If("Clicks are missing", "Some touchpads cannot be recorded. Use a mouse."),
-        },
-        new[]
-        {
-            Do("Start at the gate or in the arena", "It goes in by itself. The way to the ticket is known only for Han Bi-Ryeong."),
-            Do("Choose your skills", "Put the keys of your attacks on the page Skills. They are pressed all the time."),
-            Do("Take a difficulty that you can win", "The app attacks and plays the skill checks, but it does not dodge."),
-            Do("Look at Tickets at Most", "It burns real Boss Summon Tickets, but never more than that after each Start. All the way right it uses all of them."),
-            Do("Hands off while it fights", "It needs your mouse and keys. Keep Roblox in front, and do not leave the chat open for typing."),
-            If("It cannot find the ticket", "Nothing may cover the middle of the game. Or walk to the ticket yourself and press Start."),
-            If("The pity could not be read", "Do not touch the mouse while the Bestiary is open, and use UI Scale 100%."),
-            If("Another boss", "The app uses your skills, the lock and Skip there, but it does not know its skill checks."),
         },
     };
 }

@@ -36,7 +36,7 @@ public static class Webhook
     }
 
     /// <summary>Text from the game may hold misread signs. Discord must not take them for its own.</summary>
-    internal static string Clean(string s, int most)
+    static string Clean(string s, int most)
     {
         s = Regex.Replace(Regex.Replace(s ?? "", @"[^\w .,:;'!?%+()/-]|_|(?<![0-9])/|/(?![0-9])", " "), @"\s+", " ").Trim();
         return s.Length > most ? s.Substring(0, most).Trim() + "..." : s;
@@ -67,8 +67,8 @@ public static class Webhook
         if (show < all.Length) s.Append("+" + (all.Length - show) + " more values, " + all.Skip(show).Sum(n => n.Value) + " pills\n");
         return s.Append("```").ToString();
     }
-    internal static string Long(TimeSpan t) { return t.TotalMinutes < 1 ? "Under 1 min" : t.TotalHours < 1 ? (int)t.TotalMinutes + " min" : (int)t.TotalHours + " h " + t.Minutes.ToString("00") + " min"; }
-    internal static object Field(string name, string value, bool inline) { return new Dictionary<string, object> { { "name", name }, { "value", value }, { "inline", inline } }; }
+    static string Long(TimeSpan t) { return t.TotalMinutes < 1 ? "Under 1 min" : t.TotalHours < 1 ? (int)t.TotalMinutes + " min" : (int)t.TotalHours + " h " + t.Minutes.ToString("00") + " min"; }
+    static object Field(string name, string value, bool inline) { return new Dictionary<string, object> { { "name", name }, { "value", value }, { "inline", inline } }; }
 
     /// <summary>The card of one run. `share`: Perfect rings, such as "77%". `why`: the reason when it stopped by itself, or "".</summary>
     public static string Card(IList<Pill> pills, string share, TimeSpan ran, bool done, string why)
@@ -88,10 +88,9 @@ public static class Webhook
             { "title", (done ? "✅ Finished: " : "⚗️ Refining: ") + pills.Count + (pills.Count == 1 ? " Pill" : " Pills") + " Made" },
             { "description", "**Newest pill:** " + (last.Times > 0 ? Times(last.Times) + " " : "") + NameOf(last) + "\n" + About(last) }, { "color", done ? Gold : Jade }, { "fields", fields } });
     }
-    /// <summary>`what`: such as "pill cards".</summary>
-    public static string Test(string what = "pill cards") { return Body(new Dictionary<string, object> { { "title", "🔔 The Test Works" }, { "description", "The " + what + " of Dao Protector will come to this channel." }, { "color", Jade } }); }
+    public static string Test() { return Body(new Dictionary<string, object> { { "title", "🔔 The Test Works" }, { "description", "The pill cards of Dao Protector will come to this channel." }, { "color", Jade } }); }
 
-    internal static string Body(object card)
+    static string Body(object card)
     {
         return new JavaScriptSerializer().Serialize(new Dictionary<string, object> { { "allowed_mentions", new Dictionary<string, object> { { "parse", new string[0] } } }, { "embeds", new[] { card } } });
     }

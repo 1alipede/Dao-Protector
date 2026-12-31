@@ -2,13 +2,13 @@
 
 <img src="docs/banner.png" alt="Dao Protector" width="100%">
 
-**Stands guard while you play Tale of Cultivation: it watches your training, plays the alchemy minigame, fights a boss, and repeats what you record.**
+**Stands guard while you play Tale of Cultivation: it watches your training, plays the alchemy minigame, and repeats what you record.**
 
 ![Windows](https://img.shields.io/badge/Windows-11-C8402C?style=flat-square&labelColor=0A0808)
 ![C#](https://img.shields.io/badge/C%23-.NET%20Framework%204-D9A441?style=flat-square&labelColor=0A0808)
 ![Dependencies](https://img.shields.io/badge/dependencies-none-F2E8D8?style=flat-square&labelColor=0A0808)
 
-[**Download 1.4.1**](https://github.com/1alipede/Dao-Protector/releases/latest) · [Quick Start](#quick-start) · [Themes](#themes) · [Cultivation](#cultivation) · [Alchemy](#alchemy) · [Macro](#macro) · [Boss](#boss) · [Tips](#tips-and-fixes) · [Working Together](#working-together) · [Discord](#discord) · [Frame Rate and Ping](#frame-rate-and-ping) · [Privacy](#privacy-and-safety) · [Fonts](#fonts) · [Build](#build-from-source)
+[**Download 1.4.2**](https://github.com/1alipede/Dao-Protector/releases/latest) · [**Try Lite**](https://github.com/1alipede/Dao-Protector/releases/tag/v1.4.2-lite) · [Quick Start](#quick-start) · [Themes](#themes) · [Cultivation](#cultivation) · [Alchemy](#alchemy) · [Macro](#macro) · [Lite](#dao-protector-lite) · [Tips](#tips-and-fixes) · [Working Together](#working-together) · [Discord](#discord) · [Frame Rate and Ping](#frame-rate-and-ping) · [Privacy](#privacy-and-safety) · [Fonts](#fonts) · [Build](#build-from-source)
 
 <img src="docs/preview.webp" alt="The window in each of its six themes" width="352">
 
@@ -23,8 +23,6 @@ A **Dao Protector** (护道者) is the one who stands guard while someone else c
 
 > [!IMPORTANT]
 > **Alchemy still needs work.** On the fast rings of high grades, a ring can come out Good instead of Perfect. Make a cheap pill first, and keep good herbs for later.
->
-> **Bosses:** made for Han Bi-Ryeong, the Dawn Sky. With other bosses the app uses your skills and keeps the lock, but it does not know their skill checks or the way to their tickets.
 
 ## Features
 
@@ -65,21 +63,11 @@ A **Dao Protector** (护道者) is the one who stands guard while someone else c
 | **Only in Roblox** | Records and plays only while Roblox is in front, and waits when it is not |
 | **Your collection** | Saves as many macros as you want, each as a small text file |
 
-### For Bosses
-
-| | |
-|---|---|
-| **Enter** | Goes in at the gate, on the difficulty you choose |
-| **Fight** | Presses your skills again and again, keeps the camera locked on the boss, and clicks **Skip** |
-| **Skill checks** | Presses the key that the game asks for, once or many times |
-| **Tickets** | Can call the next boss with your Boss Summon Tickets, at most as many as you allow, or all of them |
-| **Boss Cards** | A Discord card after every so many bosses, with your tickets and your pity |
-
 ### For All
 
 | | |
 |---|---|
-| **Work together** | Alchemy and a boss fight pause the watch, and Anti AFK does not click into a brew, a fight or a running macro |
+| **Work together** | Alchemy pauses the watch, and Anti AFK does not click into a brew or a running macro |
 | **Small window** | Shrinks the app to a small bar with the buttons and the status |
 | **Performance Mode** | Turns off all animations to save power |
 | **Six themes** | Each with its own scene, letters, colors, buttons and icon |
@@ -92,12 +80,11 @@ A **Dao Protector** (护道者) is the one who stands guard while someone else c
 > [!IMPORTANT]
 > Close Cultivation Watcher and Cauldron Keeper first. If one of them runs next to this app, you get double alerts and double key presses.
 
-1. Download [**Dao Protector 1.4.1**](https://github.com/1alipede/Dao-Protector/releases/latest) and put it in a folder of its own. There is nothing to install.
+1. Download [**Dao Protector 1.4.2**](https://github.com/1alipede/Dao-Protector/releases/latest), or [**Lite**](https://github.com/1alipede/Dao-Protector/releases/tag/v1.4.2-lite) if you do not want alchemy, and put it in a folder of its own. There is nothing to install.
 2. For messages on your phone, [create a webhook](#create-a-webhook) in Discord and paste its link into **Webhook** on the **Discord** page. To be pinged, also enter [your Discord ID](#get-your-discord-id) into **ID to Ping**.
 3. **To watch your training:** start Roblox and begin to train. Choose **Cultivation** at the top of the app and press **Start**.
 4. **To brew:** go to the cauldron. Choose **Alchemy** at the top of the app, then **Minigame Only** or **Repeat**. Press **F6** or **Start**, then start the brew in the game. Press **F6** again to stop.
 5. **To record a macro:** choose **Macro** at the top of the app and press **F8**. Do in Roblox what you want to repeat, and press **F8** again. **F9** plays it.
-6. **To fight a boss:** go to the gate of Han Bi-Ryeong, or into the arena. Choose **Boss** at the top of the app and press **F10**. See [Boss](#boss).
 
 > [!TIP]
 > Make one cheap pill first. That shows you whether the app works on your PC. Better pills have faster rings and are harder to time. See [Frame Rate and Ping](#frame-rate-and-ping).
@@ -105,11 +92,11 @@ A **Dao Protector** (护道者) is the one who stands guard while someone else c
 The app is not signed, so Windows may show a warning when you open it for the first time.
 
 > [!WARNING]
-> **Some antivirus programs flag this app**, among them BitDefender. **Microsoft Defender flags 1.4.1** (`Trojan:Win32/Wacatac.C!ml`), but found nothing in [1.4.0](https://github.com/1alipede/Dao-Protector/releases/tag/v1.4.0), which is the same app without **All Tickets**. So Windows may block or delete the download. This looks like a false alarm. [Why, and what you can do](#why-antivirus-programs-flag-it).
+> **Some antivirus programs flag this app.** On January 1, 2027, Microsoft Defender found nothing in 1.4.2, but it **flags 1.4.2 Lite** (`Trojan:Win32/Wacatac.C!ml`), as it did some older versions. So Windows may block or delete a download. This looks like a false alarm. [Why, and what you can do](#why-antivirus-programs-flag-it).
 
 ## The Window
 
-**Cultivation**, **Alchemy**, **Macro** and **Boss** at the top switch between the four parts. **Start** and **Stop** belong to the part that is open, and the others go on. The small light beside a name shows how that part is doing: no light is off, in color is running, and red needs a look.
+**Cultivation**, **Alchemy** and **Macro** at the top switch between the three parts. **Start** and **Stop** belong to the part that is open, and the others go on. The small light beside a name shows how that part is doing: no light is off, in color is running, and red needs a look.
 
 ### Themes
 
@@ -121,14 +108,14 @@ Open the gear and click one of the six small signs at **Theme**. The window fade
 
 Each theme tells the same in its own way. For Cultivation it is warm for Physique and cold for Qi. After a gain it is full, and it drains until the alert goes out.
 
-| Theme | For Cultivation | For Alchemy | For Macro | For Boss |
-|---|---|---|---|---|
-| **Moon** | The moon wanes, and goes dark when you stopped | A golden moon, with the closing ring and the fire in it | A black sun, whose edge fills with light | A dark giant before a violet moon. The moon wanes with its life |
-| **Ink** | A circle of ink that gets shorter | The closing ring and the fire, painted | The circle is painted again as the rounds go on | A horned circle of ink. It gets shorter with its life |
-| **Blade** | A sword slides back into its scabbard | A blade in the forge | A sword, and a second one that follows it | A great dark sword against yours. It cracks and goes out |
-| **Incense** | A stick of incense burns down | A cauldron with a tall flame | A hanging coil burns once in each round | A demon of smoke, thinner with less life |
-| **Talisman** | A paper talisman burns up from below | Red papers, with the closing ring and the fire | One white paper for each round | A demon mask on a seal that burns up |
-| **Lilies** | Spider lilies drop their petals one by one | One golden lily, with the closing ring and the fire | Lilies open over dark water, round by round | A dark swordsman among black lilies that lose their petals |
+| Theme | For Cultivation | For Alchemy | For Macro |
+|---|---|---|---|
+| **Moon** | The moon wanes, and goes dark when you stopped | A golden moon, with the closing ring and the fire in it | A black sun, whose edge fills with light |
+| **Ink** | A circle of ink that gets shorter | The closing ring and the fire, painted | The circle is painted again as the rounds go on |
+| **Blade** | A sword slides back into its scabbard | A blade in the forge | A sword, and a second one that follows it |
+| **Incense** | A stick of incense burns down | A cauldron with a tall flame | A hanging coil burns once in each round |
+| **Talisman** | A paper talisman burns up from below | Red papers, with the closing ring and the fire | One white paper for each round |
+| **Lilies** | Spider lilies drop their petals one by one | One golden lily, with the closing ring and the fire | Lilies open over dark water, round by round |
 
 | <img src="src/theme/icon-moon-256.png" width="72" alt="Icon of Moon"> | <img src="src/theme/icon-ink-256.png" width="72" alt="Icon of Ink"> | <img src="src/theme/icon-blade-256.png" width="72" alt="Icon of Blade"> | <img src="src/theme/icon-incense-256.png" width="72" alt="Icon of Incense"> | <img src="src/theme/icon-talisman-256.png" width="72" alt="Icon of Talisman"> | <img src="src/theme/icon-lilies-256.png" width="72" alt="Icon of Lilies"> |
 |:---:|:---:|:---:|:---:|:---:|:---:|
@@ -136,7 +123,7 @@ Each theme tells the same in its own way. For Cultivation it is warm for Physiqu
 
 **The icon** on the taskbar belongs to the theme. A green dot on it means that something runs. A red one means that something needs a look: your training stopped, Roblox is closed or disconnected, or a part stopped by itself.
 
-Cultivation has the pages **Watch**, **Pills**, **Auto**, **Totals** and **Discord**. Alchemy has **Play**, **Pills**, **Log** and **Discord**. Macro has **Play** and **Macros**. Boss has **Fight**, **Skills** and **Discord**. A big button shows its key next to its name. Rest the mouse on the small **i** beside a function to read what it does. Buttons explain themselves when the mouse rests on them.
+Cultivation has the pages **Watch**, **Pills**, **Auto**, **Totals** and **Discord**. Alchemy has **Play**, **Pills**, **Log** and **Discord**. Macro has **Play** and **Macros**. A big button shows its key next to its name. Rest the mouse on the small **i** beside a function to read what it does. Buttons explain themselves when the mouse rests on them.
 
 ### Small Window
 
@@ -155,8 +142,8 @@ The gear next to the pin opens the settings:
 - **Anti AFK Clicks Every** sets the time between two clicks of Anti AFK.
 - **Status Card Every** sets the time between two status cards.
 - **Pause For** sets how long a pause lasts.
-- **Log** switches the log of alchemy and the boss on or off.
-- **Keys** holds the hotkeys of all parts. **Change** next to a key lets you choose another one. Alchemy, Macro and Boss can also share one key: then it works only for the part that is open, and it always stops what runs.
+- **Log** switches the log of alchemy on or off.
+- **Change** next to a key lets you choose another one. Alchemy and Macro can also share one key: then it works only for the part that is open, and it always stops what runs.
 - **About** shows the version, opens this page on GitHub, and copies my Discord username.
 
 ## Cultivation
@@ -392,28 +379,19 @@ A macro repeats what you did in Roblox: the same keys and clicks, with the same 
 - **Files:** each macro is a readable text file in the folder `macros` next to the app. Copy them there to keep or share them. Use only files from people you trust, because they press keys in your game.
 - **Touchpads:** Windows may report some laptop touchpads like a program, and then their clicks may be missing from a recording. Use a mouse for those.
 
-## Boss
+## Dao Protector Lite
 
-<img src="docs/boss.png" alt="A boss fight in all six themes" width="100%">
+The same app without alchemy, for those who only want to watch their training and play macros. It has the two parts **Cultivation** and **Macro**, with everything that this page says about them: alerts, Anti AFK, Auto Pills, Herb Timer, Claim Rewards, Status Card, Totals, Pause, macros, all six themes and the small window.
 
-<sub>Example numbers.</sub>
-
-Go to the gate of a boss in the game, choose **Boss** at the top of the app and press **F10** or **Start**. The large word shows how much life the boss has, and during a skill check the key. Press **F10** again to stop.
-
-- **Difficulty** is chosen at the gate, before the app goes in. The game keeps it, also for tickets. Inside of the arena it cannot be changed. **As in the Game** leaves it alone.
-- **Lock On** clicks the middle mouse button whenever the boss is not locked. Turn it off if you want to turn the camera yourself.
-- **Use Tickets** burns a Boss Summon Ticket when there is no boss. It uses up your real tickets, but after each Start no more than **Tickets at Most**. Choose 1 to 50, or **All Tickets** at the right end: then it goes on until none is left. Without it, the app waits until a boss is there.
-- **Skills** holds up to four keys that are pressed again and again during a fight, at first **E** and **Q**. Click one, then press a letter or a number. **Backspace** leaves its place empty. W, A, S, D, Space and F cannot be chosen, because the game needs them.
-- **Boss Cards**, on the **Discord** page, sends a card after every so many bosses and one more at the end. It holds the bosses you defeated, the tickets, the time and the pity from the Bestiary. **Card Every** sets how many bosses lie between two cards, from 1 to 50.
-- **Reset** sets the kills and the skill checks in the window back to zero.
-- **The window moves aside.** When it lies on the middle of the game, it slides to the edge at **Start**, because the camera has to turn there.
-- **One skill check says "Don't move".** The app presses nothing then.
-
-<img src="docs/bosscard.png" alt="The Discord card about five bosses" width="440">
+<img src="docs/lite.png" alt="Dao Protector Lite in all six themes" width="100%">
 
 <sub>Example numbers.</sub>
 
-It was tried in the real game with Han Bi-Ryeong only.
+- **Alchemy is really left out.** The code that plays it is not in the file, and the app takes no keys for it.
+- **Auto Pills is still there.** It takes finished pills out of your pouch and brews none.
+- **Lite is a [pre-release](https://github.com/1alipede/Dao-Protector/releases/tag/v1.4.2-lite).** It is new, so tell me when something is off.
+- **Only one of the two can be open.** If you start Lite while Dao Protector runs, the open window comes to the front.
+- To build it yourself: `powershell -NoProfile -ExecutionPolicy Bypass -File build.ps1 -Lite`
 
 ## Tips and Fixes
 
@@ -488,29 +466,9 @@ The same tips are in the app: open the gear and press **Tips**.
 | **It only waits** | Roblox must be in front, and nothing may cover the place of the next click. |
 | **Clicks are missing** | Some touchpads cannot be recorded. Use a mouse. |
 
-### Tips for Boss
-
-**Use it right**
-
-- **Start at the gate or in the arena.** It goes in by itself. The way to the ticket is known only for Han Bi-Ryeong.
-- **Choose your skills.** Put the keys of your attacks on the page Skills. They are pressed all the time.
-- **Take a difficulty that you can win.** The app attacks and plays the skill checks, but it does not dodge.
-- **Look at Tickets at Most.** It burns real Boss Summon Tickets, but never more than that after each Start. All the way right it uses all of them.
-- **Hands off while it fights.** It needs your mouse and keys. Keep Roblox in front, and do not leave the chat open for typing.
-
-**If something does not work**
-
-| What happens | What helps |
-|---|---|
-| **It cannot find the ticket** | Nothing may cover the middle of the game. Or walk to the ticket yourself and press Start. |
-| **The pity could not be read** | Do not touch the mouse while the Bestiary is open, and use UI Scale 100%. |
-| **Another boss** | The app uses your skills, the lock and Skip there, but it does not know its skill checks. |
-
 ## Working Together
 
-Start each part on its own. Cultivation can be on next to alchemy or next to a macro. Alchemy, a macro and a boss fight cannot run at the same time, because each needs your mouse and keys.
-
-**While the boss part is on**, the watch pauses as it does for alchemy. Anti AFK does not click during a fight, but it does while the app only waits for a boss.
+Start each part on its own. Cultivation can be on next to alchemy or next to a macro. Alchemy and a macro cannot run at the same time, because both need your mouse and keys.
 
 **While you record or play a macro**, Anti AFK does not click. If the macro waits for more than a minute because Roblox is not in front, Anti AFK clicks again, so that Roblox does not kick you. The watch goes on, so a macro that does not train can cause an alert.
 
@@ -527,17 +485,16 @@ When alchemy stops, the time for the alert starts new. So if Repeat runs out of 
 
 | Key | What it does |
 |:---:|---|
-| **F6** | Alchemy: starts and stops alchemy, also from another window |
+| **F6** | Start / Stop: starts and stops alchemy, also from another window |
 | **F7** | Check View: shows for 15 seconds what alchemy sees, and presses nothing |
-| **F8** | Record Macro: starts and stops the recording of a macro |
-| **F9** | Play Macro: starts and stops the chosen macro |
-| **F10** | Boss: starts and stops the fight |
+| **F8** | Record: starts and stops the recording of a macro |
+| **F9** | Play: starts and stops the chosen macro |
 
-To change one, open **Settings** with the gear at the top, press **Change** and then the new key. While the app is open, other programs do not get these five keys. Roblox opens its developer console with F9, so choose another key for **Play Macro** if you need that. Keys that you need in the game, such as W, A, S, D and Space, cannot be chosen. Letters and numbers need Ctrl or Alt.
+To change one, open **Settings** with the gear at the top, press **Change** and then the new key. While the app is open, other programs do not get these four keys. Roblox opens its developer console with F9, so choose another key for **Play** if you need that. Keys that you need in the game, such as W, A, S, D and Space, cannot be chosen. Letters and numbers need Ctrl or Alt.
 
 ## Discord
 
-One webhook link serves all parts. Cultivation, Alchemy and Boss each have a **Discord** page with it. A saved link shows only as **Connected**, and **Change** lets you paste another one. These switches decide what is sent:
+One webhook link serves both parts. Each part has the same **Discord** page. A saved link shows only as **Connected**, and **Change** lets you paste another one. These switches decide what is sent:
 
 - **Alerts** come from the watch. They can ping you.
 - **Status Card** also comes from the watch. It never pings you, and works with **Alerts** off too.
@@ -545,7 +502,6 @@ One webhook link serves all parts. Cultivation, Alchemy and Boss each have a **D
 - **Claim Rewards** and the **Daily Card** never ping you.
 - **Auto Pills** tells what it took. It pings you when no pill is left or when it could not take one.
 - **Pill Cards** come from alchemy. They never ping you.
-- **Boss Cards** come from the boss part. They never ping you.
 
 ### Create a Webhook
 
@@ -556,7 +512,7 @@ A webhook is a link that lets the app post messages in one Discord channel. You 
 3. Open **Integrations**, then **Webhooks**.
 4. Press **New Webhook**. Click the new webhook to open it, and change its picture if you like.
 5. Press **Copy Webhook URL**.
-6. Paste it into **Webhook** in the app and press **Send a Test**. A test message appears in your channel. From Cultivation it is an alert with a picture of your game, and from Alchemy or Boss a small card. In Alchemy, the button is in the place of **Check View** while the **Discord** page is open.
+6. Paste it into **Webhook** in the app and press **Send a Test**. A test message appears in your channel. From Cultivation it is an alert with a picture of your game, and from Alchemy a small pill card. In Alchemy, the button is in the place of **Check View** while the **Discord** page is open.
 
 > [!CAUTION]
 > Keep the link secret. Anyone who has it can post in your channel. If it leaks, delete the webhook in the same place and create a new one.
@@ -626,23 +582,22 @@ For the best result:
 
 ## Why Antivirus Programs Flag It
 
-On VirusTotal, 11 of 69 engines flag version **1.4.1**. The other 58 detected nothing, including Kaspersky, ESET, Malwarebytes, Avast and Sophos. Scanned on December 28, 2026.
+On VirusTotal, 5 of 70 engines flag version **1.4.2**. The other 65 detected nothing, including Microsoft, BitDefender, Kaspersky, ESET, Malwarebytes, Avast and Sophos. **1.4.2 Lite** is flagged by 7 of 70, **with Microsoft**. Both were scanned on January 1, 2027.
 
-| Engine | Label |
-|---|---|
-| BitDefender, ALYac, eScan, GData, VIPRE | `IL:Trojan.MSILZilla.277366` |
-| Emsisoft | `IL:Trojan.MSILZilla.277366 (B)` |
-| Arcabit | `IL:Trojan.MSILZilla.D43B76` |
-| CTX | `Exe.trojan.msilzilla` |
-| Microsoft | `Trojan:Win32/Wacatac.C!ml` |
-| SecureAge | `Malicious` |
-| Trapmine | `Malicious.moderate.ml.score` |
+| Engine | Label for 1.4.2 | Label for 1.4.2 Lite |
+|---|---|---|
+| ALYac, VIPRE | `IL:Trojan.MSILZilla.281039` | `IL:Trojan.MSILZilla.281039` |
+| eScan | none | `IL:Trojan.MSILZilla.281039` |
+| Bkav Pro | `W32.Malware.C7A2BD16` | `W32.Malware.4A0C82CF` |
+| Microsoft | none | `Trojan:Win32/Wacatac.C!ml` |
+| SecureAge | `Malicious` | `Malicious` |
+| Trapmine | `Suspicious.low.ml.score` | `Suspicious.low.ml.score` |
 
-Version 1.4.0 was flagged by 10 of 69 on the same day, without Microsoft. Only the ticket limit changed between the two. Version 1.3.0 Beta was flagged by 11 of 70 on December 28, 2026, with Microsoft. Version 1.2.1 Beta was flagged by 10 of 67 on December 27, 2026, without Microsoft. Version 1.1.0 was flagged by 10 of 68 on December 25, 2026, with Microsoft.
+Version 1.3.0 Beta was flagged by 11 of 70 on December 28, 2026, with Microsoft. Version 1.2.1 Beta was flagged by 10 of 67 on December 27, 2026, without Microsoft. Version 1.1.0 was flagged by 10 of 68 on December 25, 2026, with Microsoft.
 
 **Why this looks like a false alarm**
 
-- Eight of the eleven give almost the same label. Several of these programs use the engine of BitDefender, so this is mostly one opinion that is counted many times.
+- Lite is the same program with less in it, and yet more engines flag it. That speaks for guesses, not for something they found.
 - The `ml` in the labels of Microsoft and Trapmine stands for machine learning: a model rated the file as suspicious. It is not a match with a known virus.
 - `MSIL` is the kind of code that every C# program is made of. The label names a broad family, not something that this app does.
 - The app is new and not signed. It also takes pictures of a window, sends them to Discord, presses keys and clicks, and records them for a macro. Harmful programs do such things too. Here they are the features of the app, and they only do what this page describes.
@@ -682,8 +637,8 @@ Only files with these SHA-256 values are the original:
 
 | Version | SHA-256 | Report |
 |---|---|---|
-| **1.4.1** | `84ae0c6158d8261f13803b1b98382df75bdac7d15d205421bcd94a61ebb94637` | [VirusTotal](https://www.virustotal.com/gui/file/84ae0c6158d8261f13803b1b98382df75bdac7d15d205421bcd94a61ebb94637) |
-| **1.4.0** | `9b0aa98cbca453ceb6a80b796353c2bfedc20973498a1a7fcdffb46dcd72423f` | [VirusTotal](https://www.virustotal.com/gui/file/9b0aa98cbca453ceb6a80b796353c2bfedc20973498a1a7fcdffb46dcd72423f) |
+| **1.4.2** | `a56382761e2738e549d473fb466c5060cefa7317f86a7a57f7f85d59b18fa249` | [VirusTotal](https://www.virustotal.com/gui/file/a56382761e2738e549d473fb466c5060cefa7317f86a7a57f7f85d59b18fa249) |
+| **1.4.2 Lite** | `7924baeaa6327a1dcc029b6a18ece7e72866037385c9301ce8098013a0519ed9` | [VirusTotal](https://www.virustotal.com/gui/file/7924baeaa6327a1dcc029b6a18ece7e72866037385c9301ce8098013a0519ed9) |
 | **1.3.0 Beta** | `9179135c7160ece21dd42d306ac3cac3d61b72e0e9d5fa45f88829af8ca4a1b1` | [VirusTotal](https://www.virustotal.com/gui/file/9179135c7160ece21dd42d306ac3cac3d61b72e0e9d5fa45f88829af8ca4a1b1) |
 | **1.2.1 Beta** | `ae68d5e07d09f382ca24481c7e93c1d6beaa65bb101c80a76e2332cdf2d4d3ce` | [VirusTotal](https://www.virustotal.com/gui/file/ae68d5e07d09f382ca24481c7e93c1d6beaa65bb101c80a76e2332cdf2d4d3ce) |
 | **1.2.0 Beta** | `b7615253b546724e71a2d7a70d616b513d26de6f229fdd202b9a74cc883aea75` | [VirusTotal](https://www.virustotal.com/gui/file/b7615253b546724e71a2d7a70d616b513d26de6f229fdd202b9a74cc883aea75) |
@@ -698,7 +653,7 @@ Only files with these SHA-256 values are the original:
 - Windows needs English to read the text of the game. If it is missing, add it under **Settings > Time & language > Language**.
 - The **UI Scale** of the game can be anything from **80% to 120%**, and **Dialogue Text Size** any value. Below 80% the letters get so small that the app can leave out boosts, and Auto Pills then rests when it cannot read the whole list. For alchemy, 100% is the safest.
 - For alchemy, keep the rings, the fire bar and the result free of other windows. That part sees only what is on the screen.
-- An open menu or a boss fight with bright effects can hide the gains and cause an alert. What the app itself has opened, it closes again.
+- An open menu or bright effects can hide the gains and cause an alert. What the app itself has opened, it closes again.
 - With the camera far away the letters are tiny, and the app misses many of the gains.
 - A gain, or the name or multiplier of a pill, can be wrong or missing, because it is read from a picture.
 - The pill counts start over with each run.

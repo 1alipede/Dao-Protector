@@ -5,8 +5,7 @@ using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
 
 /// <summary>Drawn Blade: a sword lies across the window, in thin rain. It is bare right after a gain, and its scabbard slides back over it until the alert goes out. Cold steel for Physique, a slim sword with stars for Qi.
-/// For alchemy a raw blade glows in the forge, and its round guard is the circle that the ring has to meet. For the macros a second sword in still water does what the first one did a moment ago.
-/// The large dark sword of the boss comes down on a bright one: the light in its groove is the life of the boss, and it cracks and breaks with it.</summary>
+/// For alchemy a raw blade glows in the forge, and its round guard is the circle that the ring has to meet. For the macros a second sword in still water does what the first one did a moment ago.</summary>
 class BladeLook : Look
 {
     /// <summary>The swords rise to the right by 22 degrees. All parts are given along that line: `a` along it, `t` across it, and 0 is at x 220.</summary>
@@ -16,7 +15,7 @@ class BladeLook : Look
     public BladeLook() : base("Blade")
     {
         Small = "font-blade.ttf"; Large = "font-blade-large.ttf"; Size = 1.1f; LargeSize = 1.1f; Corner = 3; Knob = 42;
-        Edge = 22; TitleSize = 13; TitleGap = 2.6f; Modes = new[] { new RectangleF(22, 46, 94, 40), new RectangleF(120, 46, 80, 40), new RectangleF(204, 46, 68, 40), new RectangleF(274, 46, 60, 40) }; ModeSide = new float[4]; ModeSize = 15.4f;
+        Edge = 22; TitleSize = 13; TitleGap = 2.6f; Modes = new[] { new RectangleF(22, 46, 94, 40), new RectangleF(120, 46, 80, 40), new RectangleF(204, 46, 70, 40) }; ModeSide = new float[3]; ModeSize = 15.4f;
         Stage = new RectangleF(0, 88, 440, 320); Words = new RectangleF(22, 110, 394, 102); WordSide = 0; WordSize = 57;
         Note = new RectangleF(97, 415, 321, 52); NoteSide = 1; NoteSize = 16.4f; TabSize = 14.6f;
         Facts = new[] { Step(22, 419, 88), Step(180, 357, 130), Step(328, 295, 110) };
@@ -26,11 +25,11 @@ class BladeLook : Look
 
     public override void Colors()
     {
-        Ink.Back = Hex(0x0b0d11); Ink.Panel = Hex(0x171c21); Ink.Line = Hex(0x343f47); Ink.Text = Hex(0xe4eaee); Ink.Dim = Hex(0x8c99a3); Ink.Jade = Hex(0xf0964e); Ink.Violet = Hex(0xb9c4d4); Ink.Foe = Hex(0xb8a4f2);
+        Ink.Back = Hex(0x0b0d11); Ink.Panel = Hex(0x171c21); Ink.Line = Hex(0x343f47); Ink.Text = Hex(0xe4eaee); Ink.Dim = Hex(0x8c99a3); Ink.Jade = Hex(0xf0964e); Ink.Violet = Hex(0xb9c4d4);
         Ink.Qi = Hex(0x5fb4c8); Ink.Physique = Hex(0xb4bfc7); Ink.Gold = Hex(0xf2a763); Ink.Good = Hex(0x8fc7a2); Ink.Bad = Hex(0xff7d63); Ink.Warn = Hex(0xe39a6a); Ink.Paper = Ink.Mix(Ink.Back, Ink.Text, .035);
     }
     public override Color Cult(bool cold) { return Hex(cold ? 0x8fd3e2 : 0xdfe6ea); }
-    public override Color Deep(int mode) { return Hex(mode == 3 ? 0xa793e6 : mode == 2 ? 0xb7c2d0 : mode == 1 ? 0xe58a45 : Ink.Cold ? 0x8fd3e2 : 0xdfe6ea); }
+    public override Color Deep(int mode) { return Hex(mode == 2 ? 0xb7c2d0 : mode == 1 ? 0xe58a45 : Ink.Cold ? 0x8fd3e2 : 0xdfe6ea); }
     /// <summary>To stop a recording.</summary>
     public override Color Tape { get { return Hex(0xc8452f); } }
     public override Color Rest { get { return Hex(0xc3ccd2); } }
@@ -45,14 +44,13 @@ class BladeLook : Look
         {
             case "steel": return Make(0x46535d, 0x27313a, 0x1a2128, 0x0b0e12, 0xcfdbe3); case "qi": return Make(0x2f6472, 0x1a3b47, 0x11242d, 0x080e12, 0xbfeaf4); case "alarm": return Make(0x6d2f2b, 0x3c1d1f, 0x201316, 0x0e0a0c, 0xf0c4ba);
             case "rest": return Make(0x39434b, 0x222a31, 0x171c21, 0x0a0d10, 0xcfdbe3); case "idle": return Make(0x272e34, 0x191e23, 0x12161a, 0x0a0c0f, 0xcfdbe3); case "forge": return Make(0x6b3a20, 0x352016, 0x1a120f, 0x0d0a09, 0xffb46a);
-            case "foe": return Make(0x443a63, 0x272039, 0x171322, 0x0a0810, 0xd6cdf4); case "dawn": return Make(0x5d5a68, 0x322f3b, 0x1b1920, 0x0b0a0e, 0xe6e2f2); case "grave": return Make(0x302b3d, 0x1e1b27, 0x141219, 0x0a090d, 0xd6cdf4);
             case "cold": return Make(0x302a27, 0x1e1b19, 0x141211, 0x0b0a09, 0xffb46a); default: return Make(0x434851, 0x23272d, 0x14171b, 0x090a0d, 0xdfe6f0);
         }
     }
     static Tone Make(int high, int low, int deep, int ground, int drop) { return new Tone { High = Hex(high), Low = Hex(low), Deep = Hex(deep), Ground = Hex(ground), Drop = Hex(drop) }; }
     public override string Sky(Scene s)
     {
-        if (s.Mode == 3) return s.Act == Act.Off || s.Act == Act.Stop ? "grave" : s.Act == Act.Done ? "dawn" : "foe"; if (s.Mode == 0) return s.Act == Act.Off ? "idle" : s.Act == Act.Pause ? "rest" : s.Act == Act.Stop ? "alarm" : s.Cold ? "qi" : "steel";
+        if (s.Mode == 0) return s.Act == Act.Off ? "idle" : s.Act == Act.Pause ? "rest" : s.Act == Act.Stop ? "alarm" : s.Cold ? "qi" : "steel";
         if (s.Mode == 1) return s.Act == Act.Off || s.Act == Act.Stop ? "cold" : s.Act == Act.Fire ? "forge fire" : s.Act == Act.Pill ? "forge pill" : "forge";
         return s.Act == Act.Off || s.Act == Act.Stop ? "echo idle" : "echo";
     }
@@ -62,7 +60,7 @@ class BladeLook : Look
 
     public override void Ground(Graphics g, Scene s)
     {
-        string sky = Sky(s); if (s.Mode == 3) { Field(g, s, sky); return; } float cy = Middle(s.Mode); Air(g, s, Of(sky), cy);
+        string sky = Sky(s); float cy = Middle(s.Mode); Air(g, s, Of(sky), cy);
         if (s.Mode == 1) { Forge(g, s, sky); return; }
         if (s.Mode == 2)
         {
@@ -257,11 +255,11 @@ class BladeLook : Look
         double past = s.Turn - h.At; if (s.Still || h.Mode != s.Mode || past < 0 || past > .6) { h.One = one; h.Two = two; } else { double part = 1 - Math.Exp(-9 * past); h.One += (one - h.One) * part; h.Two += (two - h.Two) * part; } h.At = s.Turn; h.Mode = s.Mode;
     }
     public override void Drop() { base.Drop(); large.Mode = little.Mode = -1; }
-    public override int Pace(Scene s) { if (s.Mode == 3) return s.Act == Act.Off || s.Act == Act.Stop || s.Act == Act.Done && s.Flash <= 0 ? 0 : s.Act == Act.Check ? s.Mini ? 50 : 33 : s.Mini ? 100 : s.Act == Act.Done && s.Flash <= 0 ? 90 : s.Act == Act.Fight && s.Flash <= 0 ? 66 : 60; return s.Act == Act.Off ? 0 : s.Act == Act.Ring || s.Act == Act.Fire ? 33 : s.Mini && s.Act != Act.Seek && s.Act != Act.Stop && s.Flash <= 0 ? 100 : s.Act == Act.Pause ? 90 : 50; }
+    public override int Pace(Scene s) { return s.Act == Act.Off ? 0 : s.Act == Act.Ring || s.Act == Act.Fire ? 33 : s.Mini && s.Act != Act.Seek && s.Act != Act.Stop && s.Flash <= 0 ? 100 : s.Act == Act.Pause ? 90 : 50; }
 
     public override void Move(Canvas c, Scene s)
     {
-        if (s.Mode == 3) { double turn = s.Turn; if (Pace(s) == 0) s.Turn = 4; try { Duel(c, s); } finally { s.Turn = turn; } return; } string sky = Sky(s); Tone air = Of(sky); float cy = Middle(s.Mode); Follow(large, s); if (s.Mode == 1) { Brew(c, s, sky); return; }
+        string sky = Sky(s); Tone air = Of(sky); float cy = Middle(s.Mode); Follow(large, s); if (s.Mode == 1) { Brew(c, s, sky); return; }
         if (s.Act == Act.Off) return; double m = 100 - Way * large.One; bool slim = sky == "qi";
         if (s.Mode == 2)
         {
@@ -326,130 +324,8 @@ class BladeLook : Look
         c.Put(ball, c.P(bx) - ball.Width / 2, c.P(by) - ball.Height / 2);
     }
 
-    // ---- The boss
-
-    /// <summary>The middle of the bright sword, and of the ground that the dark one stands in while nothing goes on.</summary>
-    const float Duel0 = 270, Grave = 322;
-    /// <summary>Where the two swords meet, the circle there, and how far out the ring of a skill check begins.</summary>
-    const float MeetX = 318.8f, MeetY = 230.1f, Meet = 34, Out = 20;
-    static readonly Color Soul = Hex(0x8f6cff);
-    /// <summary>The parts of this scene are given in places of the window.</summary>
-    static Bitmap Foe(Scene s, string name, float w, float h) { return Art.Picture("blade-boss-" + name + ".png", P(w, s), P(h, s)); }
-    static void Field(Graphics g, Scene s, string sky)
-    {
-        bool grave = sky == "grave"; float cy = grave ? Grave : Duel0; Tone of = Of(sky); Air(g, s, of, cy);
-        if (grave)
-        {
-            // It stands deep in the ground, and nobody is there.
-            Soft(g, s, new RectangleF(190, 210, 250, 170), Color.Black, (x, y) => { float t = Across(x, y, cy), a = (x - 300) / 46; return t < 0 ? 0 : .5 * Math.Exp(-a * a) * Math.Exp(-t / 16); });
-            Art.Put(g, Foe(s, "dark", 190, 268), P(226, s), P(84, s), .92f); Soft(g, s, new RectangleF(226, 240, 120, 112), of.Ground, (x, y) => { double t = Across(x, y, cy) - 1.6 * Math.Sin(x * .5) - 1.1 * Math.Sin(x * 1.13 + 1); return Math.Max(0, Math.Min(1, (t + .5) * s.K)); });
-            GraphicsState was = g.Save(); using (Pen p = new Pen(Hex(0x040306), 1.5f) { LineJoin = LineJoin.Bevel }) using (Pen l = new Pen(Ink.Fade(Hex(0x8a7fae), .35), .8f)) foreach (string crack in new[] { "M 262 306 L 250 317 L 252 324 L 238 335", "M 288 300 L 290 311 L 284 319 L 288 330", "M 306 291 L 316 298 L 314 304" }) using (GraphicsPath c = Glyph.Shape(crack)) { g.TranslateTransform(.8f, .9f); g.DrawPath(l, c); g.TranslateTransform(-.8f, -.9f); g.DrawPath(p, c); } g.Restore(was); return;
-        }
-        Soft(g, s, new RectangleF(0, 150, 440, 270), Color.Black, (x, y) => { float a = Lengthwise(x, y, cy), t = Across(x, y, cy); return .6 * Fall((t - 3) / 7) * (1 - Fall((t - 26) / 8)) * (1 - Fall((a - 188) / 12)) * Fall((a + 196) / 10); });
-        if (sky != "dawn") { Art.Put(g, Foe(s, "mine", 440, 216), 0, P(170, s)); return; }
-        Soft(g, s, new RectangleF(170, 60, 270, 280), Hex(0xe9e4f6), (x, y) => { double q = Math.Sqrt((x - MeetX) * (x - MeetX) + (y - MeetY + 30) * (y - MeetY + 30)) / 140; return y > Line(x, cy) ? 0 : .22 * Math.Pow(Math.Max(0, 1 - q), 1.6); });
-        Art.Put(g, Foe(s, "broken", 232, 300), P(190, s), P(84, s)); Art.Put(g, Foe(s, "mine", 440, 216), 0, P(170, s));
-    }
-    /// <summary>The bright sword is a part of the ground, and only its upper half is drawn again over the dark one. The life of the boss is the light in the groove of its sword, from the guard to the point.</summary>
-    static void Dark(Canvas c, Scene s, float dx, float dy, double life, double seen, double light) { Black(c, s, dx, dy, life, seen, light); Bitmap mine = Foe(s, "mine", 440, 216); int from = c.P(202); c.Put(mine, new Rectangle(from, c.P(170), mine.Width - from, mine.Height), new Rectangle(from, 0, mine.Width - from, mine.Height)); }
-    static void Black(Canvas c, Scene s, float dx, float dy, double life, double seen, double light)
-    {
-        double one = Math.Max(0, Math.Min(1, (.70 - life) / .08)), two = Math.Max(0, Math.Min(1, (.36 - life) / .08)); int x = c.P(226 + dx), y = c.P(84 + dy);
-        if (one < 1) c.Put(Foe(s, "dark", 190, 268), x, y, seen); if (one > 0 && two < 1) c.Put(Foe(s, "cracked", 190, 268), x, y, seen * one); if (two > 0) c.Put(Foe(s, "worn", 190, 268), x, y, seen * two);
-        if (light <= 0) return; Bitmap vein = Foe(s, "vein", 190, 268); float end = 180 + 118 * (float)life; int high = c.P(end - 90);
-        // It ends softly, in some strips that get fainter.
-        if (high > 0) c.Put(vein, new Rectangle(x, y, vein.Width, high), new Rectangle(0, 0, vein.Width, high), light); for (int n = 0; n < 13; n++) { int from = c.P(end - 90 + 1.6f * n), next = c.P(end - 88.4f + 1.6f * n); int side = Math.Max(0, c.P(390 - .5426f * (end + 1.6f * n - 105) - 226 - 24)), wide = c.P(48); if (from > 0 && next < vein.Height) c.Put(vein, new Rectangle(x + side, y + from, wide, next - from), new Rectangle(side, from, wide, next - from), light * (12.5 - n) / 13); }
-        if (life > 0 && life < .985) Halo(c, s, Hex(0xe4d8ff), 390 - .5426f * (end - 99) + dx + 1.5f, end + dy, 11, light);
-    }
-    /// <summary>Sparks that fly from the place where the swords meet. `age`: 0 they just came, 1 they are gone.</summary>
-    static void Burst(Canvas c, Scene s, double age, int many, float far, int seed)
-    {
-        if (age <= 0 || age >= 1) return;
-        for (int n = 0; n < many; n++)
-        {
-            double a = (n * 137.508 + seed * 71) % 360 * Math.PI / 180, speed = .2 + .8 * ((n * 61 + n * n * 7 + seed * 17) % 100) / 100, way = far * speed * (1 - Math.Pow(1 - age, 2.4)), own = Math.Min(1, age / speed); if (own >= 1) continue; int kind = n % 3;
-            Bitmap b = Art.Made("blade mote" + kind, P(9, s), P(9, s), g => { g.ScaleTransform(s.K, s.K); Dot(g, Ink.Fade(kind == 0 ? Color.White : Soul, .28), 4.5f, 4.5f, 4); Dot(g, kind == 0 ? Color.White : Hex(kind == 1 ? 0xd9ccff : 0xffe2b0), 4.5f, 4.5f, kind == 0 ? 1.7f : 1.3f); });
-            c.Put(b, c.P((float)(MeetX + way * Math.Cos(a) - 4.5)), c.P((float)(MeetY + way * Math.Sin(a) * .8 + 26 * age * age - 4.5)), 1 - own * own);
-        }
-    }
-    static RectangleF Circle(float r) { return new RectangleF(MeetX - r, MeetY - r, 2 * r, 2 * r); }
-    /// <summary>The view is locked on the boss: a thin circle with four ticks. Without that only four pieces of it are there, and they are faint.</summary>
-    static void Lock(Canvas c, Scene s, bool on, double strong)
-    {
-        Bitmap b = Art.Made("blade lock" + on, P(100, s), P(100, s), g =>
-        {
-            g.ScaleTransform(s.K, s.K); g.TranslateTransform(50, 50); RectangleF r = new RectangleF(-Meet, -Meet, 2 * Meet, 2 * Meet);
-            if (!on) { using (Pen p = new Pen(Color.White, 1.2f)) for (int n = 0; n < 4; n++) g.DrawArc(p, r, 33 + 90 * n, 24); return; }
-            using (Pen p = new Pen(Color.FromArgb(120, 10, 6, 20), 3.4f)) g.DrawEllipse(p, r); using (Pen p = new Pen(Hex(0xf0eaff), 1.4f)) g.DrawEllipse(p, r);
-            using (Pen p = new Pen(Color.White, 2.4f)) for (int n = 0; n < 4; n++) { g.DrawLine(p, Meet - 6, 0, Meet + 7, 0); g.RotateTransform(90); }
-        }); c.Put(b, c.P(MeetX - 50), c.P(MeetY - 50), strong);
-    }
-    static float Ease(double n) { n = Math.Max(0, Math.Min(1, n)); return (float)(n * n * (3 - 2 * n)); }
-    static void Duel(Canvas c, Scene s)
-    {
-        const float GemX = 348.2f, GemY = 166.7f; Color drop = Of("foe").Drop;
-        if (s.Act == Act.Off) return; if (s.Act == Act.Stop) { Halo(c, s, Ink.Warn, GemX, GemY, 46, .75); return; }
-        double life = s.Health < 0 ? 1 : Math.Min(1, s.Health); Rain(c, s, drop, Duel0, s.Act == Act.Done ? 22 : 34, .32, false);
-        if (s.Act == Act.Done)
-        {
-            if (s.Flash > 0) { double way = 1 - s.Flash; Halo(c, s, Color.White, MeetX, MeetY, 96, s.Flash * s.Flash); Gleam(c, s, Color.White, Duel0, -90 + 270 * way, -9.5, Math.Sin(Math.PI * way), true); Burst(c, s, way, 26, 110, 5); }
-            else { double way = s.Turn * .2 % 1; Gleam(c, s, Color.White, Duel0, -96 + 256 * way, -9.5, .8 * Math.Sin(Math.PI * way)); }
-            return;
-        }
-        if (s.Act == Act.Seek)
-        {
-            // Nobody is there yet, only something that waits in the dark.
-            double near = s.Beat(1.1); Dark(c, s, 0, 0, 1, .16 + .2 * near, .1 + .22 * near); double way = s.Turn * .4 % 1; Gleam(c, s, Color.White, Duel0, -96 + 256 * way, -9.5, .85 * Math.Sin(Math.PI * way), true); return;
-        }
-        if (s.Act == Act.Summon)
-        {
-            double at = s.Still ? .48 : s.Turn / 4.2 % 1, burnt = Math.Min(1, at / .82), come = s.Still ? .5 : Math.Sin(Math.PI * at); Dark(c, s, 0, 0, 1, .1 + .34 * come, .1 + .4 * come); Ticket(c, s, burnt, at > .82 ? 1 - (at - .82) / .18 : 1); return;
-        }
-        // It draws back along the bright sword and comes down again, once in two seconds and a half.
-        double beat = s.Turn / 2.5, turn = beat % 1; bool check = s.Act == Act.Check; float back = s.Still || check ? 0 : turn < .7 ? Ease(turn / .7) : 1 - Ease((turn - .7) / .07); float dx = 9 * back * Along, dy = -9 * back * Up; double hit = check || s.Still || turn < .765 ? -1 : (turn - .765) / .235;
-        double glow = .55 + .45 * life; Halo(c, s, Soul, 312, 236, 112, (.16 + .5 * life) * (check ? .7 : .85 + .15 * s.Beat(1.6))); Dark(c, s, dx, dy, life, 1, glow * (.86 + .14 * s.Beat(2.3)));
-        if (hit >= 0) { Halo(c, s, Color.White, MeetX, MeetY, 42, .85 * (1 - hit) * (1 - hit)); Burst(c, s, hit, 13, 62, (int)(beat % 97)); Gleam(c, s, Color.White, Duel0, 96 - 180 * hit, -9.5, .8 * (1 - hit)); }
-        if (s.Flash > 0) { double way = 1 - s.Flash; Halo(c, s, Hex(0xffe6bd), MeetX, MeetY, 70, .9 * s.Flash); Burst(c, s, way, 20, 86, 3); }
-        if (!check) { Lock(c, s, s.Locked, s.Locked ? .92 : .4); return; }
-        // The answer is due when the ring lies on the circle, or when the circle is full.
-        Graphics g2 = c.G; Color gold = Hex(0xffc98a); float far = (float)Math.Max(0, Math.Min(1, s.Far)); using (SolidBrush b = new SolidBrush(Color.FromArgb(92, 12, 8, 22))) g2.FillEllipse(b, Circle(Meet)); using (Pen p = new Pen(Color.FromArgb(130, 10, 6, 20), 7)) g2.DrawEllipse(p, Circle(Meet));
-        if (s.Mash)
-        {
-            using (Pen p = new Pen(Ink.Fade(gold, .32), 5)) g2.DrawEllipse(p, Circle(Meet)); if (far <= 0) return; using (Pen p = new Pen(gold, 5.4f)) g2.DrawArc(p, Circle(Meet), -90, 360 * far);
-            double a = (-90 + 360 * far) * Math.PI / 180; float ex = MeetX + Meet * (float)Math.Cos(a), ey = MeetY + Meet * (float)Math.Sin(a); Halo(c, s, Hex(0xffe6bd), ex, ey, 15, .95); Dot(g2, Color.White, ex, ey, 3.6f); return;
-        }
-        using (Pen p = new Pen(gold, 2.8f)) g2.DrawEllipse(p, Circle(Meet)); float ring = Meet + Out * (1 - far); using (Pen p = new Pen(Ink.Fade(Hex(0xffe6bd), .26), 8)) g2.DrawEllipse(p, Circle(ring)); using (Pen p = new Pen(Color.White, 3.2f)) g2.DrawEllipse(p, Circle(ring));
-    }
-    /// <summary>The ticket hangs over the bright sword and burns from below. `burnt`: 0 to 1.</summary>
-    static void Ticket(Canvas c, Scene s, double burnt, double seen)
-    {
-        const float X = 292, Y = 100, W = 48, H = 104; float sway = s.Still ? 0 : (float)(1.5 * Math.Sin(s.Turn * 1.3)), left = H * (1 - (float)burnt);
-        Bitmap paper = Art.Made("blade ticket", P(W, s), P(H, s), g =>
-        {
-            g.ScaleTransform(s.K, s.K); using (LinearGradientBrush b = new LinearGradientBrush(new RectangleF(0, -1, W, H + 2), Hex(0xe9e2f4), Hex(0xb7a9d2), 70f)) g.FillRectangle(b, 1, 1, W - 2, H - 2);
-            using (Pen p = new Pen(Hex(0x4a3a72), 1.1f)) { g.DrawRectangle(p, 4.5f, 4.5f, W - 9, H - 9); g.DrawEllipse(p, W / 2 - 13, 18, 26, 26); g.DrawLine(p, W / 2, 50, W / 2, 95); }
-            // Two crossed swords in a circle, and three cuts below it.
-            using (Pen p = new Pen(Hex(0x3a2a62), 2.2f)) { g.DrawLine(p, W / 2 - 8, 39, W / 2 + 8, 23); g.DrawLine(p, W / 2 + 8, 39, W / 2 - 8, 23); foreach (float y in new[] { 58f, 70, 82 }) g.DrawLine(p, W / 2 - 9, y + 3, W / 2 + 9, y - 3); }
-        });
-        int x = c.P(X + sway), cut = c.P(left); if (cut > 0) c.Put(paper, new Rectangle(x, c.P(Y), paper.Width, cut), new Rectangle(0, 0, paper.Width, cut), Math.Min(1, seen * 1.2));
-        if (burnt >= 1) { Rise(c, s, X + W / 2, Y + 6, 7, seen); return; }
-        Halo(c, s, Hex(0xff8a48), X + W / 2 + sway, Y + left, 44, .75); Rise(c, s, X + W / 2, Y + left, 7, 1);
-        for (int n = 0; n < 2; n++)
-        {
-            // The edge that glows: dark, orange, and nearly white. Two of them wander along the paper.
-            int own = n; Bitmap edge = Art.Made("blade burn" + n, P(W, s), P(14, s), g =>
-            {
-                g.ScaleTransform(s.K, s.K); Random r = new Random(4 + own); PointF[] line = new PointF[17]; for (int i = 0; i < line.Length; i++) line[i] = new PointF(i * W / 16, 7 + (float)(2.4 * Math.Sin(i * .9 + own * 2) + 2 * r.NextDouble() - 1));
-                using (Pen p = new Pen(Hex(0x1a1018), 6.5f) { LineJoin = LineJoin.Round }) { g.TranslateTransform(0, -2.4f); g.DrawLines(p, line); g.TranslateTransform(0, 2.4f); } using (Pen p = new Pen(Hex(0xff7a34), 3.4f) { LineJoin = LineJoin.Round }) g.DrawLines(p, line); using (Pen p = new Pen(Hex(0xffeccb), 1.2f) { LineJoin = LineJoin.Round }) g.DrawLines(p, line);
-            }); c.Put(edge, x, c.P(Y + left - 8), n == 0 ? 1 : .5 + .5 * Math.Sin(s.Turn * 6));
-        }
-    }
-    /// <summary>A few embers over a place that burns.</summary>
-    static void Rise(Canvas c, Scene s, float x, float y, int many, double seen) { for (int n = 0; n < many; n++) { double t = (s.Turn * .55 + n * .381) % 1; float high = y - 4 - (float)(44 * t); if (high > 91) Dot(c.G, Ink.Fade(n % 2 == 0 ? Hex(0xffc98a) : Hex(0xff8a48), seen * (1 - t) * Math.Min(1, t * 6)), x + (float)((n * 37 % 41 - 20) + 5 * Math.Sin(n + t * 5)), high, 1.6f - (float)t * .7f); } }
-
     public override void Say(Canvas c, Scene s)
     {
-        if (s.Mode == 3) { Say(c, s, "", s.Act == Act.Off ? Ink.Mix(Ink.Text, Ink.Dim, .2) : s.Color == Ink.Text ? Color.White : Ink.Mix(s.Color, Color.White, .35), Hex(s.Act == Act.Off ? 0xb9b3c9 : 0xd6cfea), 262); return; }
         string sky = Sky(s); bool idle = s.Act == Act.Off; Color small = s.Alarm ? Hex(0xf7b3a4) : s.Act == Act.Tape || s.Mode == 1 && s.Small == "OUT OF THE JADE" ? Ink.Bad : s.Mode == 1 && sky != "cold" ? Hex(0xefd0b6) : sky == "qi" ? Hex(0xbfe3ea) : Hex(0xcbd6dd);
         Say(c, s, "", s.Mode == 1 && s.Graded ? Ink.Mix(s.Color, Color.White, .25) : idle ? Ink.Mix(Ink.Text, Ink.Dim, .2) : Color.White, small, s.Mode == 0 ? 388 : s.Mode == 1 ? 222 : 330);
     }
@@ -460,11 +336,11 @@ class BladeLook : Look
     public override void Bar(Graphics g, Scene s)
     {
         Tone of = Of(Sky(s)); using (GraphicsPath p = new GraphicsPath()) { p.AddPolygon(new[] { new PointF(0, 0), new PointF(58, 0), new PointF(45, 56), new PointF(0, 56) }); using (LinearGradientBrush b = new LinearGradientBrush(new RectangleF(-1, -1, 62, 58), of.High, of.Deep, 125f)) g.FillPath(b, p); }
-        using (Pen p = new Pen(Ink.Fade(Sky(s) == "alarm" ? Ink.Bad : Sky(s).StartsWith("idle") || Sky(s) == "grave" || Sky(s) == "cold" ? Ink.Dim : Ink.Own(s.Mode), .75), 1.2f)) g.DrawLine(p, 58, 0, 45, 56);
+        using (Pen p = new Pen(Ink.Fade(Sky(s) == "alarm" ? Ink.Bad : Sky(s).StartsWith("idle") || Sky(s) == "cold" ? Ink.Dim : Ink.Own(s.Mode), .75), 1.2f)) g.DrawLine(p, 58, 0, 45, 56);
     }
     public override void Tiny(Canvas c, Scene s)
     {
-        if (s.Mode == 3) { TinyDuel(c, s); return; } Graphics g = c.G; string sky = Sky(s); bool idle = s.Act == Act.Off; Follow(little, s); GraphicsState was = g.Save(); g.TranslateTransform(22, 25); g.RotateTransform(-48);
+        Graphics g = c.G; string sky = Sky(s); bool idle = s.Act == Act.Off; Follow(little, s); GraphicsState was = g.Save(); g.TranslateTransform(22, 25); g.RotateTransform(-48);
         if (s.Mode == 1)
         {
             using (LinearGradientBrush b = new LinearGradientBrush(new RectangleF(-31, -5, 62, 10), Color.Black, Color.Black, 0f) { InterpolationColors = new ColorBlend { Colors = sky == "cold" ? new[] { Hex(0x2f2f30), Hex(0x6b6965), Hex(0x4b4947) } : s.Act == Act.Fire ? new[] { Hex(0x59636b), Hex(0x7b868e), Hex(0x9a4326) } : new[] { Hex(0x6b2417), Hex(0xffa045), Hex(0xd4501f) }, Positions = new[] { 0, .6f, 1 } } }) g.FillPolygon(b, new[] { new PointF(-27, -4), new PointF(19, -4), new PointF(28, .5f), new PointF(19, 4), new PointF(-27, 4) });
@@ -491,30 +367,6 @@ class BladeLook : Look
         else if (s.Flash > 0 && hilt - m > 6) Dot(g, Ink.Fade(Color.White, .9 * s.Flash), (float)(m + (hilt - m) * (1 - s.Flash)), -wide, 2);
         g.Restore(was);
         if (red || s.Act == Act.Stop) Halo(c, s, Hex(0xff5a3c), 22 + (m + 1) * .669f, 25 - (m + 1) * .743f, 17, .3 + .7 * s.Beat(red ? 5 : 1.6));
-    }
-    /// <summary>The two swords, very small.</summary>
-    static void TinyDuel(Canvas c, Scene s)
-    {
-        Graphics g = c.G; bool off = s.Act == Act.Off || s.Act == Act.Stop, won = s.Act == Act.Done, call = s.Act == Act.Summon, seek = s.Act == Act.Seek; double life = s.Health < 0 ? 1 : Math.Min(1, s.Health), seen = seek ? .45 + .3 * s.Beat(1.4) : call ? .4 : 1; GraphicsState was = g.Save();
-        if (!off && !won) Halo(c, s, Soul, 25, 25, 24, .2 + .6 * life * seen);
-        // The dark one from the top right, with its light. When it is over, its lower part has fallen.
-        if (off) using (GraphicsPath above = Glyph.Shape("M -2 -2 L 50 -2 L 50 23.700 L -2 42 Z")) g.SetClip(above, CombineMode.Intersect); g.TranslateTransform(38, 6); g.RotateTransform(125);
-        using (LinearGradientBrush b = new LinearGradientBrush(new RectangleF(0, -7, 46, 14), Ink.Fade(Hex(0x4a3f6b), seen), Ink.Fade(Hex(0x17121f), seen), 90f)) using (Pen p = new Pen(Ink.Fade(Hex(0xa99cd4), seen), 1))
-        {
-            using (GraphicsPath hilt = Glyph.Shape("M -4 -2 L 8 -2 L 8 -7.500 L 11 -7.500 L 11 7.500 L 8 7.500 L 8 2 L -4 2 Z")) { g.FillPath(b, hilt); g.DrawPath(p, hilt); }
-            using (GraphicsPath near = Glyph.Shape("M 11 -4.500 L 20 -5 L 22 0 L 19 5 L 11 4.500 Z")) using (GraphicsPath rest = Glyph.Shape("M 20 -5 L 36 -6 L 44 2 L 35 6 L 19 5 L 22 0 Z")) using (GraphicsPath all = Glyph.Shape("M 11 -4.500 L 36 -6 L 44 2 L 35 6 L 11 4.500 Z"))
-            {
-                if (!won) { g.FillPath(b, all); g.DrawPath(p, all); if (off) { } else using (Pen v = new Pen(Ink.Fade(Hex(0xd9ccff), seen), 2)) if (life > 0) g.DrawLine(v, 12, 0, 12 + 24 * (float)life, 0); }
-                else { g.FillPath(b, near); g.DrawPath(p, near); g.TranslateTransform(5, -5); g.RotateTransform(-16); g.FillPath(b, rest); g.DrawPath(p, rest); }
-            }
-        }
-        g.Restore(was); if (off) { using (Pen p = new Pen(Hex(0x8a7fae), 1)) g.DrawLine(p, 4, 39.8f, 33, 29.7f); if (s.Act == Act.Stop) Halo(c, s, Ink.Warn, 32, 14, 15, .8); return; }
-        was = g.Save(); g.TranslateTransform(24, 27); g.RotateTransform(-22); using (SolidBrush up = new SolidBrush(Hex(0xf2f5f8))) using (SolidBrush low = new SolidBrush(Hex(0x7c8995))) { g.FillPolygon(up, new[] { new PointF(-13, -2.2f), new PointF(18, -2.2f), new PointF(23, 0), new PointF(-13, 0) }); g.FillPolygon(low, new[] { new PointF(-13, 0), new PointF(23, 0), new PointF(18, 2.2f), new PointF(-13, 2.2f) }); g.FillRectangle(low, -22, -1.5f, 8, 3); g.FillRectangle(up, -15, -5, 2.6f, 10); } g.Restore(was);
-        if (call) { double at = s.Still ? .4 : s.Turn / 4.2 % 1; float high = 26 * (1 - (float)at); using (SolidBrush b = new SolidBrush(Hex(0xe3daf2))) g.FillRectangle(b, 18, 4, 13, high); using (Pen p = new Pen(Hex(0xff8a48), 2)) g.DrawLine(p, 17.5f, 4 + high, 31.5f, 4 + high); return; }
-        const float X = 27, Y = 25.6f, R = 9; if (s.Flash > 0) Halo(c, s, Hex(0xffe6bd), X, Y, 18, s.Flash);
-        if (s.Act == Act.Fight && s.Locked) using (Pen p = new Pen(Color.White, 1.2f)) { g.DrawEllipse(p, X - R, Y - R, 2 * R, 2 * R); foreach (int n in new[] { -1, 1 }) { g.DrawLine(p, X + n * (R - 2), Y, X + n * (R + 3), Y); g.DrawLine(p, X, Y + n * (R - 2), X, Y + n * (R + 3)); } }
-        if (s.Act != Act.Check) return; float far = (float)s.Far; Color gold = Hex(0xffc98a); using (Pen p = new Pen(Color.FromArgb(150, 10, 6, 20), 4)) g.DrawEllipse(p, X - R, Y - R, 2 * R, 2 * R); using (Pen p = new Pen(s.Mash ? Ink.Fade(gold, .35) : gold, 2)) g.DrawEllipse(p, X - R, Y - R, 2 * R, 2 * R);
-        if (s.Mash) { if (far > 0) using (Pen p = new Pen(gold, 2.8f)) g.DrawArc(p, X - R, Y - R, 2 * R, 2 * R, -90, 360 * far); } else { float r = R + 9 * (1 - far); using (Pen p = new Pen(Color.White, 1.8f)) g.DrawEllipse(p, X - r, Y - r, 2 * r, 2 * r); }
     }
     static void Dot(Graphics g, Color c, float x, float y, float r) { using (SolidBrush b = new SolidBrush(c)) g.FillEllipse(b, x - r, y - r, 2 * r, 2 * r); }
     /// <summary>Half steel and half Qi, with the edge of a blade between them.</summary>

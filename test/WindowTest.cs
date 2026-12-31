@@ -153,32 +153,11 @@ class Echo : IMacro
     public Echo With(params string[] names) { foreach (string n in names) Kept.Add(new MacroInfo { Name = n, Milliseconds = 24000 + 9000 * Kept.Count, Inputs = 57 + 31 * Kept.Count }); return this; }
 }
 
-/// <summary>Stands in for the part that fights a boss. It never presses anything.</summary>
-class Foe : IBoss
-{
-    bool on;
-    public BossStatus See = new BossStatus();
-    public int Starts, Cleared, Disposed;
-    public bool On { get { return on; } set { if (value && !on) { Starts++; See = new BossStatus { On = true, GameInFront = true, Stage = BossStage.Look, Text = "Waiting for a boss.", Kills = See.Kills, Checks = See.Checks }; } else if (!value && on) See = new BossStatus { Kills = See.Kills, Checks = See.Checks, Tickets = See.Tickets, Name = See.Name, Reports = See.Reports + AtEnd }; on = value; } }
-    /// <summary>So many cards are due when it is stopped.</summary>
-    public int AtEnd;
-    public BossWishes Wishes { get; set; }
-    public BossStatus Now { get { return See; } }
-    public Action<LogKind, string> Log { get; set; }
-    public Func<bool> Visited { get; set; }
-    public void ClearCounts() { Cleared++; See.Kills = See.Checks = 0; }
-    public void StopItself(string why) { on = false; See = new BossStatus { StoppedWhy = why, GameInFront = true, Kills = See.Kills, Checks = See.Checks, Tickets = See.Tickets }; }
-    public void Dispose() { Disposed++; on = false; }
-    public Foe() { Wishes = new BossWishes(); }
-}
-
 /// <summary>The real window, but off the screen, without real hotkeys, and Windows can never give it the focus.</summary>
 class Hidden : App
 {
     public static readonly List<Keys> Taken = new List<Keys>();
     public static bool RealKeys, Holding;
-    /// <summary>Where the pretend game is.</summary>
-    public Rectangle Field; internal override Rectangle Field0() { return Field; }
     /// <summary>The hotkeys that it holds now, and what it did with them.</summary>
     Dictionary<int, Keys> held; List<string> did;
     public Dictionary<int, Keys> Held { get { return held ?? (held = new Dictionary<int, Keys>()); } }
@@ -189,9 +168,7 @@ class Hidden : App
     public string Opened = "";
     public Keys[] Hot0() { return keys; }
     public string Keys0() { return HotKey.Name(keys[0]) + " " + HotKey.Name(keys[1]); }
-    public string Keys4() { return string.Join(" ", keys.Take(4).Select(HotKey.Name)); }
-    /// <summary>The key of the boss, and the four skills.</summary>
-    public string KeysB() { return HotKey.Name(keys[4]) + ": " + string.Join(" ", skills.Select(s => s.Text)); }
+    public string Keys4() { return string.Join(" ", keys.Select(HotKey.Name)); }
     /// <summary>Windows never draws a window that is off the screen. This one is on it, but fully see-through, also for clicks.</summary>
     public static bool Ghost;
     public double Time = 100;
@@ -203,13 +180,12 @@ class Hidden : App
     public readonly Gaze G;
     public readonly Fake F;
     public readonly Echo M;
-    public readonly Foe B;
     /// <summary>Where the app itself has put the window.</summary>
     public readonly Rectangle Born;
     public static readonly DateTime Day = new DateTime(2026, 1, 5, 12, 0, 0);
-    public Hidden(Pretend p, Gaze gaze, Echo m, Foe b, Fake f, string file, float scale) : base(p, gaze, m, b, file, scale, f.Send)
+    public Hidden(Pretend p, Gaze gaze, Echo m, Fake f, string file, float scale) : base(p, gaze, m, file, scale, f.Send)
     {
-        Born = Bounds; P = p; G = gaze; M = m; B = b; F = f; Desk = Wide; Today = () => Day.AddSeconds(Time); gaze.Clock = () => Day.AddSeconds(Time); StartPosition = FormStartPosition.Manual; Location = Ghost ? Point.Empty : Far; if (Ghost) Opacity = 0;
+        Born = Bounds; P = p; G = gaze; M = m; F = f; Desk = Wide; Today = () => Day.AddSeconds(Time); gaze.Clock = () => Day.AddSeconds(Time); StartPosition = FormStartPosition.Manual; Location = Ghost ? Point.Empty : Far; if (Ghost) Opacity = 0;
         Seconds = () => Time; ToClipboard = text => Copied = text; Browse = url => Opened += url;
     }
     protected override CreateParams CreateParams { get { CreateParams p = base.CreateParams; p.ExStyle |= 0x8040000; if (Ghost) { p.ExStyle |= 0x80020; p.Style |= 0x8000000; } return p; } }
@@ -293,9 +269,9 @@ static class WindowTest
     static int theme0;
     static Hidden Open(float scale = 1, string settings = null, Echo macros = null)
     {
-        // F8 and F9 belong to the macros at first, and F10 to the boss. Here they are free, so that the tests of the other keys can choose them.
-        if (settings == null) { settings = file; Write(usual ? "" : "record key F3\r\nplay key F4\r\nboss key F2"); }
-        Hidden a = new Hidden(new Pretend(), new Gaze(), macros ?? new Echo(), new Foe(), new Fake(), settings, scale);
+        // F8 and F9 belong to the macros at first. Here they are free, so that the tests of the other keys can choose them.
+        if (settings == null) { settings = file; Write(usual ? "" : "record key F3\r\nplay key F4"); }
+        Hidden a = new Hidden(new Pretend(), new Gaze(), macros ?? new Echo(), new Fake(), settings, scale);
         a.Show(); if (theme0 != 0) a.Dye(theme0); Application.DoEvents(); a.Tick(); Look();
         return a;
     }
@@ -305,7 +281,7 @@ static class WindowTest
     /// <summary>A window that opens cultivation, as at the very first start.</summary>
     static Hidden OpenWatch(float scale = 1, string lines = "") { File.WriteAllText(file, lines); return Open(scale, file); }
     /// <summary>A window that opens the macros, with these ones saved.</summary>
-    static Hidden OpenMacro(params string[] names) { File.WriteAllText(file, "mode macro\r\nboss key F2"); return Open(1, file, new Echo().With(names)); }
+    static Hidden OpenMacro(params string[] names) { File.WriteAllText(file, "mode macro"); return Open(1, file, new Echo().With(names)); }
 
     [STAThread]
     static int Main(string[] args)
@@ -335,7 +311,7 @@ static class WindowTest
             if (args.Length > 2 && args[0] == "theme") { usual = true; ThemePictures(int.Parse(args[1]), int.Parse(args[2])); return bad + errors; }
             if (args.Length > 0 && args[0] == "dots") { WholeDots(); Console.WriteLine(good + " good, " + bad + " bad"); return bad; }
             if (args.Length > 0 && args[0] == "pictures") { foreach (int size in args.Length > 1 ? args.Skip(1).Select(int.Parse) : new[] { 100, 150, 200 }) Pictures(size); Console.WriteLine(good + " good, " + bad + " bad"); return bad + errors; }
-            SettingsSurvive(); Buttons(); Modes(); Badges(); Rows1(); Themes0(); Cultivate(); KeepAwake(); AutoPills(); PillChoices(); Unfolding(); TipsPage(); SharedKey(); BossMode(); BossWork(); BossTogether(); BossKeys(); BossGrade(); BossSettings(); BossRows(); BossSmall(); BossNames(); BossCards(); BossPost(); InfoSigns(); SignsStay(); StatusCard(); HerbTimer(); PauseButton(); BoostLamps(); ClaimSwitch(); TotalsPage(); Together(); Left(); Alerts(); LinkRow(); Story(); Allowed(); HotKeys(); Rebind(); Macros(); Recorder(); Rounds(); OneAtATime(); LongWait(); StopKeys(); MacroKeys(); MacroSettings(); Settings0(); Performance(); About(); Middles(); SmallShape(); SmallWords(); SmallKeys(); SmallPlace(); SmallFade(); Transitions(); Shelf(); CheckView(); Notes(); Counts(); Hidden.Ghost = true; Minimized(); Parts(); StoryCost(); Cost(); MacroCost(); SmallCost(); PerformanceCost(); Hidden.Ghost = false; Closing(); Covered(); OnlyOne(); Sizes(); Controls();
+            SettingsSurvive(); Buttons(); Modes(); Badges(); Rows1(); Themes0(); Cultivate(); KeepAwake(); AutoPills(); PillChoices(); Unfolding(); TipsPage(); SharedKey(); LiteParts(); InfoSigns(); SignsStay(); StatusCard(); HerbTimer(); PauseButton(); BoostLamps(); ClaimSwitch(); TotalsPage(); Together(); Left(); Alerts(); LinkRow(); Story(); Allowed(); HotKeys(); Rebind(); Macros(); Recorder(); Rounds(); OneAtATime(); LongWait(); StopKeys(); MacroKeys(); MacroSettings(); Settings0(); Performance(); About(); Middles(); SmallShape(); SmallWords(); SmallKeys(); SmallPlace(); SmallFade(); Transitions(); Shelf(); CheckView(); Notes(); Counts(); Hidden.Ghost = true; Minimized(); Parts(); StoryCost(); Cost(); MacroCost(); SmallCost(); PerformanceCost(); Hidden.Ghost = false; Closing(); Covered(); OnlyOne(); Sizes(); Controls();
             Links(); Cards(); Sending(); Internet(); WholeDots(); PillsInWindow();
             foreach (int size in new[] { 100, 150, 200 }) Pictures(size);
         }
@@ -414,7 +390,7 @@ static class WindowTest
         Hidden.Taken.Clear();
 
         // Once with real hotkeys, for a moment, and with keys that nobody else uses.
-        const string rare = "start key F8, Shift, Control, Alt\r\ncheck key F9, Shift, Control, Alt\r\nrecord key F6, Shift, Control, Alt\r\nplay key F5, Shift, Control, Alt\r\nboss key F4, Shift, Control";
+        const string rare = "start key F8, Shift, Control, Alt\r\ncheck key F9, Shift, Control, Alt\r\nrecord key F6, Shift, Control, Alt\r\nplay key F5, Shift, Control, Alt";
         Hidden.RealKeys = true;
         try
         {
@@ -447,8 +423,8 @@ static class WindowTest
     {
         using (Hidden a = Open())
         {
-            Chip(a, 0); Is(a.chips[0].Waiting && !a.chips[1].Waiting, "a click waits for a key"); Is(a.Note.Contains("Press the new key for Alchemy") && a.Note.Contains("Esc"), "says what to do: " + a.Note);
-            Is(a.chips[0].AccessibleName.Contains("Alchemy"), "says it to a screen reader too: " + a.chips[0].AccessibleName);
+            Chip(a, 0); Is(a.chips[0].Waiting && !a.chips[1].Waiting, "a click waits for a key"); Is(a.Note.Contains("Press the new key for Start / Stop") && a.Note.Contains("Esc"), "says what to do: " + a.Note);
+            Is(a.chips[0].AccessibleName.Contains("Start / Stop"), "says it to a screen reader too: " + a.chips[0].AccessibleName);
             a.Did.Clear(); Type(a, 0, Keys.F8); Same(a.Keys0(), "F8 F7", "a real key message changes the key"); Same(string.Join(", ", a.Did), "take F8, drop F6", "takes the new key before it lets go of the old one");
             Is(!a.chips[0].Waiting && a.chips[0].Text == "F8" && a.chips[0].AccessibleName.Contains("F8"), "the chip shows the new key"); Is(a.Note.Contains("F8"), "says so: " + a.Note);
             Hit(a, Keys.F6); Is(!a.P.On, "the old key does nothing"); Hit(a, Keys.F8); Is(a.P.On, "the new key works at once"); a.End();
@@ -592,7 +568,7 @@ static class WindowTest
         Is(App.Fit(1.5f, 720) * App.High <= 720, "fits on a screen of 768 at 150 %");
         Same(App.Fit(1.5f, 1150), 1.5f, "150 % on a large screen"); Same(App.Fit(2, 2100), 2f, "200 % on a very large screen");
         // Scale 0: as in the real app, which asks Windows for the scale of the screen.
-        foreach (string mode in new[] { "cultivation", "alchemy", "macro", "boss" }) foreach (bool small in new[] { false, true })
+        foreach (string mode in new[] { "cultivation", "alchemy", "macro" }) foreach (bool small in new[] { false, true })
             using (Hidden a = OpenWatch(0, "mode " + mode + (small ? "\r\nsmall on" : "")))
             {
                 Rectangle d = Screen.FromRectangle(a.Born).WorkingArea; string name = mode + (small ? ", small" : ""); Is(d.Contains(a.Born), "opens wholly on the screen, " + name + ": " + a.Born);
@@ -613,11 +589,11 @@ static class WindowTest
         using (Hidden a = Open())
         {
             Same(a.ActiveControl, a.start, "the keyboard begins at Start");
-            a.M.With("A", "B", "C"); a.wishes[2].Checked = true; a.burns.Checked = true;
-            foreach (int mode in new[] { App.Refine, App.Cultivate, App.Mimic, App.Fight }) foreach (int page in mode == App.Refine ? new[] { App.Play, App.Pills, App.Logbook, App.Discord } : mode == App.Mimic ? new[] { App.Replay, App.Shelf } : mode == App.Fight ? new[] { App.Arena, App.Skills, App.Discord } : new[] { App.Watching, App.Feeding, App.Messages, App.Discord })
+            a.M.With("A", "B", "C"); a.wishes[2].Checked = true;
+            foreach (int mode in new[] { App.Refine, App.Cultivate, App.Mimic }) foreach (int page in mode == App.Refine ? new[] { App.Play, App.Pills, App.Logbook, App.Discord } : mode == App.Mimic ? new[] { App.Replay, App.Shelf } : new[] { App.Watching, App.Feeding, App.Messages, App.Discord })
             {
                 a.modes[mode].PerformClick(); a.tabs[page].PerformClick(); Same(a.mode + " " + a.page, mode + " " + page, "a tab opens its page"); Control[] all = a.Controls.Cast<Control>().Where(c => c.Visible).ToArray();
-                Same(string.Join(" ", a.tabs.Where(c => c.Visible).OrderBy(c => c.Left).Select(c => c.Text)), mode == App.Refine ? "Play Pills Log Discord" : mode == App.Mimic ? "Play Macros" : mode == App.Fight ? "Fight Skills Discord" : "Watch Pills Auto Totals Discord", "the pages of this mode");
+                Same(string.Join(" ", a.tabs.Where(c => c.Visible).OrderBy(c => c.Left).Select(c => c.Text)), mode == App.Refine ? "Play Pills Log Discord" : mode == App.Mimic ? "Play Macros" : "Watch Pills Auto Totals Discord", "the pages of this mode");
                 foreach (Control c in all)
                 {
                     Is(!string.IsNullOrEmpty(c.AccessibleName), "has a name: " + c.GetType().Name + " " + c.Text);
@@ -733,8 +709,8 @@ static class WindowTest
         const string all = "Alt+F8 Alt+F9 Alt+Shift+F8 Alt+Shift+F9 Ctrl+Alt+F8 Ctrl+Alt+F9 Ctrl+Alt+Shift+F8 Ctrl+Alt+Shift+F9 Ctrl+F8 Ctrl+F9 Ctrl+Shift+F8 Ctrl+Shift+F9 Shift+F8 Shift+F9";
         foreach (bool tape in new[] { false, true }) foreach (Keys with in new[] { Keys.Shift, Keys.Control, Keys.Alt, Keys.Shift | Keys.Control | Keys.Alt }) using (Hidden a = OpenMacro("Farm Loop"))
         {
-            Same(extra(a), "", "only the five keys while nothing runs"); Hit(a, tape ? Keys.F8 : Keys.F9); Same(extra(a), all, "every combination while it runs"); a.M.See = tape ? Tape(900, 3) : Turn(1, 0, 900); a.After(1); Asked(a);
-            Hit(a, with | (tape ? Keys.F8 : Keys.F9)); Same(Asked(a), "stop", "stops with " + HotKey.Name(with | Keys.F9)); Same(extra(a), "", "given back at once"); Same(a.Held.Count, 5, "the five keys stay"); a.Close();
+            Same(extra(a), "", "only the four keys while nothing runs"); Hit(a, tape ? Keys.F8 : Keys.F9); Same(extra(a), all, "every combination while it runs"); a.M.See = tape ? Tape(900, 3) : Turn(1, 0, 900); a.After(1); Asked(a);
+            Hit(a, with | (tape ? Keys.F8 : Keys.F9)); Same(Asked(a), "stop", "stops with " + HotKey.Name(with | Keys.F9)); Same(extra(a), "", "given back at once"); Same(a.Held.Count, 4, "the four keys stay"); a.Close();
         }
         // The macro ends by itself, in the middle of it another key is chosen, and the window closes.
         using (Hidden a = OpenMacro("Farm Loop"))
@@ -771,215 +747,15 @@ static class WindowTest
     {
         using (Hidden a = OpenMacro("Farm Loop"))
         {
-            Same(a.Keys4(), "F6 F7 F8 F9", "the usual keys"); Same(string.Join(" ", a.M.Own.Select(HotKey.Name)), "F6 F7 F8 F9 F2", "the engine knows all of them"); Same(a.Held.Count, 5, "Windows gives them");
+            Same(a.Keys4(), "F6 F7 F8 F9", "the usual keys"); Same(string.Join(" ", a.M.Own.Select(HotKey.Name)), "F6 F7 F8 F9", "the engine knows all of them"); Same(a.Held.Count, 4, "Windows gives them");
             a.Go(App.Cultivate); Hit(a, Keys.F9); Same(Asked(a) + a.mode, "play Farm Loop 1 1" + App.Mimic, "F9 plays and shows it"); Hit(a, Keys.F9); Same(Asked(a), "stop", "and stops"); a.Go(App.Refine); Hit(a, Keys.F8); Same(Asked(a) + a.mode, "record" + App.Mimic, "F8 records and shows it"); Hit(a, Keys.F8); Same(Asked(a), "stop", "and stops");
-            Chip(a, 2); Is(a.chips[2].Waiting && a.Note.Contains("Record"), "waits for a key: " + a.Note); Type(a, 2, Keys.F10); Same(a.Keys4(), "F6 F7 F10 F9", "another key"); Same(string.Join(" ", a.M.Own.Select(HotKey.Name)), "F6 F7 F10 F9 F2", "the engine knows it at once"); Is(a.Note.Contains("F10 is now the key"), "says so: " + a.Note); Hit(a, Keys.F10); Same(Asked(a), "record", "it works"); Hit(a, Keys.F10);
+            Chip(a, 2); Is(a.chips[2].Waiting && a.Note.Contains("Record"), "waits for a key: " + a.Note); Type(a, 2, Keys.F10); Same(a.Keys4(), "F6 F7 F10 F9", "another key"); Same(string.Join(" ", a.M.Own.Select(HotKey.Name)), "F6 F7 F10 F9", "the engine knows it at once"); Is(a.Note.Contains("F10 is now the key"), "says so: " + a.Note); Hit(a, Keys.F10); Same(Asked(a), "record", "it works"); Hit(a, Keys.F10);
             Choose(a, 3, Keys.F10); Is(a.Note.Contains("is already the key for") && a.Keys4() == "F6 F7 F10 F9", "never one key for two things in one part: " + a.Note); a.Go(App.Refine); Choose(a, 0, Keys.F7); Is(a.Note.Contains("F7 is already the key for Check View"), "nor in alchemy: " + a.Note); a.Close();
         }
-        using (Hidden a = Open(1, file)) { Same(a.Keys4(), "F6 F7 F10 F9", "all four survive"); Same(string.Join(" ", a.M.Own.Select(HotKey.Name)), "F6 F7 F10 F9 F2", "and the engine gets them"); a.Close(); }
+        using (Hidden a = Open(1, file)) { Same(a.Keys4(), "F6 F7 F10 F9", "all four survive"); Same(string.Join(" ", a.M.Own.Select(HotKey.Name)), "F6 F7 F10 F9", "and the engine gets them"); a.Close(); }
         Hidden.Taken.Add(Keys.F9); using (Hidden a = OpenMacro("Farm Loop")) { Is(a.Note.Contains("F9 is used by another program") && a.chips[3].Taken, "a key that is taken: " + a.Note); a.Go(App.Refine); Is(!a.Note.Contains("F9"), "alchemy does not mind"); a.Close(); } Hidden.Taken.Clear();
         foreach (string s in new[] { "start key F8|F8 F7 F10 F9", "start key F9\r\ncheck key F8|F9 F8 F10 F7", "record key F9|F6 F7 F9 F10", "record key F6\r\nplay key F6|F6 F7 F8 F9", "record key W\r\nplay key ??|F6 F7 F8 F9", "start key F9\r\ncheck key F9|F6 F7 F8 F9", "play key F8|F6 F7 F10 F8", "start key F3\r\ncheck key F7\r\nrecord key F8\r\nplay key F3|F3 F7 F8 F3", "start key F3\r\ncheck key F7\r\nrecord key F3\r\nplay key F3|F3 F7 F3 F9" })
-        { File.WriteAllText(file, s.Split('|')[0]); Same(string.Join(" ", new Settings(file).Hot.Take(4).Select(HotKey.Name)), s.Split('|')[1], "keys in the file: " + s.Replace("\r\n", ", ")); }
-    }
-
-    // ---- The boss
-
-    static Hidden OpenBoss(string lines = "", float scale = 1) { File.WriteAllText(file, "mode boss\r\n" + lines); return Open(scale, file, new Echo().With("Farm Loop")); }
-    /// <summary>A moment comes while the boss part is on.</summary>
-    static void Look(Hidden a, BossStage stage, Action<BossStatus> more = null) { BossStatus s = Foe0(stage); if (more != null) more(s); a.B.See = s; a.After(.1); }
-    static string Wants(Hidden a) { BossWishes w = a.B.Wishes; return string.Join(" ", w.Skills.Select(k => k.ToString())) + (w.Difficulty == "" ? "" : ", " + w.Difficulty) + (w.LockOn ? ", lock" : "") + (w.Tickets ? ", tickets " + w.Most : "") + (w.Cards ? ", card every " + w.CardEvery : ""); }
-
-    static void BossMode()
-    {
-        using (Hidden a = Open())
-        {
-            a.modes[App.Fight].PerformClick(); Same(a.mode + " " + a.page, App.Fight + " " + App.Arena, "the fourth tab"); Same(new Settings(file).Mode, App.Fight, "is kept"); Is(a.reset.Visible && !a.check.Visible && !a.trial.Visible && !a.rec.Visible && !a.pause.Visible, "its own second button");
-            Is(a.locks.Visible && a.burns.Visible && !a.skills[0].Visible, "the page Fight"); Is(a.locks.Checked && !a.burns.Checked && !a.most.Visible && a.most.Number == 5, "Lock On is on and no ticket is used at first"); Same(Wants(a), "E Q None None, lock", "the engine knows it");
-            Same(string.Join(" ", a.Infos.Where(i => i.Visible && i.Parent == a).Select(i => i.Title)), "Difficulty", "no sign without its slider"); a.burns.Checked = true; Is(a.most.Visible && a.Infos.First(i => i.Of == a.most).Visible, "with tickets there is a limit"); Same(Wants(a), "E Q None None, lock, tickets 5", "at once"); Same(a.Facts()[2], "0 / 5", "how many");
-            a.most.Number = 11; Key(a.most, Keys.Right); Same(Wants(a), "E Q None None, lock, tickets 12", "another limit"); a.most.Number = 50; Same(a.most.Said, "50 Tickets", "the last number"); Key(a.most, Keys.Right); Same(a.most.Said + " " + (a.B.Wishes.Most == BossWishes.All), "All Tickets True", "and then all of them"); Same(a.Facts()[2], "0", "without a limit only how many"); Key(a.most, Keys.Right); Same(new Settings(file).Limit, BossWishes.All, "it is saved"); a.burns.Checked = false; Is(!a.most.Visible, "gone again"); a.locks.Checked = false; Same(Wants(a), "E Q None None", "without the lock"); Same(a.Facts()[2], "–", "no tickets, no number");
-            a.tabs[App.Skills].PerformClick(); Is(a.skills.All(s => s.Visible) && !a.locks.Visible && a.reset.Visible, "the page Skills"); a.modes[App.Mimic].PerformClick(); Is(!a.skills[0].Visible && !a.reset.Visible && a.rec.Visible, "another mode"); a.modes[App.Fight].PerformClick(); Same(a.page, App.Skills, "the page is still open"); a.Close();
-        }
-        using (Hidden a = OpenBoss()) { Is(a.mode == App.Fight && a.locks.Visible, "opens there again"); a.Close(); }
-    }
-
-    /// <summary>What it says in each moment, and the two buttons.</summary>
-    static void BossWork()
-    {
-        // The window must not lie on the middle of the game or on Skip.
-        Rectangle full = new Rectangle(0, 0, 1920, 1040), w0 = new Rectangle(740, 151, 440, 738), none = Rectangle.Empty;
-        Same(App.Room(w0, full, full), new Point(0, 151), "over the middle: to the left edge"); Same(App.Room(w0, none, full), w0.Location, "no game: it stays"); Same(App.Room(new Rectangle(60, 300, 440, 738), full, full), new Point(60, 300), "beside the middle: it stays");
-        Same(App.Room(new Rectangle(1480, 0, 440, 738), full, full), new Point(1480, 0), "at the upper right: it stays"); Same(App.Room(new Rectangle(1480, 280, 440, 738), full, full), new Point(0, 280), "on Skip: to the left");
-        Same(App.Room(w0, new Rectangle(100, 100, 1200, 700), full), new Point(1300, 151), "room at the right of a small game"); Same(App.Room(w0, new Rectangle(600, 100, 1300, 700), full), new Point(160, 151), "or at its left");
-        Same(App.Room(new Rectangle(2600, 900, 440, 738), new Rectangle(1920, 0, 1920, 1040), new Rectangle(1920, 0, 1920, 1040)), new Point(1920, 302), "on a second screen, and all of it to be seen");
-        using (Hidden a = OpenBoss("boss tickets on"))
-        {
-            a.Location = new Point(740, 151); a.Field = full; a.start.PerformClick(); for (int n = 0; n < 40; n++) a.After(.05); Same(a.Left, App.Room(new Rectangle(740, 151, a.Width, a.Height), full, Screen.FromHandle(a.Handle).WorkingArea).X, "Start moves it aside");
-        }
-        using (Hidden a = OpenBoss("boss tickets on"))
-        {
-            Same(Words(a), "IDLE, ", "off"); Is(a.Note.Contains("press Start") && a.start.Text == "Start" && !a.reset.Enabled, "says what to do: " + a.Note); Same(a.modes[App.Fight].Light, Light.Off, "no lamp");
-            a.start.PerformClick(); Is(a.B.On && a.B.Starts == 1, "Start fights"); Same(Words(a), "WAITING, FOR THE BOSS", "no boss yet"); Same(a.start.Text + " " + a.modes[App.Fight].Light + " " + a.modes[App.Fight].AccessibleName, "Stop On Boss, running, open", "it runs"); Same(a.Note, "Waiting for a boss.", "the words of the engine"); Look(a, BossStage.Summon, s => s.Tickets = 0); Same(a.Small, "TICKET 1 OF 5", "the first ticket"); Look(a, BossStage.Summon); Same(a.Small, "TICKET 1 OF 5", "it is burnt, and the boss is on its way"); Look(a, BossStage.Scene); Look(a, BossStage.Summon); Same(a.Small, "TICKET 1 OF 5", "also after a scene"); Look(a, BossStage.Won);
-            Look(a, BossStage.Gate); Same(Words(a), "ENTERING, AT THE GATE", "goes in"); Look(a, BossStage.Book); Same(Words(a), "READING, THE BESTIARY", "reads the pity");
-            Look(a, BossStage.Walk, s => s.Text = "Waiting. Something covers the middle of the game."); Same(Words(a), "WAITING, GAME IS COVERED", "covered");
-            a.most.Number = 51; Look(a, BossStage.Summon); Same(Words(a), "CALLING, TICKET 2", "all tickets: no limit to say"); a.most.Number = 5;
-            Look(a, BossStage.Walk); Same(Words(a), "WALKING, TO THE TICKET", "walks"); Look(a, BossStage.Summon); Same(Words(a), "CALLING, TICKET 2 OF 5", "the second ticket"); Look(a, BossStage.Fight, s => s.Tickets = 5); Look(a, BossStage.Summon, s => s.Tickets = 5); Same(a.Small, "TICKET 5 OF 5", "never one more than there may be"); Look(a, BossStage.Scene); Same(a.Big, "WATCHING", "a scene");
-            Look(a, BossStage.Fight); Same(Words(a), "62%, Han Bi-Ryeong, Nightmare", "a fight: the life, and a short name"); Same(string.Join(", ", a.Facts()), "1, 7, 1 / 5", "the counts"); Look(a, BossStage.Fight, s => { s.Health = .004; s.Name = "A Boss"; s.Grade = ""; }); Same(Words(a), "1%, A Boss", "a little life is not none"); Look(a, BossStage.Fight, s => { s.Health = -1; s.Name = s.Grade = ""; }); Same(Words(a), "FIGHTING, The boss", "nothing could be read");
-            Look(a, BossStage.Check, s => { s.Key = 'F'; s.Far = .6; }); Same(Words(a), "F, PRESS IT", "a check"); Same(a.BigColor.ToArgb(), Ink.Gold.ToArgb(), "in gold"); Look(a, BossStage.Check, s => { s.Key = 'E'; s.Mash = true; }); Same(Words(a), "E, SPAM IT", "the other kind"); Look(a, BossStage.Check, s => s.Key = '?'); Same(Words(a), "?, TRYING F AND E", "a letter that could not be read"); Look(a, BossStage.Check, s => s.Key = '.'); Same(Words(a), "..., DO NOT MOVE", "three points: nothing may be pressed"); Look(a, BossStage.Won, s => s.Last = TimeSpan.FromSeconds(104)); Same(Words(a), "WON, IN 1:44", "won");
-            Look(a, BossStage.Fight, s => s.GameInFront = false); Same(Words(a), "WAITING, FOR THE GAME", "the game is not in front"); Is(a.Note.Contains("not in front"), "says so: " + a.Note);
-            a.start.PerformClick(); Is(!a.B.On, "Stop"); Same(Words(a) + a.Note, "IDLE, Stopped.", "stopped by the user"); Is(a.reset.Enabled && a.Facts()[0] == "1", "the counts stay"); a.reset.PerformClick(); Same(a.B.Cleared + " " + string.Join(", ", a.Facts().Take(2)) + " " + a.reset.Enabled, "1 0, 0 False", "until Reset");
-            a.start.PerformClick(); a.After(.1); a.B.StopItself("No Boss Summon Tickets are left."); a.After(.1); Same(Words(a) + ", " + a.Note, "STOPPED, BY ITSELF, No Boss Summon Tickets are left.", "it stopped by itself"); Same(a.modes[App.Fight].Light, Light.Look, "the lamp warns"); a.start.PerformClick(); Is(a.B.On && a.modes[App.Fight].Light == Light.On, "a new start ends that");
-            a.Fail(new Exception("test")); Is(!a.B.On && a.Note.Contains("test"), "an error ends it: " + a.Note); Hidden b = a; a.start.PerformClick(); a.Close(); Is(b.B.Disposed == 1 && !b.B.On, "closing ends it, once");
-        }
-        // The life goes down softly, but a new fight begins full.
-        using (Hidden a = OpenBoss())
-        {
-            a.InFront = true; a.start.PerformClick(); Look(a, BossStage.Fight, s => s.Health = .9); Same(a.Blood.ToString("0.00"), "0.90", "the first look"); a.B.See.Health = .5; a.After(.03); Is(a.Blood < .9 && a.Blood > .5, "softly: " + a.Blood); a.After(1); Is(Math.Abs(a.Blood - .5) < .01, "soon there: " + a.Blood);
-            Look(a, BossStage.Check, s => s.Health = -1); Is(a.Blood > .4, "a check hides the bar, and the life stays"); Look(a, BossStage.Won); Same(a.Blood, 0.0, "won"); Look(a, BossStage.Look); Same(a.Blood, -1.0, "nobody is there"); Look(a, BossStage.Fight, s => s.Health = 1); Same(a.Blood, 1.0, "the next one is full"); a.Close();
-        }
-        // The log.
-        using (Hidden a = OpenBoss())
-        {
-            Func<string> end = () => { a.After(.1); Entry e = a.story.Lines.LastOrDefault(); return e == null ? "" : e.Word + ": " + e.Text; }; a.start.PerformClick(); Same(end(), "Boss: Started.", "the start"); a.B.Log(LogKind.Info, "Han Bi-Ryeong is defeated."); Same(end(), "Boss: Han Bi-Ryeong is defeated.", "what the engine tells"); a.B.Log(LogKind.Miss, "late"); Same(end(), "Miss: late", "and how it went");
-            a.start.PerformClick(); Same(end(), "Boss: Stopped.", "the end"); a.start.PerformClick(); a.After(.1); a.B.StopItself("Roblox was closed."); Same(end(), "Boss: Stopped by itself. Roblox was closed.", "and why"); int so = a.story.Lines.Count; a.After(2); Same(a.story.Lines.Count, so, "once"); a.record.Checked = false; Is(a.B.Log == null, "no log, no words"); a.Close();
-        }
-    }
-
-    /// <summary>All that press keys wait for each other, and cultivation holds still meanwhile.</summary>
-    static void BossTogether()
-    {
-        using (Hidden a = OpenBoss())
-        {
-            Action boss = () => { a.Go(App.Fight); a.start.PerformClick(); }; a.Go(App.Refine); a.start.PerformClick(); boss(); Is(!a.B.On && a.P.On && a.mode == App.Fight && a.Note == "Alchemy is running. Stop it first, then start the boss.", "no boss next to alchemy: " + a.Note); a.End();
-            Hit(a, Keys.F9); boss(); Is(!a.B.On && a.Note == "A macro is playing. Stop it first, then start the boss.", "nor next to a macro: " + a.Note); Hit(a, Keys.F9); Hit(a, Keys.F8); boss(); Is(!a.B.On && a.Note == "A macro is being recorded. Stop it first, then start the boss.", "nor to a recording: " + a.Note); Hit(a, Keys.F8); Asked(a);
-            Hit(a, Keys.F7); Is(a.P.LookOnly, "Check View looks"); boss(); Is(a.B.On && !a.P.LookOnly, "the boss ends it");
-            Hit(a, Keys.F6); Is(!a.P.On && a.mode == App.Refine && a.Note == "The boss is on. Stop it first, then start alchemy.", "no alchemy next to the boss: " + a.Note); Hit(a, Keys.F7); Is(!a.P.LookOnly, "no Check View"); Hit(a, Keys.F9); Is(Asked(a) == "" && a.Note == "The boss is on. Stop it first, then play the macro.", "no macro: " + a.Note); Hit(a, Keys.F8); Is(Asked(a) == "" && a.Note == "The boss is on. Stop it first, then record.", "no recording: " + a.Note);
-            Hit(a, Keys.F10); Is(!a.B.On, "the key ends it"); Hit(a, Keys.F6); Is(a.P.On, "then alchemy works"); a.Close();
-        }
-        using (Hidden a = OpenBoss())
-        {
-            Func<string> ask = () => { string s = null; Thread t = new Thread(() => s = a.G.Alchemy() + " " + a.G.Brewing()); t.Start(); t.Join(); return s; };
-            Same(ask(), "False False", "it is off"); a.start.PerformClick(); Same(ask(), "True False", "no boss yet: the watch rests, but Anti AFK may click"); foreach (BossStage s in new[] { BossStage.Walk, BossStage.Summon, BossStage.Scene, BossStage.Fight, BossStage.Check, BossStage.Won }) { Look(a, s); Same(ask(), "True True", "no click in the middle of it: " + s); }
-            Func<int, int> wait = n => { int yes = 0; for (int i = 0; i < n; i++) { a.Time += 1; if (a.G.Brewing()) yes++; } return yes; }; Look(a, BossStage.Fight, s => s.GameInFront = false); Is(wait(55) == 55, "the user looks away for a moment"); wait(10); Same(wait(100), 0, "after a minute it may click again");
-            Is(!a.B.Visited(), "no visit"); a.G.Visit = true; Is(a.B.Visited(), "the engine knows about the visit"); a.G.Visit = false;
-            a.Go(App.Cultivate); a.start.PerformClick(); Look(a, new State { Held = true, LastGain = a.Today(), Text = "Paused while alchemy is on." }); Same(Words(a) + ", " + a.Note.Split('\n')[0], "PAUSED, DURING THE FIGHT, Paused while the boss is on.", "cultivation says why it rests"); Hit(a, Keys.F10); Same(ask(), "False False", "off again"); a.Close();
-        }
-    }
-
-    static void BossKeys()
-    {
-        using (Hidden a = OpenBoss())
-        {
-            Same(a.KeysB(), "F10: E Q None None", "the usual keys"); Same(a.start.Key, "F10", "the button names its key"); a.Go(App.Cultivate); Hit(a, Keys.F10); Is(a.B.On && a.mode == App.Fight, "the key starts it and shows it"); Same(string.Join(" ", a.Held.Values.Where(k => k != Keys.F10 && (k & Keys.KeyCode) == Keys.F10).Select(HotKey.Name)), "Shift+F10 Ctrl+F10 Ctrl+Shift+F10 Alt+F10 Alt+Shift+F10 Ctrl+Alt+F10 Ctrl+Alt+Shift+F10", "also while Shift is held"); Hit(a, Keys.F10 | Keys.Shift); Is(!a.B.On, "and ends it"); Same(a.Held.Count, 5, "the others are given back");
-            Choose(a, 4, Keys.F5); Same(a.KeysB() + " " + a.start.Key, "F5: E Q None None F5", "another key"); Is(a.M.Own.Contains(Keys.F5) && !a.M.Own.Contains(Keys.F10), "a macro never records it"); a.After(10);
-
-            a.Go(App.Fight); a.Turn(App.Skills); Action<int, Keys> set = (n, k) => { a.skills[n].PerformClick(); a.Press(k); };
-            a.skills[2].PerformClick(); Is(a.skills[2].Waiting && !a.skills[0].Waiting && !a.chips[2].Waiting, "a click waits for a key"); Same(a.Note, "Press the new key for Skill 3. Esc leaves it empty.", "says what to do"); Is(a.skills[2].AccessibleName.Contains("Skill 3"), "to a screen reader too: " + a.skills[2].AccessibleName);
-            a.Press(Keys.R); Same(a.KeysB(), "F5: E Q R None", "a letter"); Same(Wants(a), "E Q R None, lock", "the engine knows it"); Same(a.Note, "R is now the key for Skill 3.", "says so"); a.skills[0].PerformClick(); Same(a.Note, "Press the new key for Skill 1. Backspace empties it, Esc keeps E.", "and how to empty it"); a.Press(Keys.Escape); a.ActiveControl = a.skills[3]; PostMessage(a.skills[3].Handle, 0x100, (IntPtr)13, (IntPtr)1); Application.DoEvents(); Is(a.skills[3].Waiting, "Enter on it waits too"); PostMessage(a.skills[3].Handle, 0x100, (IntPtr)(int)Keys.D4, (IntPtr)1); Application.DoEvents(); Same(a.KeysB(), "F5: E Q R 4", "a digit, the way Windows brings it");
-            foreach (Keys k in new[] { Keys.W, Keys.A, Keys.S, Keys.D, Keys.Space, Keys.F, Keys.Up, Keys.Enter, Keys.Tab, Keys.F5, Keys.F6, Keys.F8, Keys.F11, Keys.OemPeriod, Keys.E | Keys.Control, Keys.F4 | Keys.Alt, Keys.E, Keys.Q, Keys.D4 }) { set(2, k); Same(a.KeysB(), "F5: E Q R 4", "refused: " + k); Is(a.Note.EndsWith("R stays."), "and says why: " + a.Note); Is(!a.skills[2].Waiting, "waits no longer"); }
-            a.skills[2].PerformClick(); a.Press(Keys.Menu | Keys.Alt); a.Press(Keys.LWin); a.Press(Keys.ShiftKey | Keys.Shift); Is(a.skills[2].Waiting, "Alt, Windows or Shift alone keeps waiting"); a.Press(Keys.Escape); Same(a.KeysB() + a.Note, "F5: E Q R 4R stays.", "Esc keeps it"); set(2, Keys.R); Same(a.Note, "R stays.", "its own key"); a.skills[2].PerformClick(); a.skills[2].PerformClick(); Is(!a.skills[2].Waiting, "a second click cancels");
-            a.skills[2].PerformClick(); Hit(a, Keys.F5); Is(!a.B.On && a.Note.StartsWith("F5 is already the key for Boss."), "a hotkey is only a key meanwhile: " + a.Note); a.skills[2].PerformClick(); a.Turn(App.Arena); Is(!a.skills[2].Waiting, "another page cancels"); a.Turn(App.Skills);
-            set(0, Keys.Back); Same(a.KeysB() + ", " + a.Note, "F5: None Q R 4, Skill 1 is empty now.", "Backspace empties it"); set(1, Keys.Delete); set(0, Keys.Back); Same(a.KeysB(), "F5: None None R 4", "Delete too, and an empty one stays empty"); set(1, Keys.E); Same(Wants(a), "None E R D4, lock", "the engine knows all of it"); Is(a.skills[0].AccessibleName.Contains("None"), "said in words: " + a.skills[0].AccessibleName);
-            set(3, Keys.Back); a.skills[3].PerformClick(); a.Press(Keys.W); Is(a.Note.EndsWith("It stays empty."), "nothing to keep: " + a.Note); set(3, Keys.NumPad4); Same(a.KeysB(), "F5: None E R Numpad 4", "the number block"); a.Close();
-        }
-        using (Hidden a = Open(1, file)) { Same(a.KeysB(), "F5: None E R Numpad 4", "all of it survives"); Same(Wants(a), "None E R NumPad4, lock", "and the engine gets it"); a.Close(); }
-        Hidden.Taken.Add(Keys.F10); using (Hidden a = OpenBoss()) { Is(a.Note.Contains("F10 is used by another program") && a.chips[4].Taken && a.start.Key == "", "a key that is taken: " + a.Note); a.Close(); } Hidden.Taken.Clear();
-    }
-
-    /// <summary>The difficulty: a chooser like the one of the macros.</summary>
-    static void BossGrade()
-    {
-        using (Hidden a = OpenBoss())
-        {
-            Same(a.grades.Text + "|" + a.B.Wishes.Difficulty + "|" + a.grades.AccessibleName, "As in the Game||Difficulty: As in the Game", "as in the game at first"); Is(a.grades.Visible && a.Tip(a.grades).Contains("gate of the arena") && !a.skills[0].Visible, "on the page Fight, with its words");
-            List<string> all = new List<string>(); for (int n = 0; n < BossWishes.Difficulties.Length; n++) { a.grades.Go(1); Same(a.B.Wishes.Difficulty, a.grades.Text, "the engine knows it at once"); all.Add(a.grades.Text); } Same(string.Join(" ", all), "Easy Normal Hard Extreme Nightmare Heaven-Defying", "all of them, in order"); a.grades.Go(1); Same(a.B.Wishes.Difficulty, "", "and around"); a.grades.Go(-1); Same(a.grades.Text, "Heaven-Defying", "backwards too"); Key(a.grades, Keys.Left); Same(a.grades.Text, "Nightmare", "with the arrow keys"); a.grades.PerformClick(); Same(a.grades.Text, "Heaven-Defying", "a click on the name goes on"); a.grades.Go(-1);
-            foreach (string s in BossWishes.Difficulties.Concat(new[] { "As in the Game" })) using (Graphics g = a.CreateGraphics()) using (Font f = Ink.Font(12.5f)) Is(Ink.Wide(g, s, f, 0) <= 118, "fits between the arrows: " + s); a.Turn(App.Skills); Is(!a.grades.Visible, "only there"); Is(a.Note.Contains("gate"), "where to go: " + a.Note); a.Close();
-        }
-        using (Hidden a = Open(1, file)) { Same(Wants(a) + "|" + a.grades.Text, "E Q None None, Nightmare, lock|Nightmare", "it survives"); a.grades.Go(1); a.grades.Go(1); a.Close(); } Same(new Settings(file).Difficulty, "", "and so does the first choice");
-        foreach (string s in new[] { "boss difficulty", "boss difficulty ", "boss difficulty Impossible", "boss difficulty nightmare " }) { File.WriteAllText(file, s); Same(new Settings(file).Difficulty, "", "falls back: " + s); }
-    }
-
-    static void BossSettings()
-    {
-        using (Hidden a = OpenBoss()) { a.locks.Checked = false; a.burns.Checked = true; a.most.Number = 49; Key(a.most, Keys.Right); Key(a.most, Keys.Right); a.Close(); }
-        using (Hidden a = Open(1, file)) { Is(!a.locks.Checked && a.burns.Checked && a.most.Number == 51 && a.most.Visible, "all of it survives"); Same(Wants(a), "E Q None None, tickets 2147483647", "and the engine gets it"); a.Close(); }
-        Func<string, string> read = s => { File.WriteAllText(file, s); Settings b = new Settings(file); return string.Join(" ", b.Skills) + (b.LockOn ? ", lock" : "") + (b.Tickets ? ", tickets " : ", none ") + b.Most + (b.BossCards && b.CardEvery == 5 ? "" : b.BossCards ? ", cards " + b.CardEvery : ", no cards " + b.CardEvery); };
-        foreach (string s in new[] { "|E Q None None, lock, none 5", "mode macro\r\nafk on|E Q None None, lock, none 5", "boss lock off\r\nboss tickets on\r\nboss tickets at most 7|E Q None None, tickets 7", "boss tickets at most 0|E Q None None, lock, none 1", "boss tickets at most 9999|E Q None None, lock, none 50", "boss tickets at most 51|E Q None None, lock, none 50", "boss tickets at most all|E Q None None, lock, none 51", "boss tickets at most x|E Q None None, lock, none 5", "boss cards off\r\nboss cards every 12|E Q None None, lock, none 5, no cards 12", "boss cards every 0|E Q None None, lock, none 5, cards 1", "boss cards every 800|E Q None None, lock, none 5, cards 50", "boss cards every ?|E Q None None, lock, none 5",
-            "boss skills R, None, D1, None|R None D1 None, lock, none 5", "boss skills R|E Q None None, lock, none 5", "boss skills W, F, Space, Escape|E Q None None, lock, none 5", "boss skills ??, 99999999999, , -1|E Q None None, lock, none 5", "boss skills Z, Z, Z, X|Z None None X, lock, none 5", "boss skills Q, W, None, None|Q None None None, lock, none 5", "boss skills R, F5, T, None|R Q T None, lock, none 5" })
-            Same(read(s.Split('|')[0]), s.Split('|')[1], "in the file: " + s.Split('|')[0].Replace("\r\n", ", "));
-        // Old files, in which another key took F10 already.
-        foreach (string s in new[] { "|F10", "record key F10|F8", "record key F10\r\nplay key F9|F8", "start key F10\r\ncheck key F9\r\nrecord key F8\r\nplay key F7|F6", "boss key F7|F10", "boss key W|F10", "boss key F5|F5" }) { File.WriteAllText(file, s.Split('|')[0]); Settings b = new Settings(file); Same(HotKey.Name(b.Hot[4]), s.Split('|')[1], "the key of the boss: " + s.Split('|')[0].Replace("\r\n", ", ")); Same(b.Hot.Distinct().Count(), 5, "five different keys"); }
-        // A read-only file: it works until the app closes, and says that.
-        File.WriteAllText(file, "mode boss"); File.SetAttributes(file, FileAttributes.ReadOnly); using (Hidden a = Open(1, file)) { a.burns.Checked = true; Is(a.Note.StartsWith("Could not save") && a.B.Wishes.Tickets, "says so: " + a.Note); a.Turn(App.Skills); a.skills[0].PerformClick(); a.Press(Keys.R); Is(a.Note.Contains("not be saved") && a.B.Wishes.Skills[0] == Keys.R, "a key too: " + a.Note); a.Close(); } File.SetAttributes(file, FileAttributes.Normal);
-    }
-
-    /// <summary>"Skill 3" is never torn apart, and the words about the link are never cut.</summary>
-    static void BossRows()
-    {
-        using (Bitmap b = new Bitmap(9, 9)) using (Graphics g = Graphics.FromImage(b)) using (Font f = Ink.Font(15.5f)) for (float wide = 150; wide < 420; wide += 10) foreach (string s in new[] { "Press the new key for Skill 3. Esc leaves it empty.", "E is already the key for Skill 1. R stays." }) { List<string> rows = App.Rows0(g, s, f, wide); Same(string.Join(" ", rows), s, "all of it"); Is(!rows.Any(r => r.EndsWith("Skill")), "in one row: " + string.Join(" | ", rows)); }
-        using (Hidden a = OpenBoss()) { bool bad; string s = a.DiscordNote(out bad); using (Graphics g = a.CreateGraphics()) using (Font f = Ink.Font(10)) Is(Ink.Wide(g, s, f, 0) <= 394, "room for: " + s); a.Close(); }
-    }
-
-    static void BossSmall()
-    {
-        using (Hidden a = OpenBoss())
-        {
-            a.Shrink(true); Same(Bar(a), "IDLE | Not started", "off"); Same(Shown(a), "Boss Start Large Window Close", "only one button"); Same(a.Tip(a.start), "Start, F10", "and its key"); a.start.PerformClick(); Same(Bar(a), "WAITING | For the boss", "waits"); Is(!a.LineBad, "that is fine");
-            Look(a, BossStage.Fight); Same(Bar(a), "62% | Han Bi-Ryeong, Nightmare", "a fight"); Look(a, BossStage.Check, s => { s.Key = 'F'; }); Same(Bar(a), "F | Press it", "a check"); Look(a, BossStage.Fight, s => s.GameInFront = false); Same(Bar(a) + a.LineBad, "WAITING | Click on RobloxTrue", "the game is away");
-            a.Go(App.Cultivate); Same(a.Other, Light.On, "it runs"); Is(a.Tip(a.wheel).Contains("Boss is running"), "said on the ring: " + a.Tip(a.wheel)); a.B.StopItself("Roblox was closed."); a.After(.1); Same(a.Other, Light.Look, "it stopped"); a.Go(App.Fight); Same(Bar(a) + a.LineBad, "STOPPED | Roblox was closed.True", "and why"); a.start.PerformClick(); a.start.PerformClick(); Same(Bar(a), "IDLE | Not started", "stopped by hand"); a.Close();
-        }
-    }
-
-    static readonly Pity[] Pity3 = { new Pity { Boss = "Han Bi-Ryeong", Drop = "Immortal Inheritance", Now = 37, Most = 100 }, new Pity { Boss = "Han Bi-Ryeong", Drop = "Dawn Sky Robe", Now = 12, Most = 50 } };
-    static BossRun Run5(params string[] names) { BossRun r = new BossRun { Checks = 34, Tickets = 5, Ran = TimeSpan.FromMinutes(23.5), Fight = TimeSpan.FromSeconds(104), Pity = Pity3, PityRead = true }; foreach (string s in names.Length > 0 ? names : Enumerable.Repeat("Han Bi-Ryeong, the Dawn Sky|Nightmare", 5)) r.Beat(s.Split('|')[0], s.Split('|')[1]); return r; }
-    /// <summary>What the card in Discord says.</summary>
-    static void BossCards()
-    {
-        string card = BossCard.Body(Run5(), false, "not yet"); Same(Card(card)["title"], "⚔️ 5 Bosses Defeated", "the title"); Same(Card(card)["description"], "**Han Bi-Ryeong, the Dawn Sky**\nNightmare", "who");
-        Same(Fields(card), "Bosses Defeated=5 | Tickets Used=5 | Skill Checks=34 | Running Time=23 min | Average Fight=1:44 | Pity=**Immortal Inheritance** 37 / 100/**Dawn Sky Robe** 12 / 50", "all of it"); Is(card.Contains("\"parse\":[]") && !card.Contains("content"), "it pings nobody");
-        BossRun r = Run5("A Boss|"); r.Tickets = -1; r.Fight = TimeSpan.Zero; r.PityRead = false; r.Checks = 0; string end = BossCard.Body(r, true, "Roblox was closed."); Same(Card(end)["title"], "✅ Finished: 1 Boss Defeated", "the last card"); Same(Card(end)["description"], "**A Boss**", "without a grade"); Same(Fields(end), "Bosses Defeated=1 | Skill Checks=0 | Running Time=23 min | Why It Stopped=Roblox was closed. | Pity=Could not be read", "no tickets, no average, and no old pity"); r.PityRead = true; r.Pity = new Pity[0]; Is(!BossCard.Body(r, true, "").Contains("\"Pity"), "nothing there has a pity: no field");
-        Is(!BossCard.Body(r, true, "").Contains("Why It Stopped"), "no reason when the user stopped it"); Is(!BossCard.Body(r, true, @"Error in C:\Users\Somebody\x").Contains("Somebody"), "no path");
-        Same(Card(BossCard.Body(Run5("A|Hard", "B|", "A|Hard", "|Hard"), false, ""))["description"], "**A**, Hard: 2\n**B**: 1\n**Unknown Boss**: 1", "more than one boss"); Same(Card(BossCard.Body(new BossRun(), true, ""))["description"], "**Unknown Boss**", "none at all is fine too");
-        r = Run5(); r.Pity = Pity3.Concat(new[] { new Pity { Boss = "Old Demon", Drop = "Black Sword", Now = 3, Most = 40 } }).ToArray(); Is(Fields(BossCard.Body(r, false, "")).EndsWith("Pity: Han Bi-Ryeong=**Immortal Inheritance** 37 / 100/**Dawn Sky Robe** 12 / 50 | Pity: Old Demon=**Black Sword** 3 / 40"), "each boss has its own: " + Fields(BossCard.Body(r, false, "")));
-        r.Pity = new[] { new Pity { Boss = "@everyone", Drop = "**x** `y` [a](http://b) <@1>\n", Now = 1, Most = 2 }, new Pity { Now = 0, Most = 9 } }; r.Beat("@everyone **q**", "<@1>"); string odd = BossCard.Body(r, false, ""); Is(!odd.Contains("@everyone") && !odd.Contains("<@") && !odd.Contains("](") && !odd.Contains("\\u003c@"), "misread signs do nothing: " + odd); Is(Fields(odd).Contains("**Unknown Drop** 0 / 9"), "a drop without a name");
-        foreach (int bosses in new[] { 1, 3, 40 }) foreach (int drops in new[] { 1, 90 })
-        {
-            r = Run5(Enumerable.Range(0, 60).Select(n => new string((char)('a' + n % 26), 200) + n + "|" + new string('g', 200)).ToArray()); r.Pity = Enumerable.Range(0, bosses * drops).Select(n => new Pity { Boss = "Boss " + n % bosses + new string('z', 200), Drop = "Drop " + n + new string('y', 200), Now = n, Most = 1000000 }).ToArray(); string big = BossCard.Body(r, true, new string('x', 900));
-            object[] f = (object[])Card(big)["fields"]; int all = Card(big)["title"].ToString().Length + Card(big)["description"].ToString().Length; bool fits = f.Length <= 25 && Card(big)["description"].ToString().Length <= 4096; foreach (Dictionary<string, object> o in f) { int a = o["name"].ToString().Length, b = o["value"].ToString().Length; all += a + b; fits &= a <= 256 && b <= 1024 && b > 0; }
-            Is(fits && all <= 6000, "inside the limits of Discord: " + bosses + " bosses with " + drops + " drops, " + f.Length + " fields, " + all + " letters");
-        }
-        File.WriteAllText(Path.Combine(dir, "card-boss.json"), Webhook.Named(card));
-    }
-
-    /// <summary>The page Discord of the boss, and when a card goes out.</summary>
-    static void BossPost()
-    {
-        using (Hidden a = OpenBoss())
-        {
-            a.herald.Pace = .02; a.tabs[App.Discord].PerformClick(); Is(a.link.Visible && a.trophies.Visible && a.every.Visible && a.trial.Visible && !a.reset.Visible && !a.ping.Visible && !a.alerts.Visible && !a.cards.Visible, "only what belongs to the boss"); Is(a.trophies.Checked && a.every.Number == 5 && a.every.Said == "5 Bosses", "on at first, every 5"); Is(!a.B.Wishes.Cards, "but not without a link");
-            a.link.Text = Link1; Same(Wants(a), "E Q None None, lock, card every 5", "with a link the engine knows it"); a.every.Number = 2; Key(a.every, Keys.Left); Same(a.every.Said + ", " + a.B.Wishes.CardEvery, "1 Boss, 1", "one"); Same(new Settings(file).CardEvery, 1, "is saved"); a.trophies.Checked = false; Is(!a.every.Visible && !a.B.Wishes.Cards && !a.Infos.First(i => i.Of == a.every).Visible, "off: no number"); a.trophies.Checked = true; Is(a.every.Visible && a.B.Wishes.Cards, "on again");
-            a.ping.Text = "x"; bool bad; a.DiscordNote(out bad); Is(!bad, "a wrong ID is nothing for the boss"); a.ping.Text = ""; a.trial.PerformClick(); Until(() => a.F.Count == 1 && a.Note.Contains("Test sent") || a.F.Count == 1); Is(a.F.Body(0).Contains("The boss cards of Dao Protector will come"), "the test: " + a.F.Body(0)); int at = a.F.Count;
-            Action<int, int, int> now = (kills, checks, reports) => Look(a, BossStage.Won, s => { s.Kills = kills; s.Checks = checks; s.Reports = reports; s.Tickets = 0; s.Last = TimeSpan.FromSeconds(60 * kills); s.Runs = TimeSpan.FromMinutes(9); s.Pity = Pity3; s.PityRead = true; });
-            a.B.See.Kills = 10; a.B.See.Checks = 50; a.After(.1); a.start.PerformClick(); now(11, 53, 0); Thread.Sleep(60); Same(a.F.Count, at, "a kill alone sends nothing"); now(12, 55, 1); Is(Until(() => a.F.Count == at + 1), "a card is due"); string body = a.F.Body(at); Same(a.F.Kind(at), "POST new", "a new message"); Same(Card(body)["title"], "⚔️ 2 Bosses Defeated", "only what happened since Start"); Same(Fields(body), "Bosses Defeated=2 | Skill Checks=5 | Running Time=9 min | Average Fight=11:30 | Pity=**Immortal Inheritance** 37 / 100/**Dawn Sky Robe** 12 / 50", "without tickets");
-            a.After(.1); a.After(5); a.reset.PerformClick(); a.B.See = new BossStatus { On = true, GameInFront = true, Stage = BossStage.Look, Reports = 1 }; a.After(.1); a.burns.Checked = true; Look(a, BossStage.Won, s => { s.Kills = 1; s.Checks = 1; s.Reports = 2; s.Tickets = 3; }); Is(Until(() => a.F.Count == at + 2), "the next one"); Same(a.F.Kind(at + 1), "POST new", "is a message of its own"); Same(Card(a.F.Body(at + 1))["title"], "⚔️ 3 Bosses Defeated", "Reset changes only the window"); Is(Fields(a.F.Body(at + 1)).Contains("Tickets Used=3 | Skill Checks=6"), "with its tickets");
-            a.B.StopItself("Roblox was closed."); a.B.See.Reports = 3; a.B.See.Kills = 1; a.After(.1); Is(Until(() => a.F.Count == at + 3), "the last one"); Is(a.F.Body(at + 2).Contains("Finished") && Fields(a.F.Body(at + 2)).Contains("Why It Stopped=Roblox was closed."), "says why"); a.After(1); Thread.Sleep(60); Same(a.F.Count, at + 3, "once");
-            a.trophies.Checked = false; a.start.PerformClick(); now(5, 5, 1); Thread.Sleep(60); Same(a.F.Count, at + 3, "switched off: nothing"); a.trophies.Checked = true; a.cards.Checked = false; now(6, 5, 2); Is(Until(() => a.F.Count == at + 4), "the switch of the pill cards does not matter");
-            a.F.Rule = (m, n) => new Answer { Code = 404 }; now(7, 6, 3); Until(() => a.herald.Trouble != ""); string note = a.DiscordNote(out bad); Is(bad && note.StartsWith("Discord does not know"), "trouble is told: " + note); a.Go(App.Refine); a.DiscordNote(out bad); Is(!bad, "only here"); a.Close();
-        }
-        // Closing in the middle of it: the fighter still tells about the last bosses.
-        using (Hidden a = OpenBoss()) { a.herald.Pace = .02; a.link.Text = Link1; a.start.PerformClick(); Look(a, BossStage.Fight, s => { s.Kills = 1; }); a.B.AtEnd = 1; Fake f = a.F; a.Close(); Is(f.Count == 1 && f.Body(0).Contains("Finished: 1 Boss"), "the last card goes out before the app is gone: " + f.Count); }
-        // All tickets are used: that is an end, and no trouble.
-        using (Hidden a = OpenBoss()) { a.start.PerformClick(); a.B.See.Tickets = 5; a.B.StopItself("Done: 5 tickets used."); a.B.See.Finished = true; a.After(.1); Same(Words(a), "DONE, 5 TICKETS USED", "ready"); Same(a.modes[App.Fight].Light, Light.Off, "no warning"); a.Shrink(true); Same(Bar(a) + a.LineBad, "DONE | 5 tickets usedFalse", "the small window too"); a.Close(); }
-    }
-
-    /// <summary>The four names stand apart by the same room, and their lamps fit between them.</summary>
-    static void BossNames()
-    {
-        foreach (float k in new[] { 1f, 1.25f, 1.5f, 2f }) using (Hidden a = OpenBoss("", k))
-        {
-            Look l = Ink.Look; float[] from = new float[4], to = new float[4]; bool below = l.Modes[1].Y > l.Modes[0].Y; foreach (int n in new[] { 0, 1, 2, 3 }) using (Graphics g = a.CreateGraphics()) using (Font f = Ink.Font(l.ModeSize * k)) { ModeTab t = a.modes[n]; float wide = Ink.Wide(g, t.Text, f, 0); from[n] = below ? t.Top : t.Left + (t.Width - wide) * l.ModeSide[n]; to[n] = below ? t.Bottom : from[n] + wide; if (!below) Is(wide <= t.Width, "all of the name fits: " + t.Text + " at " + k); }
-            float[] room = { from[1] - to[0], from[2] - to[1], from[3] - to[2] }; Is(room.Max() - room.Min() <= 4 * k, "the same room between them at " + k + ": " + string.Join(" ", room)); Is(below || room.Min() >= 20 * k, "and enough for the lamps");
-            foreach (ModeTab t in a.modes) { Is(a.ClientRectangle.Contains(t.Bounds), "inside: " + t.Text); foreach (Control c in a.Controls) if (c != t && c.Visible) Is(!t.Bounds.IntersectsWith(c.Bounds), t.Text + " does not touch " + c.AccessibleName + " at " + k); } a.Close();
-        }
+        { File.WriteAllText(file, s.Split('|')[0]); Same(string.Join(" ", new Settings(file).Hot.Select(HotKey.Name)), s.Split('|')[1], "keys in the file: " + s.Replace("\r\n", ", ")); }
     }
 
     // ---- The settings page and Performance Mode
@@ -987,7 +763,7 @@ static class WindowTest
     /// <summary>The page with the tips: reached from the settings, one page for the app and one for each part, and everything can be read.</summary>
     static void TipsPage()
     {
-        foreach (int mode in new[] { App.Cultivate, App.Refine, App.Mimic, App.Fight }) using (Hidden a = OpenMacro("Farm Loop"))
+        foreach (int mode in new[] { App.Cultivate, App.Refine, App.Mimic }) using (Hidden a = OpenMacro("Farm Loop"))
         {
             a.Go(mode); a.gear.PerformClick(); Is(a.hints.Visible && !a.Tips, "Tips is on the page of the settings"); a.hints.PerformClick(); Is(a.Tips && a.Setup && a.guide.Visible && !a.hints.Visible && !a.calm.Visible && a.back.Visible, "it opens the tips");
             Same(a.Topic, mode + 1, "for the part that was open"); Control[] all = a.Controls.Cast<Control>().Where(c => c.Visible).ToArray();
@@ -1000,37 +776,57 @@ static class WindowTest
         string page = System.IO.File.ReadAllText(System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "..", "README.md")).Replace("**", ""); foreach (Tip t in Tip.All.SelectMany(x => x)) { Is(t.Head.Length <= 42 && t.Text.Length <= 150, "short: " + t.Head); Is(page.Contains(t.Head) && page.Contains(t.Text), "is on GitHub: " + t.Head); }
         Same(Tip.All.Length, Tip.Pages.Length, "a page for each");
     }
-    /// <summary>Alchemy, the macros and the boss can share one key. Then it works for the part that is open, and it always stops what runs.</summary>
+    /// <summary>Alchemy and the macros can share one key. Then it works for the part that is open, and it always stops what runs.</summary>
     static void SharedKey()
     {
         using (Hidden a = OpenMacro("Farm Loop"))
         {
-            a.Go(App.Refine); Choose(a, 0, Keys.F3); Choose(a, 3, Keys.F3); Choose(a, 4, Keys.F3); Same(string.Join(" ", a.Hot0().Select(HotKey.Name)), "F3 F7 F8 F3 F3", "one key for three parts"); Is(a.Note.Contains("F3") && a.Note.Contains("open"), "says how it works: " + a.Note);
+            a.Go(App.Refine); Choose(a, 0, Keys.F3); Choose(a, 3, Keys.F3); Same(string.Join(" ", a.Hot0().Select(HotKey.Name)), "F3 F7 F8 F3", "one key for two parts"); Is(a.Note.Contains("F3") && a.Note.Contains("open"), "says how it works: " + a.Note);
             Same(a.Held.Count(h => h.Value == Keys.F3) + " " + a.Held.Count + " " + a.chips.Any(c => c.Taken), "1 3 False", "Windows gives it once"); a.After(10); Hit(a, Keys.F3); a.After(1);
-            Choose(a, 2, Keys.F3); Is(a.Note.Contains("F3 is already the key for Play Macro"), "not twice in one part: " + a.Note); Choose(a, 1, Keys.F3); Is(a.Note.Contains("F3 is already the key for Alchemy"), "nor here: " + a.Note); a.After(10); if (a.P.On) a.start.PerformClick(); Asked(a);
-            Func<string> on = () => (a.P.On ? "alchemy " : "") + (a.M.Now.Mode == MacroMode.Playing ? "macro " : "") + (a.B.On ? "boss " : "") + a.mode;
+            Choose(a, 2, Keys.F3); Is(a.Note.Contains("F3 is already the key for Play"), "not twice in one part: " + a.Note); Choose(a, 1, Keys.F3); Is(a.Note.Contains("F3 is already the key for Start / Stop"), "nor here: " + a.Note); a.After(10); if (a.P.On) a.start.PerformClick(); Asked(a);
+            Func<string> on = () => (a.P.On ? "alchemy " : "") + (a.M.Now.Mode == MacroMode.Playing ? "macro " : "") + a.mode;
             a.Go(App.Refine); Hit(a, Keys.F3); a.After(.1); Same(on(), "alchemy " + App.Refine, "alchemy is open: only alchemy"); Hit(a, Keys.F3); a.After(.1); Same(on(), "" + App.Refine, "and off");
-            a.Go(App.Mimic); Hit(a, Keys.F3); a.After(.1); Same(on(), "macro " + App.Mimic, "the macros are open: only the macro"); Hit(a, Keys.F3); a.After(.1); Same(on(), "" + App.Mimic, "and off");
-            a.Go(App.Fight); Hit(a, Keys.F3); a.After(.1); Same(on(), "boss " + App.Fight, "the boss is open: only the boss"); a.Go(App.Refine); Hit(a, Keys.F3); a.After(.1); Same(on(), "" + App.Fight, "from another part it stops what runs, and starts nothing");
+            a.Go(App.Mimic); Hit(a, Keys.F3); a.After(.1); Same(on(), "macro " + App.Mimic, "the macros are open: only the macro"); a.Go(App.Refine); Hit(a, Keys.F3); a.After(.1); Same(on(), "" + App.Mimic, "from another part it stops what runs, and starts nothing");
             a.Go(App.Cultivate); Hit(a, Keys.F3); a.After(.1); Same(on(), "" + App.Cultivate, "cultivation has no key: nothing starts and nothing opens"); Is(a.Note.Contains("F3"), "it says why: " + a.Note); a.After(10);
-            a.Go(App.Cultivate); Hit(a, Keys.F8); a.After(.1); Is(a.M.Now.Mode == MacroMode.Recording && a.mode == App.Mimic, "a key of its own works from everywhere"); Hit(a, Keys.F3); a.After(.1); Is(a.M.Now.Mode == MacroMode.Idle && !a.P.On && !a.B.On, "the shared one ends the recording");
-            Choose(a, 0, Keys.F6); Same(a.Held.Count(h => h.Value == Keys.F3), 1, "the others keep it"); a.After(10); a.Go(App.Fight); Hit(a, Keys.F3); a.After(.1); Is(a.B.On, "and it still works"); Hit(a, Keys.F3); Choose(a, 0, Keys.F3); a.Close();
+            a.Go(App.Cultivate); Hit(a, Keys.F8); a.After(.1); Is(a.M.Now.Mode == MacroMode.Recording && a.mode == App.Mimic, "a key of its own works from everywhere"); Hit(a, Keys.F3); a.After(.1); Is(a.M.Now.Mode == MacroMode.Idle && !a.P.On, "the shared one ends the recording");
+            Choose(a, 0, Keys.F6); Same(a.Held.Count(h => h.Value == Keys.F3), 1, "the other keeps it"); a.After(10); Choose(a, 0, Keys.F3); a.Close();
         }
-        using (Hidden a = Open(1, file)) { Same(string.Join(" ", a.Hot0().Select(HotKey.Name)), "F3 F7 F8 F3 F3", "it survives"); Same(a.Held.Count(h => h.Value == Keys.F3), 1, "once again"); a.Close(); Same(a.Held.Count, 0, "all are given back"); }
-        Hidden.Taken.Add(Keys.F3); using (Hidden a = Open(1, file)) { a.Go(App.Fight); Is(a.chips[0].Taken && a.chips[4].Taken && a.Note.Contains("F3 is used by another program"), "taken for all: " + a.Note); a.Gear(true); a.Tick(); Is(a.Note.StartsWith("F3 is used"), "said once: " + a.Note); a.Close(); } Hidden.Taken.Clear();
+        using (Hidden a = Open(1, file)) { Same(string.Join(" ", a.Hot0().Select(HotKey.Name)), "F3 F7 F8 F3", "it survives"); Same(a.Held.Count(h => h.Value == Keys.F3), 1, "once again"); a.Close(); Same(a.Held.Count, 0, "all are given back"); }
+        Hidden.Taken.Add(Keys.F3); using (Hidden a = Open(1, file)) { a.Go(App.Mimic); Is(a.chips[0].Taken && a.chips[3].Taken && a.Note.Contains("F3 is used by another program"), "taken for both: " + a.Note); a.Gear(true); a.Tick(); Is(a.Note.StartsWith("F3 is used"), "said once: " + a.Note); a.Close(); } Hidden.Taken.Clear();
+    }
+    /// <summary>Only in the build without alchemy: test/L.exe 0 only LiteParts</summary>
+    static void LiteParts()
+    {
+        if (!Kind.Lite) return; Func<Hidden, string> seen = a => string.Join(", ", a.Controls.Cast<Control>().Where(c => c.Visible).Select(c => (c.AccessibleName ?? "") + " " + c.Text + " " + c.AccessibleDescription + " " + a.Tip(c)));
+        Action<Hidden, string> clean = (a, where) => { string s = seen(a) + a.Note + a.AccessibleDescription; foreach (string word in new[] { "lchemy", "brew", "Brew", "Check View", "Minigame", "Boss", "boss" }) Is(!s.Contains(word), "no word about " + word + " on " + where + ": " + (s.Contains(word) ? s.Substring(Math.Max(0, s.IndexOf(word) - 60), Math.Min(120, s.Length - Math.Max(0, s.IndexOf(word) - 60))) : "")); };
+        // Settings of the large app: its last mode was alchemy, and its keys stay in the file.
+        File.WriteAllText(file, "mode alchemy\r\nstart key F2\r\ncheck key F4\r\nrecord key F8\r\nplay key F9");
+        using (Hidden a = Open(1, file, new Echo().With("Farm Loop")))
+        {
+            Same(a.mode, App.Cultivate, "opens with Cultivation"); Same(string.Join(", ", a.modes.Where(m => m.Visible).Select(m => m.Text)), "Cultivation, Macro", "two parts"); Is(!a.modes[0].Bounds.IntersectsWith(a.modes[2].Bounds) && a.ClientRectangle.Contains(a.modes[2].Bounds), "beside each other");
+            Same(string.Join(" ", a.Held.Values.Select(HotKey.Name)), "F8 F9", "only its own keys are taken from Windows"); Same(App.Release, "Version 1.4.2 Lite", "the version"); Same(a.Text, "Dao Protector Lite", "the name");
+            foreach (int page in new[] { App.Watching, App.Feeding, App.Messages, App.Sums, App.Discord }) { a.Turn(page); clean(a, "page " + page); }
+            a.modes[2].PerformClick(); Same(a.mode, App.Mimic, "the macros"); foreach (int page in new[] { App.Replay, App.Shelf }) { a.Turn(page); clean(a, "page " + page); }
+            a.gear.PerformClick(); clean(a, "the settings"); Is(a.chips[2].Visible && a.chips[3].Visible && a.chips[0].Parent == null && a.record.Parent == null, "only the keys of the macros"); Control[] all = a.Controls.Cast<Control>().Where(c => c.Visible).ToArray();
+            foreach (Control c in all) { Is(a.ClientRectangle.Contains(c.Bounds), "is inside the window: " + c.AccessibleName); foreach (Control d in all) if (c != d) Is(!c.Bounds.IntersectsWith(d.Bounds), c.AccessibleName + " does not touch " + d.AccessibleName); }
+            a.hints.PerformClick(); Same(string.Join(", ", a.topics.Where(t => t.Visible).Select(t => t.Text)), "General, Cultivation, Macro", "the tips"); foreach (int n in new[] { 0, 1, 3 }) { a.topics[n].PerformClick(); string s = a.guide.AccessibilityObject.Value; Is(!s.Contains("lchemy") && !s.Contains("Cauldron") && !s.Contains("pill is done"), "tips without alchemy, page " + n); } a.gear.PerformClick();
+            a.Shrink(true); a.Go(App.Cultivate); a.wheel.PerformClick(); Same(a.mode, App.Mimic, "the ring of the small window goes to the macros"); clean(a, "the small window"); a.wheel.PerformClick(); Same(a.mode, App.Cultivate, "and back"); a.Shrink(false);
+            Choose(a, 3, Keys.F2); a.After(10); Hit(a, Keys.F2); a.After(.1); Is(a.M.Now.Mode == MacroMode.Playing && a.mode == App.Mimic && !a.P.On, "a key that alchemy has in the file is free here"); Hit(a, Keys.F2); a.Close();
+        }
+        string kept = File.ReadAllText(file); Is(kept.Contains("start key F2") && kept.Contains("check key F4") && kept.Contains("play key F2"), "the keys of alchemy stay in the file");
     }
     static void Settings0()
     {
-        foreach (int mode in new[] { App.Cultivate, App.Refine, App.Mimic, App.Fight }) using (Hidden a = OpenMacro("Farm Loop"))
+        foreach (int mode in new[] { App.Cultivate, App.Refine, App.Mimic }) using (Hidden a = OpenMacro("Farm Loop"))
         {
             a.Go(mode); a.gear.PerformClick(); Is(a.Setup, "the gear opens the settings");
-            Control[] all = a.Controls.Cast<Control>().Where(c => c.Visible).ToArray(); string names = string.Join(", ", new Control[] { a.back, a.calm, a.chips[0], a.chips[1], a.chips[2], a.chips[3], a.chips[4], a.minutes, a.often, a.record, a.gear }.Where(c => !all.Contains(c)).Select(c => c.AccessibleName));
-            Same(names, "", "everything of the page is there"); Same(all.Count(c => !(c is Info)), 20, "and nothing of the pages below: " + string.Join(", ", all.Select(c => c.AccessibleName)));
+            Control[] all = a.Controls.Cast<Control>().Where(c => c.Visible).ToArray(); string names = string.Join(", ", new Control[] { a.back, a.calm, a.chips[0], a.chips[1], a.chips[2], a.chips[3], a.minutes, a.often, a.record, a.gear }.Where(c => !all.Contains(c)).Select(c => c.AccessibleName));
+            Same(names, "", "everything of the page is there"); Same(all.Count(c => !(c is Info)), 19, "and nothing of the pages below: " + string.Join(", ", all.Select(c => c.AccessibleName)));
             foreach (Control c in all) { Is(a.ClientRectangle.Contains(c.Bounds), "is inside the window: " + c.AccessibleName); foreach (Control d in all) if (c != d) Is(!c.Bounds.IntersectsWith(d.Bounds), c.AccessibleName + " does not touch " + d.AccessibleName); }
             HashSet<Control> seen = new HashSet<Control>(); Control at = a.back; for (int n = 0; n < 200; n++) { if (at.Visible && !(at is Info) && at != a.title) seen.Add(at); at = a.GetNextControl(at, true) ?? a.GetNextControl(null, true); } Same(seen.Count, all.Count(c => !(c is Info)), "the keyboard reaches everything in the settings");
             a.back.PerformClick(); Is(!a.Setup && a.start.Visible && a.modes[2].Visible && !a.calm.Visible && a.mode == mode, "Back closes them, and the page before is there again");
             a.gear.PerformClick(); a.gear.PerformClick(); Is(!a.Setup, "so does the gear"); a.gear.PerformClick(); PostMessage(a.back.Handle, 0x100, (IntPtr)27, (IntPtr)1); Application.DoEvents(); Is(!a.Setup, "and Escape");
-            a.gear.PerformClick(); a.chips[3].PerformClick(); Type(a, 3, Keys.Escape); Is(a.Setup && !a.chips[3].Waiting && a.Keys4() == "F6 F7 F8 F9", "Escape while a key is waited for only keeps the key"); a.chips[3].PerformClick(); Is(a.Note.Contains("Press the new key for Play Macro"), "says what to do, in every mode: " + a.Note); a.back.PerformClick(); Is(!a.chips[3].Waiting, "no key is waited for after closing");
+            a.gear.PerformClick(); a.chips[3].PerformClick(); Type(a, 3, Keys.Escape); Is(a.Setup && !a.chips[3].Waiting && a.Keys4() == "F6 F7 F8 F9", "Escape while a key is waited for only keeps the key"); a.chips[3].PerformClick(); Is(a.Note.Contains("Press the new key for Play"), "says what to do, in every mode: " + a.Note); a.back.PerformClick(); Is(!a.chips[3].Waiting, "no key is waited for after closing");
             a.gear.PerformClick(); Hit(a, Keys.F6); Is(!a.Setup && a.mode == App.Refine && a.P.On, "a hotkey works, and shows what it starts"); a.gear.PerformClick(); a.Tick(); Is(a.P.On, "alchemy goes on below the settings"); a.Close();
         }
         // The keys stand on the buttons.
@@ -1055,12 +851,11 @@ static class WindowTest
     /// <summary>Each state of each mode, for Performance Mode. `moves`: without it, this state is never still.</summary>
     static void States(Action<string, bool, Action<Hidden>> of)
     {
-        of("idle cultivation", false, a => a.Go(App.Cultivate)); of("idle alchemy", false, a => a.Go(App.Refine)); of("idle macros", false, a => a.Go(App.Mimic)); of("idle boss", false, a => a.Go(App.Fight));
+        of("idle cultivation", false, a => a.Go(App.Cultivate)); of("idle alchemy", false, a => a.Go(App.Refine)); of("idle macros", false, a => a.Go(App.Mimic));
         of("cultivation", true, a => { a.Go(App.Cultivate); a.start.PerformClick(); Look(a, Gain(a)); }); of("finding the game", true, a => { a.Go(App.Cultivate); a.start.PerformClick(); });
         of("the alarm", true, a => { a.Go(App.Cultivate); a.start.PerformClick(); Look(a, new State { Alerted = true, LastGain = a.Today(), Text = "Not cultivating." }); }); of("the pause", true, a => { a.Go(App.Cultivate); a.start.PerformClick(); Look(a, new State { Held = true, LastGain = a.Today(), Text = "Paused while alchemy is on." }); });
         of("looking for a brew", true, a => { a.Go(App.Refine); a.start.PerformClick(); a.P.See = Some(Step.None); a.After(3); }); of("the ring", true, a => { a.Go(App.Refine); a.start.PerformClick(); Status s = Some(Step.Ring); s.Closing = .4; a.P.See = s; a.After(3); }); of("the fire", true, a => { a.Go(App.Refine); a.start.PerformClick(); Fire(a, .45); });
-        of("a recording", true, a => { a.Go(App.Mimic); a.rec.PerformClick(); a.M.See = Tape(24000, 40); a.Tick(); }); of("a macro", true, a => { a.Go(App.Mimic); a.start.PerformClick(); a.M.See = Turn(1, 3, 9000); a.Tick(); }); foreach (BossStage stage in new[] { BossStage.Look, BossStage.Summon, BossStage.Fight, BossStage.Check }) { BossStage now = stage; of("the boss, " + now, true, a => { a.Go(App.Fight); a.start.PerformClick(); a.B.See = Foe0(now); a.B.See.Key = 'E'; a.B.See.Mash = true; a.B.See.Far = .5; a.Tick(); }); }
-        of("a macro that waits", true, a => { a.Go(App.Mimic); a.start.PerformClick(); a.M.See = Turn(1, 3, 9000, 24000, true); a.Tick(); });
+        of("a recording", true, a => { a.Go(App.Mimic); a.rec.PerformClick(); a.M.See = Tape(24000, 40); a.Tick(); }); of("a macro", true, a => { a.Go(App.Mimic); a.start.PerformClick(); a.M.See = Turn(1, 3, 9000); a.Tick(); }); of("a macro that waits", true, a => { a.Go(App.Mimic); a.start.PerformClick(); a.M.See = Turn(1, 3, 9000, 24000, true); a.Tick(); });
     }
 
     static void Performance()
@@ -1075,7 +870,7 @@ static class WindowTest
                 // Within one second, so that no clock in the window goes on.
                 string first = Print(a), lights = ""; int other = 0; foreach (double step in new[] { .13, .21, .17, .29 }) { a.After(step); if (Print(a) != first) other++; }
                 if (on) { Same(other, 0, "one still picture: " + name); for (int n = 0; n < 40; n++) { a.After(.31); lights += a.modes[0].Bright ? "" : "x"; } Same(a.Icons, 0, "no moving icon: " + name); Same(lights, "", "no light that beats: " + name); Same(a.Pace, name == "the ring" || name == "the fire" || name == "looking for a brew" ? 250 : 1000, "how often it looks: " + name); }
-                else if (moves && !(theme0 == 1 && (name == "the ring" || name == "the fire" || name == "the boss, Check"))) Is(other > 0, "without it, it moves: " + name);
+                else if (moves && !(theme0 == 1 && (name == "the ring" || name == "the fire"))) Is(other > 0, "without it, it moves: " + name);
                 a.Close();
             }
         });
@@ -1108,7 +903,6 @@ static class WindowTest
             {
                 if (!runs) return; int ms = (int)w.ElapsedMilliseconds;
                 if (mode == App.Mimic) a.M.See = Turn(1 + ms / 24000, 0, ms % 24000);
-                else if (mode == App.Fight) { BossStatus f = Foe0(ms / 1000 % 10 < 8 ? BossStage.Fight : BossStage.Check); f.Health = 1 - ms / 100 % 1000 / 1000.0; f.Key = 'F'; f.Far = ms % 1000 / 1000.0; a.B.See = f; }
                 else if (mode == App.Cultivate) { if (ms / 1000 != seen) { seen = ms / 1000; a.G.See = Gain(a, "+13" + seen % 10 + ".8Sx Qi"); } }
                 else if (ms / 5000 % 2 == 0) { Status s = Some(Step.Ring); s.Closing = 1 - ms % 1500 / 1500.0; a.P.See = s; }
                 else { Status s = Some(Step.Fire); s.Ball = .45 + .2 * Math.Sin(ms / 400.0); s.ZoneTop = .32; s.ZoneBottom = .58; a.P.See = s; }
@@ -1168,7 +962,7 @@ static class WindowTest
             Over(a.maker, true); a.maker.PerformClick(); Over(a.maker, false); Same(a.maker.Shown, "Copied", "also when the mouse leaves at once"); a.After(3); Same(a.maker.Shown, "loaf", "and not for ever");
             a.Browse = url => { throw new System.ComponentModel.Win32Exception(1155); }; a.web.PerformClick(); Same(a.Note, "The browser could not be opened. The page is github.com/1alipede/Dao-Protector", "without a browser"); a.After(9); Same(a.Note, "", "for some seconds");
             a.ToClipboard = text => { throw new ExternalException(); }; a.maker.PerformClick(); Same(a.maker.Shown, "Try Again", "another program holds the clipboard"); a.After(3); Same(a.maker.Shown, "loaf", "again");
-            Is(a.web.AccessibleName.Contains("GitHub") && a.maker.AccessibleName.Contains("Discord") && a.maker.AccessibleName.Contains("loaf") && a.maker.AccessibleName.Contains("alipede"), "for a screen reader: " + a.web.AccessibleName + ", " + a.maker.AccessibleName); Same(App.Release, "Version 1.4.1", "the version");
+            Is(a.web.AccessibleName.Contains("GitHub") && a.maker.AccessibleName.Contains("Discord") && a.maker.AccessibleName.Contains("loaf") && a.maker.AccessibleName.Contains("alipede"), "for a screen reader: " + a.web.AccessibleName + ", " + a.maker.AccessibleName); Same(App.Release, Kind.Lite ? "Version 1.4.2 Lite" : "Version 1.4.2", "the version");
             foreach (Control c in new Control[] { a.web, a.maker }) Is(c.TabStop && c.Bottom < a.Height - 60, "in the window, and Tab finds it");
             Is(a.web.Top == a.maker.Top && a.web.Right < a.maker.Left, "next to each other"); foreach (string text in new[] { "loaf", "Add me on Discord", "Copied", "Try Again" }) Is(a.maker.Room(text) >= 0, "there is room for " + text + ": " + a.maker.Room(text)); a.Close();
         }
@@ -1251,7 +1045,7 @@ static class WindowTest
             a.start.PerformClick(); Same(a.start.Sign + " " + a.rec.Sign + " " + a.rec.Enabled, "Stop Dot False", "while it plays"); Same(a.Tip(a.start), "Stop, F9", "it stops"); a.start.PerformClick(); a.rec.PerformClick(); Same(a.start.Sign + " " + a.rec.Sign + " " + a.start.Enabled, "Play Stop False", "while it records"); Same(a.Tip(a.rec), "Stop Recording, F8", "it stops too"); a.rec.PerformClick();
             // The hotkeys show what they belong to, as always.
             Hit(a, Keys.F6); Is(a.Mini && a.mode == App.Refine && a.P.On, "F6 turns alchemy on, in the small window"); Same(Shown(a), "Alchemy Stop Large Window Close", "only one button for alchemy"); Hit(a, Keys.F6); Hit(a, Keys.F7); Is(a.P.LookOnly && a.Big != "IDLE", "F7 looks: " + Bar(a)); Hit(a, Keys.F7); Hit(a, a.keys[2]); Is(a.mode == App.Mimic && a.M.See.Mode == MacroMode.Recording, "Record"); Hit(a, a.keys[2]);
-            Same(a.Tip(a.wheel).Split('\n').Last(), "Click for Boss.", "where the ring leads"); a.wheel.PerformClick(); Is(a.mode == App.Fight, "the boss"); Same(a.Tip(a.wheel).Split('\n').Last(), "Click for Cultivation.", "and around"); a.wheel.PerformClick(); Is(a.mode == App.Cultivate && a.wheel.AccessibleName.StartsWith("Cultivation"), "the next tab: " + a.wheel.AccessibleName); a.wheel.PerformClick(); a.wheel.PerformClick(); Is(a.mode == App.Mimic && a.Mini, "and on"); Same(new Settings(file).Mode, App.Mimic, "it is kept");
+            Same(a.Tip(a.wheel).Split('\n').Last(), "Click for Cultivation.", "where the ring leads"); a.wheel.PerformClick(); Is(a.mode == App.Cultivate && a.wheel.AccessibleName.StartsWith("Cultivation"), "the next tab: " + a.wheel.AccessibleName); a.wheel.PerformClick(); a.wheel.PerformClick(); Is(a.mode == App.Mimic && a.Mini, "and around"); Same(new Settings(file).Mode, App.Mimic, "it is kept");
             // Keys inside of the bar.
             Is(a.Command(Keys.Escape) && !a.Mini && !a.IsDisposed, "Escape makes it large and closes nothing"); Is(!a.Command(Keys.Escape) && !a.IsDisposed, "and once more does nothing"); a.shape.PerformClick();
             Is(a.ActiveControl == a.shape, "the keyboard stays on the button"); Same(string.Join(" ", Steps(a, a.wheel, 5)), "Macro Record Start Large Window Close", "the way of Tab");
@@ -1539,7 +1333,7 @@ static class WindowTest
         using (Hidden a = Open(1, file)) { Same(Ink.Theme, 1, "the next start has it"); a.Close(); }
         foreach (string s in new[] { "theme", "theme gold", "" }) using (Hidden a = OpenWatch(1, s)) { Same(Ink.Theme, 0, "a strange line: " + s); a.Close(); }
         // Windows can ask for the first picture before the first look at the game.
-        foreach (string s in new[] { "", "theme ink" }) { File.WriteAllText(file, s); using (Hidden a = new Hidden(new Pretend(), new Gaze(), new Echo(), new Foe(), new Fake(), file, 1)) { int before = errors; a.Show(); using (Bitmap b = Shot0(a)) Same(errors, before, "drawn before the first look: " + s); a.Close(); } }
+        foreach (string s in new[] { "", "theme ink" }) { File.WriteAllText(file, s); using (Hidden a = new Hidden(new Pretend(), new Gaze(), new Echo(), new Fake(), file, 1)) { int before = errors; a.Show(); using (Bitmap b = Shot0(a)) Same(errors, before, "drawn before the first look: " + s); a.Close(); } }
         // The moon has the color of what is trained, and keeps it until something else is trained.
         using (Hidden a = OpenWatch())
         {
@@ -1629,7 +1423,7 @@ static class WindowTest
         foreach (float k in new[] { 1f, 1.5f, 2f }) using (Hidden a = Open(k))
         {
             var pages = new[] { new { M = App.Cultivate, P = App.Watching, C = new Control[] { a.lamps, a.seconds, a.afk } }, new { M = App.Cultivate, P = App.Feeding, C = new Control[] { a.feed }.Concat(a.wishes).ToArray() }, new { M = App.Cultivate, P = App.Messages, C = new Control[] { a.claim, a.herbs, a.stats } }, new { M = App.Cultivate, P = App.Sums, C = new Control[] { a.daily } }, new { M = App.Cultivate, P = App.Discord, C = new Control[] { a.link, a.ping, a.alerts } },
-                new { M = App.Refine, P = App.Play, C = new Control[] { a.game, a.repeat } }, new { M = App.Refine, P = App.Discord, C = new Control[] { a.link, a.ping, a.alerts, a.cards } }, new { M = App.Mimic, P = App.Replay, C = new Control[] { a.rounds, a.speed } }, new { M = App.Fight, P = App.Arena, C = new Control[] { a.grades, a.locks, a.burns, a.most } }, new { M = App.Fight, P = App.Skills, C = a.skills.Cast<Control>().ToArray() }, new { M = App.Fight, P = App.Discord, C = new Control[] { a.link, a.trophies, a.every } }, new { M = App.Mimic, P = -1, C = new Control[] { a.calm, a.themes, a.minutes, a.often, a.pauseFor, a.chips[0], a.chips[1], a.record, a.chips[2], a.chips[3], a.chips[4] } } }; a.burns.Checked = true;
+                new { M = App.Refine, P = App.Play, C = new Control[] { a.game, a.repeat } }, new { M = App.Refine, P = App.Discord, C = new Control[] { a.link, a.ping, a.alerts, a.cards } }, new { M = App.Mimic, P = App.Replay, C = new Control[] { a.rounds, a.speed } }, new { M = App.Mimic, P = -1, C = new Control[] { a.calm, a.themes, a.minutes, a.often, a.pauseFor, a.chips[0], a.chips[1], a.record, a.chips[2], a.chips[3] } } };
             foreach (var p in pages)
             {
                 a.Go(p.M); if (p.P < 0) a.gear.PerformClick(); else a.Turn(p.P); Info[] all = a.Infos.Where(i => i.Visible).ToArray(); Same(string.Join(" ", all.Select(i => Array.IndexOf(p.C, i.Of)).OrderBy(n => n)), string.Join(" ", Enumerable.Range(0, p.C.Length)), "one for each function, and no other, on page " + p.P + " of " + p.M);
@@ -1661,9 +1455,9 @@ static class WindowTest
         {
             // What the page on the window has. The other signs lie on their switches.
             Func<Hidden, string> has = a => string.Join(", ", a.Infos.Where(i => i.Parent == a && i.Visible).Select(i => i.Title));
-            const string Rows = "Performance Mode, Theme, Alchemy, Check View, Record Macro, Play Macro, Boss, Anti AFK Clicks Every, Status Card Every, Pause For, Log";
-            foreach (string mode in new[] { "cultivation", "alchemy", "macro", "boss" }) foreach (bool small in new[] { false, true })
-                using (Hidden a = OpenWatch(1, "mode " + mode + (small ? "\r\nsmall on" : ""))) { Same(has(a), small || mode == "alchemy" ? "" : mode == "boss" ? "Difficulty" : mode == "macro" ? "Repeat, Speed" : "Alert After", "just opened, " + mode + (small ? ", small" : "")); a.Close(); }
+            const string Rows = "Performance Mode, Start / Stop, Check View, Record, Play, Anti AFK Clicks Every, Status Card Every, Pause For, Log";
+            foreach (string mode in new[] { "cultivation", "alchemy", "macro" }) foreach (bool small in new[] { false, true })
+                using (Hidden a = OpenWatch(1, "mode " + mode + (small ? "\r\nsmall on" : ""))) { Same(has(a), small || mode == "alchemy" ? "" : mode == "macro" ? "Repeat, Speed" : "Alert After", "just opened, " + mode + (small ? ", small" : "")); a.Close(); }
             foreach (float k in new[] { 1f, 1.5f }) using (Hidden a = OpenWatch(k))
             {
                 // Windows draws the window and the picture over it, but nobody sees them.
@@ -2324,18 +2118,10 @@ static class WindowTest
         of("ring", a => { Play(a); Status s = Some(Step.Ring); s.Closing = .4; a.P.See = s; }); of("fire", a => { Play(a); Fire(a, .45); }); of("tally", a => { Play(a); Give(a, P(910), P(1000), P(640), P(910), P(875), P(910)); a.Turn(App.Pills); });
         of("log", a => { Tale(a, false); a.Turn(App.Logbook); }); of("alchemy-idle", a => { a.link.Text = Link1; a.Turn(App.Discord); }); of("alchemy-stopped", a => { Play(a); a.P.See = new Status { On = false, StoppedWhy = "Refine again is grey: the herbs are used up." }; a.P.On = false; });
         of("macro", a => { a.M.With("Farm Loop", "Boss Rotation", "Daily Quests"); a.Go(App.Mimic); a.rounds.Number = 10; a.Tick(); a.start.PerformClick(); a.M.See = Turn(3, 10, 9000); }); of("macros", a => { a.M.With("Alchemy Walk", "Boss Rotation", "Daily Quests", "Farm Loop", "Night Run"); a.Go(App.Mimic); a.Turn(App.Shelf); }); of("record", a => { a.Go(App.Mimic); a.rec.PerformClick(); a.M.See = new MacroStatus { Mode = MacroMode.Recording, Milliseconds = 23000, Inputs = 41 }; });
-        Action<Hidden, BossStage, Action<BossStatus>> fight = (a, stage, more) => { a.Go(App.Fight); a.burns.Checked = true; a.start.PerformClick(); BossStatus s = Foe0(stage); if (more != null) more(s); a.B.See = s; };
-        of("boss-idle", a => a.Go(App.Fight)); of("boss-fight", a => fight(a, BossStage.Fight, null)); of("boss-low", a => fight(a, BossStage.Fight, s => { s.Health = .12; s.Fight = TimeSpan.FromSeconds(97); }));
-        of("boss-check", a => fight(a, BossStage.Check, s => { s.Key = 'F'; s.Far = .6; s.Text = "Skill check: press F."; })); of("boss-mash", a => fight(a, BossStage.Check, s => { s.Key = 'E'; s.Mash = true; s.Far = .55; s.Text = "Skill check: press E many times."; }));
-        of("boss-summon", a => fight(a, BossStage.Summon, s => { s.Health = -1; s.Locked = false; s.Name = s.Grade = ""; s.Text = "Burning a Boss Summon Ticket."; })); of("boss-won", a => fight(a, BossStage.Won, s => { s.Health = -1; s.Locked = false; s.Kills = 2; s.Last = TimeSpan.FromSeconds(104); s.Text = "Han Bi-Ryeong is defeated."; }));
-        of("boss-stopped", a => { fight(a, BossStage.Look, null); a.After(.1); a.B.StopItself("No Boss Summon Tickets are left."); });
-        of("boss-all", a => { fight(a, BossStage.Summon, s => s.Tickets = 23); a.most.Number = 51; a.Tick(); }); of("boss-skills", a => { fight(a, BossStage.Fight, null); a.Turn(App.Skills); }); of("boss-discord", a => { a.link.Text = Link1; fight(a, BossStage.Won, s => { s.Health = -1; s.Kills = 5; s.Last = TimeSpan.FromSeconds(104); s.Text = "Han Bi-Ryeong is defeated."; }); a.Turn(App.Discord); }); of("boss-still", a => fight(a, BossStage.Check, s => { s.Key = '.'; s.Far = .4; s.Text = "Skill check: do not move."; })); of("boss-hard", a => { a.Go(App.Fight); a.burns.Checked = true; a.most.Number = 50; a.grades.Go(-1); }); of("boss-no-link", a => { a.Go(App.Fight); a.Turn(App.Discord); a.every.Number = 50; }); of("boss-done", a => { fight(a, BossStage.Look, null); a.After(.1); a.B.See.Tickets = 5; a.B.StopItself("Done: 5 tickets used."); a.B.See.Finished = true; }); of("boss-key", a => { a.Go(App.Fight); a.Turn(App.Skills); a.skills[2].PerformClick(); });
         of("settings", a => { a.Go(App.Cultivate); a.Gear(true); });
-        for (int i = 0; i < Tip.Pages.Length; i++) { int page = i; of("tips" + page, a => { a.Go(App.Cultivate); a.Gear(true); a.hints.PerformClick(); a.topics[page].PerformClick(); }); }
-        of("small-boss", a => { fight(a, BossStage.Fight, null); a.Shrink(true); }); of("small-watch", a => { train(a, body); a.Shrink(true); }); of("small-qi", a => { train(a, qi); a.Shrink(true); for (int i = 0; i < 900; i++) a.After(.033); }); of("small-ring", a => { Play(a); Status s = Some(Step.Ring); s.Closing = .4; a.P.See = s; a.Shrink(true); }); of("small-macro", a => { a.M.With("Farm Loop"); a.Go(App.Mimic); a.start.PerformClick(); a.M.See = Turn(3, 10, 9000); a.Shrink(true); }); of("small-idle", a => { a.Go(App.Cultivate); a.Shrink(true); });
+        for (int i = 0; i < Tip.Pages.Length; i++) { int page = i; if (i > 0 && !Kind.Has(i - 1)) continue; of("tips" + page, a => { a.Go(App.Cultivate); a.Gear(true); a.hints.PerformClick(); a.topics[page].PerformClick(); }); }
+        of("small-watch", a => { train(a, body); a.Shrink(true); }); of("small-qi", a => { train(a, qi); a.Shrink(true); for (int i = 0; i < 900; i++) a.After(.033); }); of("small-ring", a => { Play(a); Status s = Some(Step.Ring); s.Closing = .4; a.P.See = s; a.Shrink(true); }); of("small-macro", a => { a.M.With("Farm Loop"); a.Go(App.Mimic); a.start.PerformClick(); a.M.See = Turn(3, 10, 9000); a.Shrink(true); }); of("small-idle", a => { a.Go(App.Cultivate); a.Shrink(true); });
     }
-    /// <summary>One moment of a fight, with made-up numbers.</summary>
-    static BossStatus Foe0(BossStage stage) { return new BossStatus { On = true, GameInFront = true, Locked = true, Stage = stage, Text = "Fighting Han Bi-Ryeong.", Name = "Han Bi-Ryeong, the Dawn Sky", Grade = "Nightmare", Health = .62, Kills = 1, Checks = 7, Tickets = 1, Fight = TimeSpan.FromSeconds(41) }; }
     /// <summary>What is new, and nothing else: WindowTest.exe only Peek</summary>
     static void Peek()
     {
@@ -2547,95 +2333,5 @@ static class WindowTest
             }
             Ink.Look.Drop();
         }
-    }
-
-    /// <summary>The boss scenes of Blade and Incense in every state, without a window: WindowTest.exe 2 only BladeAndIncenseFights. One sheet for each size, with the small signs in the last row.</summary>
-    static void BladeAndIncenseFights()
-    {
-        if (theme0 != 2 && theme0 != 3) return;
-        Func<Act, double, Scene> at = (act, life) => new Scene { Mode = App.Fight, Act = act, Health = life, Locked = act == Act.Fight || act == Act.Check, Turn = 6.2, Color = act == Act.Check || act == Act.Done ? Ink.Gold : act == Act.Off ? Ink.Dim : act == Act.Stop ? Ink.Warn : Ink.Text, Mood = Ink.Foe };
-        Func<Scene, string, string, Scene> says = (s, big, small) => { s.Big = big; s.Small = small; return s; }; List<Scene> all = new List<Scene>(); Ink.Use(theme0);
-        all.Add(says(at(Act.Off, -1), "IDLE", "")); all.Add(says(at(Act.Seek, -1), "WAITING", "FOR THE BOSS")); all.Add(says(at(Act.Stop, -1), "STOPPED", "BY ITSELF"));
-        foreach (double burnt in new[] { .1, .5, .75, .95 }) { Scene s = says(at(Act.Summon, -1), "CALLING", "TICKET 2 OF 5"); s.Turn = 4.2 * (3 + burnt); all.Add(s); }
-        foreach (double life in new[] { 1, .62, .33, .12, .02 }) all.Add(says(at(Act.Fight, life), (int)(100 * life) + "%", "Han Bi-Ryeong, Heaven-Defying"));
-        foreach (double turn in new[] { .5, .75, .8, .9 }) { Scene s = says(at(Act.Fight, .8), "80%", "Han Bi-Ryeong, Nightmare"); s.Turn = 2.5 * (4 + turn); s.Locked = turn > .75; all.Add(s); }
-        foreach (double far in new[] { 0, .3, .6, 1 }) foreach (bool mash in new[] { false, true }) { Scene s = says(at(Act.Check, .5), mash ? "E" : "F", mash ? "SPAM IT" : "PRESS IT"); s.Mash = mash; s.Far = far; all.Add(s); }
-        foreach (double flash in new[] { .9, .5, .2, 0 }) { Scene s = says(at(Act.Done, 0), "WON", "IN 1:44"); s.Flash = flash; all.Add(s); } { Scene s = says(at(Act.Fight, .5), "50%", "The boss"); s.Flash = .6; all.Add(s); }
-        foreach (Act act in new[] { Act.Seek, Act.Summon, Act.Fight }) { Scene s = says(at(act, .75), "STILL", "PERFORMANCE MODE"); s.Turn = 0; s.Still = true; all.Add(s); }
-        foreach (int size in new[] { 100, 150, 200 })
-        {
-            Ink.Use(theme0); float k = size / 100f; int w = (int)(440 * k), h = (int)(480 * k), t = (int)(48 * k), wide = 7, rows = (all.Count + wide - 1) / wide; Look l = Ink.Look; Dictionary<string, Bitmap> grounds = new Dictionary<string, Bitmap>(); Rectangle whole = new Rectangle(0, 0, w, h), stage = Rectangle.Round(new RectangleF(l.Stage.X * k, l.Stage.Y * k, l.Stage.Width * k, l.Stage.Height * k));
-            using (Bitmap sheet = new Bitmap(w * wide, h * rows + 2 * t + 8, PixelFormat.Format24bppRgb)) using (Graphics to = Graphics.FromImage(sheet)) using (Canvas c = new Canvas()) using (Canvas tiny = new Canvas())
-            {
-                double slow = 0, macro;
-                {
-                    // A macro is the measure for the power that a fight may take.
-                    Scene s = new Scene { Mode = App.Mimic, Act = Act.Play, K = k, Turn = 6, Swept = .4, Round = 3, Rounds = 10, Macros = 1, Chosen = 0, Color = Ink.Text, Mood = Ink.Violet }; Bitmap ground = Canvas.New(w, (int)(738 * k)); using (Graphics g = Graphics.FromImage(ground)) { Ink.Smooth(g); g.ScaleTransform(k, k); l.Ground(g, s); }
-                    Action draw = () => { c.Begin(stage, k, ground); l.Move(c, s); }; draw(); macro = Quickest(s, draw); Canvas.Forget(ground);
-                }
-                for (int n = 0; n < all.Count; n++)
-                {
-                    Scene s = all[n]; s.K = k; s.Mini = false; string sky = l.Sky(s); Bitmap ground; if (!grounds.TryGetValue(sky, out ground)) { grounds[sky] = ground = Canvas.New(w, (int)(738 * k)); using (Graphics g = Graphics.FromImage(ground)) { g.Clear(Ink.Back); Ink.Smooth(g); g.ScaleTransform(k, k); l.Ground(g, s); using (Font f = Ink.Font(l.ModeSize)) Ink.Spaced(g, "Boss", f, Ink.Text, l.Modes[3].X, Ink.Middle(f, 63), 0, 0); for (int i = 0; i < 3; i++) using (Font f = Ink.Font(l.Facts[i].NameSize)) Ink.Spaced(g, new[] { "Kills", "Skill checks", "Tickets" }[i], f, Ink.Dim, l.Facts[i].NameX, Ink.Middle(f, l.Facts[i].NameY), 0, 0); } }
-                    Point place = new Point(w * (n % wide), h * (n / wide)); Art.Put(to, ground, new Rectangle(place, new Size(w, h)), whole); Action draw = () => { c.Begin(stage, k, ground); l.Move(c, s); }; draw(); double each = Quickest(s, draw); slow = Math.Max(slow, each); if (size == 100) Console.WriteLine(s.Act + " " + s.Health + ": " + each.ToString("0.00") + " ms"); bool apart = !l.Stage.Contains(l.Words); if (!apart) l.Say(c, s); c.End(to, place); if (apart) { RectangleF q = l.Words; tiny.Begin(Rectangle.Round(new RectangleF(q.X * k, q.Y * k, q.Width * k, q.Height * k)), k, ground); l.Say(tiny, s); tiny.End(to, place); }
-                    if (l.Pace(s) == 0) { byte[] one = Points(c, stage, k, ground, l, s, 6), two = Points(c, stage, k, ground, l, s, 9.7); Is(one.SequenceEqual(two), s.Act + " stands still"); }
-                    s.Mini = true; Bitmap bar = Canvas.New((int)(340 * k), (int)(56 * k)); using (Graphics g = Graphics.FromImage(bar)) { g.Clear(Ink.Back); Ink.Smooth(g); g.ScaleTransform(k, k); l.Bar(g, s); } tiny.Begin(new Rectangle(0, 0, t, t), k, bar); l.Tiny(tiny, s); tiny.End(to, new Point((t + 4) * (n % (w * wide / (t + 4))), h * rows + 4)); s.Mini = false; Canvas.Forget(bar);
-                }
-                foreach (Bitmap b in grounds.Values) Canvas.Forget(b); sheet.Save(Path.Combine(dir, "fights" + theme0 + "-" + size + ".png"), ImageFormat.Png); Is(slow < 5 * macro + 2, "each picture is quick at " + size + ": " + slow.ToString("0.0") + " ms at most, and a macro takes " + macro.ToString("0.0")); Console.WriteLine(size + ": " + slow.ToString("0.00") + " ms at most, a macro " + macro.ToString("0.00"));
-            }
-        }
-    }
-    /// <summary>The shortest time of many, because something else may run on this PC.</summary>
-    static double Quickest(Scene s, Action draw) { double best = 1e9; for (int i = 0; i < 14; i++) { s.Turn += .001; Stopwatch time = Stopwatch.StartNew(); draw(); best = Math.Min(best, time.Elapsed.TotalMilliseconds); } return best; }
-    /// <summary>What it draws at this time.</summary>
-    static byte[] Points(Canvas c, Rectangle stage, float k, Bitmap ground, Look l, Scene s, double turn)
-    {
-        s.Turn = turn; using (Bitmap b = new Bitmap(stage.Width, stage.Height, PixelFormat.Format24bppRgb)) using (MemoryStream m = new MemoryStream()) { using (Graphics g = Graphics.FromImage(b)) { c.Begin(stage, k, ground); l.Move(c, s); c.End(g, new Point(-stage.X, -stage.Y)); } b.Save(m, ImageFormat.Bmp); return m.ToArray(); }
-    }
-
-    // ---- The boss: every moment of its scene on one sheet, in the theme that was chosen. WindowTest.exe 4 only BossScenes
-
-    static Bitmap BossScene(Scene s)
-    {
-        float k = s.K; Rectangle all = new Rectangle(0, 0, (int)Math.Round(440 * k), (int)Math.Round(App.High * k)); Bitmap b = new Bitmap(all.Width, all.Height, PixelFormat.Format32bppRgb), ground = Canvas.New(all.Width, all.Height);
-        using (Canvas c = new Canvas()) { using (Graphics g = Graphics.FromImage(ground)) { g.Clear(Ink.Back); Ink.Smooth(g); g.ScaleTransform(k, k); Ink.Look.Ground(g, s); } c.Begin(all, k, ground); Ink.Look.Move(c, s); using (Graphics g = Graphics.FromImage(b)) c.End(g); Canvas.Forget(ground); }
-        return b;
-    }
-    static Bitmap BossTiny(Scene s)
-    {
-        float k = s.K; Rectangle all = new Rectangle(0, 0, (int)Math.Round(340 * k), (int)Math.Round(56 * k)); int at = (int)Math.Round(4 * k), d = (int)Math.Round(48 * k); Bitmap b = new Bitmap(all.Width, all.Height, PixelFormat.Format32bppRgb), ground = Canvas.New(all.Width, all.Height);
-        using (Canvas c = new Canvas()) { using (Graphics g = Graphics.FromImage(ground)) { g.Clear(Ink.Back); Ink.Smooth(g); g.ScaleTransform(k, k); Ink.Look.Bar(g, s); } c.Begin(new Rectangle(at, at, d, d), k, ground, new Point(at, at)); Ink.Look.Tiny(c, s); using (Graphics g = Graphics.FromImage(b)) { Art.Put(g, ground, 0, 0); c.End(g, new Point(at, at)); } Canvas.Forget(ground); }
-        return b;
-    }
-    /// <summary>How long one picture of a scene takes, in milliseconds. The quickest of many rows counts, so that another program does not matter. WindowTest.exe 5 only BossCost</summary>
-    static void BossCost()
-    {
-        Ink.Use(theme0); Look l = Ink.Look; Func<int, Act, Scene> of = (mode, act) => new Scene { Mode = mode, K = 1, Act = act, Locked = true, Key = 'F', Color = Ink.Text, Mood = Ink.Foe, Round = 3, Rounds = 1, Macros = 1, Chosen = 0, Small = "" }; Rectangle part = Rectangle.Round(l.Stage); Bitmap ground = Canvas.New(440, App.High);
-        using (Canvas c = new Canvas()) foreach (Scene s in new[] { of(App.Cultivate, Act.Run), of(App.Mimic, Act.Play), of(App.Fight, Act.Fight), of(App.Fight, Act.Check), of(App.Fight, Act.Summon) })
-        {
-            double least = 1e9; int pace = Math.Max(1, l.Pace(s)); for (int row = 0; row < 40; row++) { Stopwatch w = Stopwatch.StartNew(); for (int n = 0; n < 10; n++) { s.Turn = 4 + (row * 10 + n) * pace / 1000.0; s.Swept = .3 + n * .0005; s.Health = .7 - row * .002; s.Level = .7; s.Far = n / 10.0; c.Begin(part, 1, ground); l.Move(c, s); } least = Math.Min(least, w.Elapsed.TotalMilliseconds / 10); }
-            Console.WriteLine("  " + l.Name + ", " + s.Mode + " " + s.Act + ": " + least.ToString("0.00") + " ms for a picture, each " + pace + " ms: " + (100 * least / pace).ToString("0.0") + " %");
-        }
-        Canvas.Forget(ground); Ink.Use(0);
-    }
-    static long Sum(Bitmap b) { long n = 17; for (int y = 0; y < b.Height; y += 2) for (int x = 0; x < b.Width; x += 2) n = unchecked(n * 31 + b.GetPixel(x, y).ToArgb()); return n; }
-    static void BossScenes()
-    {
-        Ink.Use(theme0); Look l = Ink.Look; Func<Act, double, Scene> of = (act, health) => new Scene { Mode = App.Fight, K = 1, Act = act, Health = health, Locked = act == Act.Fight || act == Act.Check, Turn = 4, Key = act == Act.Check ? 'F' : (char)0, Color = Ink.Text, Mood = Ink.Foe };
-        Func<double, bool, double, Scene> check = (far, mash, health) => { Scene s = of(Act.Check, health); s.Far = far; s.Mash = mash; return s; }; Func<Scene, double, Scene> flash = (s, n) => { s.Flash = n; return s; }; Func<Scene, double, Scene> at = (s, n) => { s.Turn = n; return s; }; Func<Scene, Scene> free = s => { s.Locked = false; return s; }, calm = s => { s.Still = true; return s; };
-        Scene[] all = { of(Act.Off, -1), of(Act.Seek, -1), of(Act.Summon, -1), at(of(Act.Summon, -1), 6.5), of(Act.Fight, 1), of(Act.Fight, .62), free(of(Act.Fight, .62)), of(Act.Fight, .3), of(Act.Fight, .12), of(Act.Fight, -1), flash(of(Act.Fight, .5), .8), check(0, false, .62), check(.3, false, .62), check(.6, false, .62), check(1, false, .62), check(0, true, .3), check(.3, true, .3), check(.6, true, .3), check(1, true, .3), flash(of(Act.Done, 0), 1), flash(of(Act.Done, 0), .7), flash(of(Act.Done, 0), .4), of(Act.Done, 0), of(Act.Stop, -1), calm(of(Act.Fight, .62)), calm(check(.6, false, .62)), calm(of(Act.Summon, -1)), calm(of(Act.Done, 0)) };
-        foreach (float k in new[] { 1, 2f })
-        {
-            RectangleF stage = l.Stage; int w = (int)(stage.Width * k), h = (int)(stage.Height * k), row = theme0 == 5 ? 4 : 12, high = h + (int)(62 * k), wide = Math.Max(w, (int)(62 * k)) + 6;
-            using (Bitmap sheet = new Bitmap(wide * row, high * ((all.Length + row - 1) / row))) using (Graphics g = Graphics.FromImage(sheet))
-            {
-                g.Clear(Color.DimGray); for (int n = 0; n < all.Length; n++) { all[n].K = k; int x = n % row * wide, y = n / row * high; using (Bitmap b = BossScene(all[n])) g.DrawImage(b, new Rectangle(x, y, w, h), stage.X * k, stage.Y * k, w, h, GraphicsUnit.Pixel); using (Bitmap b = BossTiny(all[n])) g.DrawImage(b, new Rectangle(x, y + h + 2, (int)(60 * k), (int)(56 * k)), 0, 0, (int)(60 * k), (int)(56 * k), GraphicsUnit.Pixel); }
-                sheet.Save(Path.Combine(dir, "boss" + theme0 + "-" + (int)(100 * k) + ".png"), ImageFormat.Png);
-            }
-            Ink.Drop();
-        }
-        Func<Scene, long> sum = s => { s.K = 1; using (Bitmap b = BossScene(s)) return Sum(b); };
-        foreach (Act act in new[] { Act.Off, Act.Stop, Act.Done }) { Same(l.Pace(of(act, -1)), 0, act + " needs no pictures"); Same(sum(at(of(act, -1), 9)), sum(of(act, -1)), act + " stands still"); }
-        Is(l.Pace(of(Act.Fight, .5)) >= 60 && l.Pace(check(.5, false, .5)) <= 34, "a skill check is quick, the fight is slow"); Same(l.Sky(of(Act.Fight, .5)), l.Sky(check(.5, false, .5)), "the window does not fade when a skill check comes");
-        Is(sum(of(Act.Fight, .6)) != sum(of(Act.Fight, .4)), "its life is seen"); Is(sum(of(Act.Fight, .6)) != sum(free(of(Act.Fight, .6))), "the lock is seen"); Is(sum(check(.3, false, .5)) != sum(check(.6, false, .5)), "how far a skill check is"); Is(sum(check(.3, true, .5)) != sum(check(.6, true, .5)), "how full it is"); using (Bitmap b = new Bitmap(8, 8)) using (Graphics g = Graphics.FromImage(b)) using (Font f = Ink.Font(13.8f)) { float wide = Ink.Wide(g, "Han Bi-Ryeong, Heaven-Defying", f, 0); Is(wide <= l.Words.Width, "the longest name fits: " + wide + " of " + l.Words.Width); } Ink.Use(0);
     }
 }

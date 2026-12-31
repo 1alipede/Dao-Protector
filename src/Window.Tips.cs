@@ -34,8 +34,8 @@ public partial class App
         hints.Bounds = Area(342, 48, 76, 26); guide.K = k; guide.Bounds = Area(22, 134, 396, 584);
         using (Graphics g = Graphics.FromHwnd(IntPtr.Zero))
         {
-            float[] wide = topics.Select(t => t.Need(g, k) / k).ToArray(); float gap = (396 - wide.Sum()) / (topics.Length - 1), x = 22;
-            for (int n = 0; n < topics.Length; n++) { topics[n].Bounds = Area(x - 7, 91, wide[n] + 14, 30); x += wide[n] + gap; }
+            TabButton[] all = topics.Where((t, n) => n == 0 || Kind.Has(n - 1)).ToArray(); float[] wide = all.Select(t => t.Need(g, k) / k).ToArray(); float gap = (396 - wide.Sum()) / (all.Length - 1), x = 22;
+            for (int n = 0; n < all.Length; n++) { all[n].Bounds = Area(x - 7, 91, wide[n] + 14, 30); x += wide[n] + gap; }
         }
     }
 }
