@@ -1,0 +1,10 @@
+target/
+# Pictures of the user's game: the tests that need them skip when they are not here.
+/test/menu
+/test/pills
+/test/boosts
+/test/rewards
+/test/scale
+/test/profile
+# The code of the macro recorder. The folder "macros" next to the app holds what the user recorded, and stays out.
+!/src/macros/

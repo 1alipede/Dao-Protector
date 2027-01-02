@@ -8,7 +8,7 @@
 ![C#](https://img.shields.io/badge/C%23-.NET%20Framework%204-D9A441?style=flat-square&labelColor=0A0808)
 ![Dependencies](https://img.shields.io/badge/dependencies-none-F2E8D8?style=flat-square&labelColor=0A0808)
 
-[**Download 1.4.2**](https://github.com/1alipede/Dao-Protector/releases/latest) · [**Try Lite**](https://github.com/1alipede/Dao-Protector/releases/tag/v1.4.2-lite) · [Quick Start](#quick-start) · [Themes](#themes) · [Cultivation](#cultivation) · [Alchemy](#alchemy) · [Macro](#macro) · [Lite](#dao-protector-lite) · [Tips](#tips-and-fixes) · [Working Together](#working-together) · [Discord](#discord) · [Frame Rate and Ping](#frame-rate-and-ping) · [Privacy](#privacy-and-safety) · [Fonts](#fonts) · [Build](#build-from-source)
+[**Download 1.4.2**](https://github.com/1alipede/Dao-Protector/releases/latest) · [**Try Lite**](https://github.com/1alipede/Dao-Protector/releases/tag/v1.4.2-lite) · [**Lite in Rust**](https://github.com/1alipede/Dao-Protector/releases/tag/v1.4.2-rust) · [Quick Start](#quick-start) · [Themes](#themes) · [Cultivation](#cultivation) · [Alchemy](#alchemy) · [Macro](#macro) · [Lite](#dao-protector-lite) · [Tips](#tips-and-fixes) · [Working Together](#working-together) · [Discord](#discord) · [Frame Rate and Ping](#frame-rate-and-ping) · [Privacy](#privacy-and-safety) · [Fonts](#fonts) · [Build](#build-from-source)
 
 <img src="docs/preview.webp" alt="The window in each of its six themes" width="352">
 
@@ -92,7 +92,7 @@ A **Dao Protector** (护道者) is the one who stands guard while someone else c
 The app is not signed, so Windows may show a warning when you open it for the first time.
 
 > [!WARNING]
-> **Some antivirus programs flag this app.** On January 1, 2027, Microsoft Defender found nothing in 1.4.2, but it **flags 1.4.2 Lite** (`Trojan:Win32/Wacatac.C!ml`), as it did some older versions. So Windows may block or delete a download. This looks like a false alarm. [Why, and what you can do](#why-antivirus-programs-flag-it).
+> **Some antivirus programs flag this app.** On January 1, 2027, Microsoft Defender found nothing in 1.4.2, but it **flags 1.4.2 Lite** (`Trojan:Win32/Wacatac.C!ml`) and **1.4.2 Rust** (`Trojan:Win32/Wacatac.B!ml`, January 2), as it did some older versions. So Windows may block or delete a download. This looks like a false alarm. [Why, and what you can do](#why-antivirus-programs-flag-it).
 
 ## The Window
 
@@ -393,6 +393,15 @@ The same app without alchemy, for those who only want to watch their training an
 - **Only one of the two can be open.** If you start Lite while Dao Protector runs, the open window comes to the front.
 - To build it yourself: `powershell -NoProfile -ExecutionPolicy Bypass -File build.ps1 -Lite`
 
+### Lite in Rust
+
+**[1.4.2 Rust](https://github.com/1alipede/Dao-Protector/releases/tag/v1.4.2-rust)** is Lite written again in another programming language, Rust. It has the same parts, pages and themes as Lite, and its code is in the folder [`rust`](rust).
+
+- **It is a pre-release.** The whole program is new, so tell me when something is off.
+- **Put it in a folder of its own**, and close the other Dao Protector first. Only one of them can be open.
+- **The file has no icon of its own** in the folder. The window and the taskbar show the icon of your theme.
+- **Programs that read the screen aloud** cannot read its window.
+
 ## Tips and Fixes
 
 The same tips are in the app: open the gear and press **Tips**.
@@ -584,6 +593,8 @@ For the best result:
 
 On VirusTotal, 5 of 70 engines flag version **1.4.2**. The other 65 detected nothing, including Microsoft, BitDefender, Kaspersky, ESET, Malwarebytes, Avast and Sophos. **1.4.2 Lite** is flagged by 7 of 70, **with Microsoft**. Both were scanned on January 1, 2027.
 
+**1.4.2 Rust** is flagged by 2 of 69, **with Microsoft**: Microsoft says `Trojan:Win32/Wacatac.B!ml`, and Symantec says `ML.Attribute.HighConfidence`. It was scanned on January 2, 2027.
+
 | Engine | Label for 1.4.2 | Label for 1.4.2 Lite |
 |---|---|---|
 | ALYac, VIPRE | `IL:Trojan.MSILZilla.281039` | `IL:Trojan.MSILZilla.281039` |
@@ -598,7 +609,7 @@ Version 1.3.0 Beta was flagged by 11 of 70 on December 28, 2026, with Microsoft.
 **Why this looks like a false alarm**
 
 - Lite is the same program with less in it, and yet more engines flag it. That speaks for guesses, not for something they found.
-- The `ml` in the labels of Microsoft and Trapmine stands for machine learning: a model rated the file as suspicious. It is not a match with a known virus.
+- The `ml` in the labels of Microsoft, Symantec and Trapmine stands for machine learning: a model rated the file as suspicious. It is not a match with a known virus.
 - `MSIL` is the kind of code that every C# program is made of. The label names a broad family, not something that this app does.
 - The app is new and not signed. It also takes pictures of a window, sends them to Discord, presses keys and clicks, and records them for a macro. Harmful programs do such things too. Here they are the features of the app, and they only do what this page describes.
 
@@ -639,6 +650,7 @@ Only files with these SHA-256 values are the original:
 |---|---|---|
 | **1.4.2** | `a56382761e2738e549d473fb466c5060cefa7317f86a7a57f7f85d59b18fa249` | [VirusTotal](https://www.virustotal.com/gui/file/a56382761e2738e549d473fb466c5060cefa7317f86a7a57f7f85d59b18fa249) |
 | **1.4.2 Lite** | `7924baeaa6327a1dcc029b6a18ece7e72866037385c9301ce8098013a0519ed9` | [VirusTotal](https://www.virustotal.com/gui/file/7924baeaa6327a1dcc029b6a18ece7e72866037385c9301ce8098013a0519ed9) |
+| **1.4.2 Rust** | `8e1648af958d966383a3c1dc5a8893aefb6f3a515a6a8c3bef5d0cf2257a05fc` | [VirusTotal](https://www.virustotal.com/gui/file/8e1648af958d966383a3c1dc5a8893aefb6f3a515a6a8c3bef5d0cf2257a05fc) |
 | **1.3.0 Beta** | `9179135c7160ece21dd42d306ac3cac3d61b72e0e9d5fa45f88829af8ca4a1b1` | [VirusTotal](https://www.virustotal.com/gui/file/9179135c7160ece21dd42d306ac3cac3d61b72e0e9d5fa45f88829af8ca4a1b1) |
 | **1.2.1 Beta** | `ae68d5e07d09f382ca24481c7e93c1d6beaa65bb101c80a76e2332cdf2d4d3ce` | [VirusTotal](https://www.virustotal.com/gui/file/ae68d5e07d09f382ca24481c7e93c1d6beaa65bb101c80a76e2332cdf2d4d3ce) |
 | **1.2.0 Beta** | `b7615253b546724e71a2d7a70d616b513d26de6f229fdd202b9a74cc883aea75` | [VirusTotal](https://www.virustotal.com/gui/file/b7615253b546724e71a2d7a70d616b513d26de6f229fdd202b9a74cc883aea75) |
@@ -671,8 +683,15 @@ Nothing to install. The script uses the C# compiler that comes with Windows.
 powershell -ExecutionPolicy Bypass -File build.ps1
 ```
 
+**Lite in Rust** needs [Rust](https://rustup.rs) for `x86_64-pc-windows-gnu`. Run this in the folder `rust`. The program is then in `rust/target/release`. `cargo test` runs its tests.
+
+```powershell
+cargo build --release
+```
+
 | Path | What it is |
 |---|---|
+| `rust/` | Lite in Rust: its code, pictures, letters and tests |
 | `src/Main.cs` | The start of the app |
 | `src/Window.cs` | The window: what happens |
 | `src/Window.Draw.cs`, `src/Ink.cs`, `src/Art.cs` | The window: how it is drawn, its colors and letters |
